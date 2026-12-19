@@ -1,3 +1,4 @@
+import { drawWolf } from "./briefing.js";
 import { geography, dot, icon, esc } from "./ui.js";
 import { districts, suburbs } from "./history.js";
 const point = (a) => [a.lat, a.lon];
@@ -31,7 +32,8 @@ export function draw(card, el, rows, area, overview) {
     fillOpacity: 0.06,
     interactive: false,
   });
-  if (area && cfg.radius && mode !== "district") ring.addTo(map);
+  if (area && cfg.radius && mode !== "district" && mode !== "wolf")
+    ring.addTo(map);
   if (card.view) map.setView(card.view.center, card.view.zoom);
   else if (!area) map.setView([-28.7, 24.5], 5);
   else
@@ -41,6 +43,7 @@ export function draw(card, el, rows, area, overview) {
     });
   map.on("moveend", () => {
     if (card.map !== map || !map._mapPane) return;
+    if (mode === "wolf") return;
     card.view = { center: map.getCenter(), zoom: map.getZoom() };
   });
   // Keep the geographic centre when Home Assistant finishes laying out the card.
@@ -53,7 +56,7 @@ export function draw(card, el, rows, area, overview) {
   };
   const base = L.layerGroup();
   const labels = L.layerGroup();
-  let streets = cfg.streets && !card.nearby;
+  let streets = cfg.streets && !card.nearby && mode !== "wolf";
   function fallback() {
     streets = false;
     base.addTo(map);
@@ -140,6 +143,10 @@ export function draw(card, el, rows, area, overview) {
         iconSize: [30, 30],
       }),
     }).addTo(map);
+  }
+  if (mode === "wolf") {
+    drawWolf(map, card.data.wolf);
+    return;
   }
   if (mode === "district") {
     districts(card, map);

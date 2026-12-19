@@ -1,0 +1,12 @@
+record_signal:
+  fields:
+    source:
+      required: true
+      selector:
+        select:
+          options: [imap, shortcut, frigate, alarm]
+    kind:
+      required: true
+      selector:
+        select:
+          options: [person, vehicle, alarm, break_in, warning]

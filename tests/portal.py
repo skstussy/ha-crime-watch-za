@@ -17,7 +17,7 @@ python = os.getenv("HUB_PYTHON", sys.executable)
 with tempfile.TemporaryDirectory() as folder:
     root = Path(folder)
     state = root / "private"
-    with zipfile.ZipFile("dist/cwza-network-v1.3.0.zip") as z:
+    with zipfile.ZipFile("dist/cwza-network-v1.4.0.zip") as z:
         assert not any(
             x.endswith((".sqlite3", "config.json", "manifest.json")) for x in z.namelist()
         )

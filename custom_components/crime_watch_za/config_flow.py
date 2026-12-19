@@ -1,7 +1,12 @@
 """Configure Crime Watch ZA through Home Assistant."""
 
+import json
+import re
+from pathlib import Path
+
 from homeassistant import config_entries
 from homeassistant.core import callback
+from homeassistant.helpers import selector
 
 from .model import DEFAULTS, DOMAIN
 from .online import FEED_PATTERN, NETWORK_PATTERN
@@ -65,6 +70,20 @@ def form(hass, options):
     )
 
 
+def public_place(label):
+    """Only submit static, published place centres from the offline gazetteer."""
+    places = json.loads((Path(__file__).parent / "www/places.json").read_text("utf8"))
+    match = {
+        (f"{n}, {p}", lat, lon)
+        for n, p, lat, lon, province in places
+        if not province and label.strip().casefold() in (n.casefold(), f"{n}, {p}".casefold())
+    }
+    if len(match) != 1:
+        return None
+    place, lat, lon = match.pop()
+    return {"place": place, "lat": lat, "lon": lon}
+
+
 class CrimeFlow(config_entries.ConfigFlow, domain=DOMAIN):
     VERSION = 1
 
@@ -76,6 +95,43 @@ class CrimeFlow(config_entries.ConfigFlow, domain=DOMAIN):
             self._abort_if_unique_id_configured()
             return self.async_create_entry(title="Crime Watch ZA", data={}, options=user_input)
         return self.async_show_form(step_id="user", data_schema=form(self.hass, {}))
+
+    async def async_step_reconfigure(self, user_input=None):
+        entry = self._get_reconfigure_entry()
+        old = entry.data.get("wolf", {})
+        errors = {}
+        if user_input is not None:
+            data = dict(entry.data)
+            if not user_input["enable_sia"]:
+                data.pop("wolf", None)
+            else:
+                point = await self.hass.async_add_executor_job(
+                    public_place, user_input.get("place", "")
+                )
+                key = user_input.get("api_key") or old.get("api_key", "")
+                if not point:
+                    errors["place"] = "unknown_place"
+                if not re.fullmatch(r"[!-~]{8,256}", key):
+                    errors["api_key"] = "invalid_key"
+                if not errors:
+                    data["wolf"] = {**point, "api_key": key}
+            if not errors:
+                return self.async_update_reload_and_abort(
+                    entry, data=data, reason="reconfigure_successful"
+                )
+        return self.async_show_form(
+            step_id="reconfigure",
+            errors=errors,
+            data_schema=vol.Schema(
+                {
+                    vol.Required("enable_sia", default=bool(old)): bool,
+                    vol.Optional("place", default=(user_input or old).get("place", "")): str,
+                    vol.Optional("api_key"): selector.TextSelector(
+                        selector.TextSelectorConfig(type=selector.TextSelectorType.PASSWORD)
+                    ),
+                }
+            ),
+        )
 
     @staticmethod
     @callback

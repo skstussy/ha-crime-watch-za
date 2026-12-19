@@ -5,7 +5,9 @@ from pathlib import Path
 from homeassistant.components import websocket_api
 from homeassistant.components.frontend import add_extra_js_url
 from homeassistant.components.http import StaticPathConfig
+from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers.service import async_register_admin_service
 from homeassistant.helpers.storage import Store
 
 from .config_flow import destinations, vol
@@ -20,8 +22,27 @@ async def async_setup(hass, config):
     await hass.http.async_register_static_paths(
         [StaticPathConfig(PATH, str(Path(__file__).parent / "www"), False)]
     )
-    add_extra_js_url(hass, PATH + "/crime-watch-za.js?v=1.3.0")
+    add_extra_js_url(hass, PATH + "/crime-watch-za.js?v=1.4.0")
     websocket_api.async_register_command(hass, dashboard)
+
+    async def record(call):
+        coordinator = hass.data.get(DOMAIN)
+        if not coordinator or not coordinator.entry.options.get("security"):
+            raise ServiceValidationError("Enable private security events in Crime Watch ZA first")
+        await coordinator.change("signal", dict(call.data))
+
+    async_register_admin_service(
+        hass,
+        DOMAIN,
+        "record_signal",
+        record,
+        schema=vol.Schema(
+            {
+                vol.Required("source"): vol.In(["imap", "shortcut", "frigate", "alarm"]),
+                vol.Required("kind"): vol.In(["person", "vehicle", "alarm", "break_in", "warning"]),
+            }
+        ),
+    )
     return True
 
 
@@ -113,6 +134,8 @@ async def dashboard(hass, connection, msg):
         {
             **data,
             "admin": admin,
+            "signals": data.get("signals", []) if admin else [],
+            "wolf": data.get("wolf") if admin else None,
             "zones": {
                 s.entity_id: s.name
                 for s in hass.states.async_all("zone")

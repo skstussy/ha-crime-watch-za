@@ -61,14 +61,21 @@ def public_socket(info):
     return socket.socket(family, kind, proto)
 
 
-async def download(url, etag):
+JSON_TYPES = ("application/json", "application/geo+json")
+
+
+async def download(url, etag, *, types=JSON_TYPES, params=None, sia=None):
     headers = {
-        "Accept": "application/json, application/geo+json",
+        "Accept": ", ".join(types),
         "Accept-Encoding": "identity",
-        "User-Agent": "CrimeWatchZA/1.3 (+https://github.com/skstussy/ha-crime-watch-za)",
+        "User-Agent": "CrimeWatchZA/1.4 (+https://github.com/skstussy/ha-crime-watch-za)",
     }
     if etag:
         headers["If-None-Match"] = etag
+    kwargs = {"params": params}
+    if sia is not None:
+        check(url == "https://sia.communitywolf.com/v3/hex/lookup")
+        headers["X-API-Key"], kwargs["json"] = sia
     # Isolate cookies, proxies and connections from HA and other feeds.
     async with (
         aiohttp.ClientSession(
@@ -78,14 +85,17 @@ async def download(url, etag):
             auto_decompress=False,
             trust_env=False,
         ) as session,
-        session.get(endpoint(url), headers=headers, allow_redirects=False) as response,
+        session.request(
+            "POST" if sia is not None else "GET",
+            endpoint(url),
+            headers=headers,
+            allow_redirects=False,
+            **kwargs,
+        ) as response,
     ):
         if response.status == 304 and etag:
             return None, etag
-        check(
-            response.status == 200
-            and response.content_type in {"application/json", "application/geo+json"}
-        )
+        check(response.status == 200 and response.content_type in types)
         check(response.headers.get("Content-Encoding", "identity") == "identity")
         check((response.content_length or 0) <= MAX_BYTES)
         body = bytearray()

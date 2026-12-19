@@ -185,6 +185,47 @@ async def run(path):
         assert local["online"]["Community network"]["count"] == 1
         blocked.assert_not_awaited()
         assert len(pushes) == 1
+    # Exercise admin-only events with real Core service routing and duplicate suppression.
+    await entry.runtime_data.change("settings", {"security": True})
+    for _ in range(2):
+        await hass.services.async_call(
+            domain, "record_signal", {"source": "frigate", "kind": "vehicle"}, blocking=True
+        )
+    assert len(entry.runtime_data.data["signals"]) == 1
+    assert len(pushes) == 1
+    await dashboard.__wrapped__(hass, connection, {"id": 4, "op": "get", "payload": {}})
+    assert not connection.send_result.call_args.args[1]["signals"]
+    await entry.runtime_data.change("settings", {"security": False})
+    assert "signals" not in entry.runtime_data.state
+    flow = await hass.config_entries.flow.async_init(
+        domain, context={"source": "reconfigure", "entry_id": entry.entry_id}
+    )
+    assert flow["type"] == "form"
+    invalid = await hass.config_entries.flow.async_configure(
+        flow["flow_id"], {"enable_sia": True, "place": "unknown"}
+    )
+    assert "place" in invalid["errors"] and "api_key" in invalid["errors"]
+    with patch(
+        "custom_components.crime_watch_za.briefing.download",
+        new=AsyncMock(return_value=(b'{"success":true,"count":0,"results":[]}', "")),
+    ) as lookup:
+        result = await hass.config_entries.flow.async_configure(
+            flow["flow_id"], {"enable_sia": True, "place": "Parklands", "api_key": "dummy-key-test"}
+        )
+        assert result["type"] == "abort" and result["reason"] == "reconfigure_successful"
+        await hass.async_block_till_done()
+        lookup.assert_awaited_once()
+        for admin in (False, True):
+            connection.user.is_admin = admin
+            await dashboard.__wrapped__(hass, connection, {"id": 5, "op": "get", "payload": {}})
+            body = connection.send_result.call_args.args[1]
+            assert bool(body["wolf"]) == admin and "dummy-key-test" not in str(body)
+        flow = await hass.config_entries.flow.async_init(
+            domain, context={"source": "reconfigure", "entry_id": entry.entry_id}
+        )
+        await hass.config_entries.flow.async_configure(flow["flow_id"], {"enable_sia": False})
+        await hass.async_block_till_done()
+        assert "wolf" not in entry.data and "wolf" not in entry.runtime_data.data
     assert await hass.config_entries.async_unload(entry.entry_id)
     await hass.async_stop(force=True)
     print("Setup, sensors, device triggers, settings and unload passed")

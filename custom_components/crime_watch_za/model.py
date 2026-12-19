@@ -36,6 +36,8 @@ DEFAULTS = dict(
     dashboard_path="/crime-watch-za/0",
     auto_history=False,
     forge=False,
+    news=False,
+    security=False,
     watch_url="",
     network_url="",
 )

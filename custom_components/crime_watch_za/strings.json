@@ -19,7 +19,9 @@
           "auto_history": "Check for district statistics updates on GitHub",
           "forge": "FORGE Map news reports",
           "watch_url": "Authorised HTTPS watch feed URL",
-          "network_url": "Community network feed"
+          "network_url": "Community network feed",
+          "news": "National news and regional alerts",
+          "security": "Private security events"
         },
         "data_description": {
           "import_feed": "Reads crime_watch_za.json in the configuration directory every five minutes. See the user manual for the format.",
@@ -28,13 +30,29 @@
           "feed_entity": "Only connect a feed you have permission to process. Unverified reports can trigger alerts.",
           "forge": "Check the public JSON export every six hours. Approximate, potentially delayed news reports for display only.",
           "watch_url": "Optional public HTTPS JSON or GeoJSON file, checked every 15 minutes. Use only with permission. No credentials or queries. Display only.",
-          "network_url": "Optional. Enter local for crime_watch_za_community.json or use an approved HTTPS address ending in /v1/reports.json. Display only."
+          "network_url": "Optional. Enter local for crime_watch_za_community.json or use an approved HTTPS address ending in /v1/reports.json. Display only.",
+          "news": "Hourly checks of TimesLIVE, IOL, SAnews and alerts.live for personal non-commercial use. Regional context only.",
+          "security": "Enable the record_signal action. Admin only. Disable to clear saved events."
+        }
+      },
+      "reconfigure": {
+        "title": "Community Wolf · Powered by SIA",
+        "description": "Send the public centre of one indexed South African place to Community Wolf daily and on startup. Provider quotas and charges may apply. Leave the key blank to retain it. Disable to remove it.",
+        "data": {
+          "enable_sia": "Enable area scores",
+          "place": "Place, e.g. Parklands, Western Cape",
+          "api_key": "Partner API key"
         }
       }
     },
     "abort": {
       "single_instance_allowed": "Crime Watch ZA is already set up.",
-      "already_configured": "Crime Watch ZA is already configured."
+      "already_configured": "Crime Watch ZA is already configured.",
+      "reconfigure_successful": "Community Wolf settings saved."
+    },
+    "error": {
+      "unknown_place": "Enter a unique indexed place, including the province if needed.",
+      "invalid_key": "Enter a partner API key."
     }
   },
   "options": {
@@ -56,7 +74,9 @@
           "auto_history": "Check for district statistics updates on GitHub",
           "forge": "FORGE Map news reports",
           "watch_url": "Authorised HTTPS watch feed URL",
-          "network_url": "Community network feed"
+          "network_url": "Community network feed",
+          "news": "National news and regional alerts",
+          "security": "Private security events"
         },
         "data_description": {
           "import_feed": "Reads crime_watch_za.json in the configuration directory every five minutes. See the user manual for the format.",
@@ -65,7 +85,9 @@
           "feed_entity": "Only connect a feed you have permission to process. Unverified reports can trigger alerts.",
           "forge": "Check the public JSON export every six hours. Approximate, potentially delayed news reports for display only.",
           "watch_url": "Optional public HTTPS JSON or GeoJSON file, checked every 15 minutes. Use only with permission. No credentials or queries. Display only.",
-          "network_url": "Optional. Enter local for crime_watch_za_community.json or use an approved HTTPS address ending in /v1/reports.json. Display only."
+          "network_url": "Optional. Enter local for crime_watch_za_community.json or use an approved HTTPS address ending in /v1/reports.json. Display only.",
+          "news": "Hourly checks of TimesLIVE, IOL, SAnews and alerts.live for personal non-commercial use. Regional context only.",
+          "security": "Enable the record_signal action. Admin only. Disable to clear saved events."
         }
       }
     }
@@ -86,6 +108,22 @@
       "areas": "Number of watches changes",
       "availability": "Source status changes",
       "updated": "Data updated"
+    }
+  },
+  "services": {
+    "record_signal": {
+      "name": "Record private security event",
+      "description": "Record an admin-only event without creating a crime report.",
+      "fields": {
+        "source": {
+          "name": "Source",
+          "description": "Origin of the signal."
+        },
+        "kind": {
+          "name": "Event",
+          "description": "Type of signal received."
+        }
+      }
     }
   }
 }

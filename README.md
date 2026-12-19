@@ -14,7 +14,18 @@
 
 These screenshots show the actual card in a browser test harness. **Synthetic test reports are excluded from the installation.**
 
-## New in 1.3.0
+## New in 1.4.0
+
+* **Free national monitoring** — In Settings, enable **National news and regional alerts** for hourly checks of TimesLIVE, SAnews, IOL and [Data: alerts.live](https://alerts.live/). Overview shows topic counts, the province mentioned and feed health. Keep FORGE Map enabled separately for qualifying geolocated reports.
+* **Community Wolf** — Administrators can select a public place and provide their own partner key via Home Assistant’s **Reconfigure** menu. The optional [Powered by SIA](https://safetyintelligence.communitywolf.com/) map shows model scores. Quotas and fees may apply.
+* **Historical district statistics** — Start from Home, a watch or Near me. Review eight quarters of recorded crime, changes from prior periods and provincial and national totals with reporting coverage.
+* **Private security events** — Receive structured signals from HA automations and iPhone Shortcuts without publishing them or creating crime alerts.
+
+[Setup and limitations](docs/guide.md#national-monitoring) · [Regional monitoring example](docs/briefing.png) · [Synthetic SIA example](docs/sia.png) · [District trends](docs/districts.png)
+
+New connections start disabled. There is no live SAPS incident API connected. Missing news or reports cannot establish safety. Use regional monitoring for personal non-commercial purposes only.
+
+## Parklands and community reporting
 
 **Parklands pilot** — Select **Watch → Parklands · 5 km** for a view around the public suburb centre. Review Table View precinct burglary totals and open the independent Parklands watch reporting form. The preset never changes your Home location.
 
@@ -22,7 +33,7 @@ These screenshots show the actual card in a browser test harness. **Synthetic te
 
 There is no hosted national inbox or connected Parklands operator in this release. The portal starts empty on loopback. Only an operator with permission can enable a partner feed. Community reports are unverified and display only. A blank map may indicate missing coverage.
 
-Install **crime-watch-za-v1.3.0.zip** in Home Assistant or update with HACS, restart Core and refresh the dashboard. The [separate operator ZIP](https://github.com/skstussy/ha-crime-watch-za/releases/download/v1.3.0/cwza-network-v1.3.0.zip) runs independently on a computer with Python 3.14. Keep it outside Home Assistant.
+Install **crime-watch-za-v1.4.0.zip** in Home Assistant or update with HACS, restart Core and refresh the dashboard. The [separate operator ZIP](https://github.com/skstussy/ha-crime-watch-za/releases/download/v1.4.0/cwza-network-v1.4.0.zip) runs independently on a computer with Python 3.14. Keep it outside Home Assistant.
 
 [Parklands pilot screenshot with synthetic test reports](docs/network.png) · [Portal screenshot with a synthetic test entry](docs/portal.png)
 
@@ -74,7 +85,7 @@ The map covers Eastern Cape, Free State, Gauteng, KwaZulu-Natal, Limpopo, Mpumal
 
 Use Home Assistant Core 2026.12 or later. Tested with 2026.12.2. Back up your configuration before upgrading.
 
-1. Download and extract [crime-watch-za-v1.3.0.zip](https://github.com/skstussy/ha-crime-watch-za/releases/download/v1.3.0/crime-watch-za-v1.3.0.zip) into your Home Assistant configuration directory. Check that the resulting path is `/config/custom_components/crime_watch_za/manifest.json`. The source ZIP is for development.
+1. Download and extract [crime-watch-za-v1.4.0.zip](https://github.com/skstussy/ha-crime-watch-za/releases/download/v1.4.0/crime-watch-za-v1.4.0.zip) into your Home Assistant configuration directory. Check that the resulting path is `/config/custom_components/crime_watch_za/manifest.json`. The source ZIP is for development.
 2. Restart Home Assistant. Under **Settings → Devices & services → Add integration**, search for **Crime Watch ZA**. Set your Home radius and notification preferences. Leave file import off unless you have an authorised file.
 3. Refresh the browser or Companion App. Edit a dashboard, choose **Add card → Crime Watch ZA**, then select a theme, starting tab, default period and home marker preference. A wide section or panel view gives the map more space.
 4. Open **My Watch Areas**. Check Home against the location configured in Home Assistant. Choose categories, severity and quiet hours. No manual resource entry is needed.
@@ -113,6 +124,7 @@ python -m tests.core_smoke
 python tests/setup_smoke.py
 python tests/browser.py
 python tools/package.py
+python tests/portal.py
 ```
 
 On Windows the browser test uses installed Microsoft Edge. The browser test regenerates the labelled screenshots. To update the gazetteer run `python tools/places.py /path/to/ZA.zip`. To update the regional layer, install pyshp 3 and Shapely 2, then run `python tools/geography.py /path/to/folder` with Natural Earth 1:10m cultural files named `roads.zip`, `urban_areas.zip` and `admin_1_states_provinces.zip`. Run `python tools/brand.py` to regenerate the PNGs from the shield SVG.
@@ -121,4 +133,4 @@ The validation workflow checks the bundle, lint, tests, archive, HACS and hassfe
 
 ## Licensing
 
-Original code and shield artwork are MIT licensed. [Third-party notices](custom_components/crime_watch_za/www/NOTICE.txt) cover Leaflet, Leaflet.markercluster, Leaflet.heat and Lucide. Modified GeoNames data is CC BY 4.0. Natural Earth geography is public domain. See [source notes](docs/sources.md) for attribution and limitations.
+Original code and shield artwork are MIT licensed. [Third-party notices](custom_components/crime_watch_za/www/NOTICE.txt) cover Leaflet, Leaflet.markercluster, Leaflet.heat, Lucide and h3-js. Modified GeoNames data is CC BY 4.0. Natural Earth geography is public domain. See [source notes](docs/sources.md) for attribution and limitations.

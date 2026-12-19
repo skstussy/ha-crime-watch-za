@@ -19,7 +19,9 @@
           "auto_history": "Soek distrikopdaterings op GitHub",
           "forge": "FORGE Map-nuusverslae",
           "watch_url": "Gemagtigde HTTPS-wagvoer",
-          "network_url": "Gemeenskapsnetwerk"
+          "network_url": "Gemeenskapsnetwerk",
+          "news": "Nasionale nuus en streekwaarskuwings",
+          "security": "Privaat sekuriteitsgebeure"
         },
         "data_description": {
           "import_feed": "Lees crime_watch_za.json elke vyf minute.",
@@ -28,13 +30,29 @@
           "feed_entity": "Gebruik slegs met toestemming. Onbevestigde verslae kan waarskuwings aktiveer.",
           "forge": "Openbare, benaderde nuusverslae elke ses uur. Slegs vir vertoon.",
           "watch_url": "Opsioneel. Openbare JSON of GeoJSON elke 15 minute. Geen sleutels nie. Slegs vir vertoon.",
-          "network_url": "Gebruik local vir die plaaslike lêer of ’n goedgekeurde HTTPS-adres wat eindig op /v1/reports.json. Slegs vertoon."
+          "network_url": "Gebruik local vir die plaaslike lêer of ’n goedgekeurde HTTPS-adres wat eindig op /v1/reports.json. Slegs vertoon.",
+          "news": "Uurlikse kontrole van TimesLIVE, IOL, SAnews en alerts.live vir persoonlike, niekommersiële gebruik. Slegs streeksinligting.",
+          "security": "Aktiveer die record_signal-aksie. Slegs vir administrateurs. Skakel af om gebeure uit te vee."
+        }
+      },
+      "reconfigure": {
+        "title": "Community Wolf · Powered by SIA",
+        "description": "Stuur die openbare middelpunt van een plek daagliks en met aanskakeling aan Community Wolf. Kwotas en koste kan geld. Laat die sleutel leeg om dit te behou. Skakel af om dit te verwyder.",
+        "data": {
+          "enable_sia": "Aktiveer gebiedtellings",
+          "place": "Plek, bv. Parklands, Western Cape",
+          "api_key": "Vennoot-API-sleutel"
         }
       }
     },
     "abort": {
       "single_instance_allowed": "Crime Watch ZA is reeds opgestel.",
-      "already_configured": "Crime Watch ZA is reeds opgestel."
+      "already_configured": "Crime Watch ZA is reeds opgestel.",
+      "reconfigure_successful": "Community Wolf-instellings gestoor."
+    },
+    "error": {
+      "unknown_place": "Voer 'n unieke plek in, met die provinsie indien nodig.",
+      "invalid_key": "Voer 'n vennootsleutel in."
     }
   },
   "options": {
@@ -56,7 +74,9 @@
           "auto_history": "Soek distrikopdaterings op GitHub",
           "forge": "FORGE Map-nuusverslae",
           "watch_url": "Gemagtigde HTTPS-wagvoer",
-          "network_url": "Gemeenskapsnetwerk"
+          "network_url": "Gemeenskapsnetwerk",
+          "news": "Nasionale nuus en streekwaarskuwings",
+          "security": "Privaat sekuriteitsgebeure"
         },
         "data_description": {
           "import_feed": "Lees crime_watch_za.json elke vyf minute.",
@@ -65,7 +85,9 @@
           "feed_entity": "Gebruik slegs met toestemming. Onbevestigde verslae kan waarskuwings aktiveer.",
           "forge": "Openbare, benaderde nuusverslae elke ses uur. Slegs vir vertoon.",
           "watch_url": "Opsioneel. Openbare JSON of GeoJSON elke 15 minute. Geen sleutels nie. Slegs vir vertoon.",
-          "network_url": "Gebruik local vir die plaaslike lêer of ’n goedgekeurde HTTPS-adres wat eindig op /v1/reports.json. Slegs vertoon."
+          "network_url": "Gebruik local vir die plaaslike lêer of ’n goedgekeurde HTTPS-adres wat eindig op /v1/reports.json. Slegs vertoon.",
+          "news": "Uurlikse kontrole van TimesLIVE, IOL, SAnews en alerts.live vir persoonlike, niekommersiële gebruik. Slegs streeksinligting.",
+          "security": "Aktiveer die record_signal-aksie. Slegs vir administrateurs. Skakel af om gebeure uit te vee."
         }
       }
     }
@@ -86,6 +108,22 @@
       "areas": "Aantal waggebiede verander",
       "availability": "Bronstatus verander",
       "updated": "Data opgedateer"
+    }
+  },
+  "services": {
+    "record_signal": {
+      "name": "Teken privaat sekuriteitsgebeurtenis aan",
+      "description": "Teken 'n gebeurtenis aan vir administrateurs sonder 'n misdaadverslag.",
+      "fields": {
+        "source": {
+          "name": "Bron",
+          "description": "Oorsprong van die sein."
+        },
+        "kind": {
+          "name": "Gebeurtenis",
+          "description": "Soort sein ontvang."
+        }
+      }
     }
   }
 }

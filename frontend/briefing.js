@@ -1,0 +1,102 @@
+import { cellToBoundary, isValidCell, cellToLatLng } from "h3-js";
+import { esc, pairs, select, stamp, toggle, now, day } from "./ui.js";
+
+const links = {
+  TimesLIVE: "https://www.timeslive.co.za/news/",
+  SAnews: "https://www.sanews.gov.za/",
+  IOL: "https://iol.co.za/news/south-africa/",
+  "alerts.live": "https://alerts.live/",
+};
+const credit =
+  '<a href="https://safetyintelligence.communitywolf.com/" target="_blank" rel="noopener noreferrer">Powered by SIA ↗</a>';
+const status = (v) =>
+  `<span class="${v.status === "Available" ? "mint" : "amber"}">${esc(v.status)}</span> <small>Last successful check · ${stamp(v.checked)} · Next check · ${stamp(v.next)} SAST</small>`;
+function sources(data) {
+  return Object.entries(data?.feeds || {})
+    .map(
+      ([k, v]) =>
+        `<div class="source-info"><a href="${links[k]}" target="_blank" rel="noopener noreferrer">${k === "alerts.live" ? "Data: " : ""}${esc(k)} ↗</a> ${status(v)}</div>`,
+    )
+    .join("");
+}
+export function contextSettings(data) {
+  return `<section class="online">
+ <h3>Regional monitoring</h3>
+ ${toggle("news", "National news and regional alerts", data.settings.news)}
+ <small>TimesLIVE · SAnews · IOL · <a href="https://alerts.live/" target="_blank" rel="noopener noreferrer">Data: alerts.live</a> · Hourly · Personal non-commercial use only</small>
+ <small>Open Overview to see topic counts. No report pins or notifications.</small>
+ ${sources(data.briefing)}
+ <h3>Community Wolf · ${credit}</h3>
+ ${wolfNote(data.wolf)}
+ ${toggle("security", "Private security events", data.settings.security)}
+ <small>Admin action · crime_watch_za.record_signal · Up to 100 events for seven days. Disable to clear.</small>
+ </section>`;
+}
+
+export function briefing(card) {
+  const { briefing: b, signals, admin } = card.data;
+  const area = card.newsArea || "all";
+  const rows = b?.groups.filter((g) => area === "all" || g.area === area) || [];
+  const privateEvents =
+    admin && signals?.length
+      ? `<section><h3>Private security events</h3>
+ <small>Admin only · SAST · Unverified · Separate from incident counts</small>
+ <div class="scroll">${signals.map((s) => `<div class="digest"><b>${esc(s.kind.replace("_", " "))}</b><span>${esc(s.source)}</span><small>${stamp(s.time)}</small></div>`).join("")}</div></section>`
+      : "";
+  if (!b) return privateEvents;
+  const section = (alerts) => {
+    const items = rows.filter(
+      (g) => g.sources.includes("alerts.live") === alerts,
+    );
+    return `<div><h3>${alerts ? "Regional alerts · Last seen" : "News topics · Published"}</h3>
+ <small>${alerts ? "Up to 30 days" : "Up to 7 days"} · SAST</small>
+ <div class="scroll">${items.map((g) => `<div class="digest"><b>${esc(g.topic)} × ${Number(g.count)}</b><span>${esc(g.area)}</span><small>${esc(g.sources.join(" + "))} · ${stamp(g.latest)}${now() - g.latest > day ? " · delayed" : ""}</small></div>`).join("") || "<p>No matching items in this snapshot</p>"}</div></div>`;
+  };
+  return `<section class="online briefing"><div class="split"><div><h3>Regional monitoring</h3><small>Unverified topic matches · Independent of watch and incident filters</small></div>
+ ${select("newsArea", "Province mentioned", { all: "All regions", ...pairs([...b.regions, "Unspecified"]) }, area)}</div>
+ <div class="split">${section(false)}${section(true)}</div>
+ <small>Counts can overlap. Publication and last seen times may differ from occurrence. Follow local authorities for safety advice.</small>
+ ${sources(b)}</section>${privateEvents}`;
+}
+
+const wolfNote = (
+  w,
+) => `<div class="source-info">${w ? esc(w.place) + " · " + status(w) : "Disabled"}</div><small>Devices &amp; services → Crime Watch ZA → Reconfigure</small>
+ <small>Partner key required. Only the chosen public place centre is sent daily and at startup. Provider charges may apply.</small>`;
+
+function cells(w) {
+  return Object.entries(w?.cells || {})
+    .map(([id, s]) => [id, s.value, s.computed])
+    .filter(([id, v]) => {
+      if (!isValidCell(id) || !Number.isFinite(v) || v < 0 || v > 1)
+        return false;
+      const [lat, lon] = cellToLatLng(id);
+      return lat >= -35 && lat <= -22 && lon >= 16 && lon <= 33.1;
+    });
+}
+export function wolfControls(w) {
+  const points = cells(w);
+  return `<strong>Community Wolf · ${credit}</strong>${wolfNote(w)}
+ ${points.length ? `<div class="scorekey">0 <i></i> 1 · SIA safetyScore · ${points.length} ${points.length === 1 ? "cell" : "cells"}</div><small>Area model scores only. Blank cells have no usable score. Select a cell for its value and model date.</small>` : "<small>No usable area scores</small>"}`;
+}
+export function drawWolf(map, w) {
+  const layers = cells(w).map(([id, v, computed]) =>
+    L.polygon(cellToBoundary(id), {
+      weight: 2,
+      color: "#edf3ff",
+      fillColor: `hsl(${213 + 69 * v},75%,${36 + 34 * v}%)`,
+      fillOpacity: 0.82,
+      bubblingMouseEvents: false,
+    })
+      .bindPopup(
+        `Community Wolf · SIA safetyScore · ${v}<br>Computed · ${stamp(computed)} SAST`,
+      )
+      .addTo(map),
+  );
+  if (layers.length)
+    map.fitBounds(L.featureGroup(layers).getBounds(), {
+      padding: [20, 20],
+      maxZoom: 16,
+      animate: false,
+    });
+}

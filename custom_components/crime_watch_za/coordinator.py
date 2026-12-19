@@ -11,6 +11,7 @@ from homeassistant.components import persistent_notification
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 
+from .briefing import Briefing
 from .config_flow import form
 from .connections import notification_data, sensor_feed, sync_zones, zone_point
 from .model import DEFAULTS, DOMAIN, check, evaluate, initial, merge, snapshot, watch
@@ -34,6 +35,7 @@ class CrimeCoordinator(DataUpdateCoordinator):
         self.lock = asyncio.Lock()
         self.provider = WatchFile(hass.config.path("crime_watch_za.json"))
         self.state = None
+        self.briefing = Briefing()
         self.revision = uuid4().hex
 
     async def _async_setup(self):
@@ -108,7 +110,22 @@ class CrimeCoordinator(DataUpdateCoordinator):
             settings = form(self.hass, settings)({**settings, **payload})
         if settings != dict(self.entry.options):
             self.hass.config_entries.async_update_entry(self.entry, options=settings)
-        await update_online(state, settings, now, self.hass.config.path(LOCAL_NAME))
+        if settings["security"]:
+            signals = [s for s in state.get("signals", []) if now - s["time"] < 7 * 86400]
+            if op == "signal" and not any(
+                now - s["time"] < 300
+                and s["source"] == payload["source"]
+                and s["kind"] == payload["kind"]
+                for s in signals
+            ):
+                signals.insert(0, {**payload, "time": now})
+            state["signals"] = signals[:100]
+        else:
+            state.pop("signals", None)
+        _, context = await asyncio.gather(
+            update_online(state, settings, now, self.hass.config.path(LOCAL_NAME)),
+            self.briefing.refresh(settings["news"], self.entry.data.get("wolf"), now),
+        )
         cache = state["feed"]
         if settings["import_feed"] and now - cache.get("attempt", 0) >= 300:
             try:
@@ -153,6 +170,8 @@ class CrimeCoordinator(DataUpdateCoordinator):
             )
         events = evaluate(state, data, added, now)
         add_online(data, state, now)
+        data.update(context)
+        data["signals"] = state.get("signals", [])
         token = None
         if settings["alerts"] and settings["companion"].startswith("mobile_app_"):
             first = next((e["report_id"] for _, _, e in events if "report_id" in e), None)

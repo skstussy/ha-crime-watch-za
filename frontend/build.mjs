@@ -45,6 +45,8 @@ writeFileSync(
     "leaflet.markercluster/MIT-LICENCE.txt",
     "leaflet.heat/LICENSE",
     "lucide/LICENSE",
+    "h3-js/LICENSE",
+    "h3-js/NOTICE",
   ]
     .map((p) => p + "\n" + read(p))
     .join("\n\n") +

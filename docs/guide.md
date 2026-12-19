@@ -146,3 +146,40 @@ Alternatively, connect an existing, authorised HA sensor through **Settings → 
 ## Retention and removal
 
 The private HA store holds up to 5,000 newest reports for up to 365 days, plus watches, source metadata, deduplication keys and separate online snapshots (up to 3,000 news and 1,000 watch records for up to 365 days, plus up to 5,000 community records for up to 30 days). The merged dashboard shows at most 5,000 reports. Keys expire after 366 days. The file is not encrypted by this integration. Secure the HA host, backups and import directory. Limit dashboard sharing. Removing the config entry clears its local store. Remove the operator file and any retained backups separately if appropriate. Uninstall the integration through HACS or remove its directory and restart HA.
+
+## National monitoring
+
+1. After the HACS update or manual installation, restart Home Assistant and refresh the dashboard. Sign in as an administrator.
+2. In the card’s **Settings**, switch on **National news and regional alerts** for personal, non-commercial use and save. No key, Samba share, reporting portal or local partnership is required. Home Assistant checks the four feeds on startup and hourly while enabled, including with the dashboard closed.
+3. Open **Overview** and scroll below the map to **Regional monitoring**. Use **Province mentioned** to narrow the view, including **Western Cape** for Parklands. Check **Unspecified** as well. The province reflects words found in a title or a city mapping. A press report can concern a court case, another country or an older incident.
+4. Review the timestamps in SAST. The left column covers the current RSS snapshots up to seven days old. The right covers selected alert types last seen within 30 days. The date for each group is the latest matching publication or sighting. Multiple items may cover one event. A successful check can return zero matches. An unavailable provider may show its previous snapshot for less than a day. Disable the option to clear this cache.
+5. For **Near me** pins, enable **FORGE Map news reports** separately, use local reports or connect an authorised incident source. Regional counts and private security events never enter map pins, radius matching, sensors, alerts or summaries. The header reports incident feed status. Each regional source has its own status.
+
+### Community Wolf
+
+An authorised [SIA partner key](https://siaplatform.communitywolf.com/dashboard/keys) is required. Check your plan before enabling. In **Settings → Devices & services → Crime Watch ZA**, open the entry menu and choose **Reconfigure**. Tick **Enable area scores**, enter an indexed place such as `Parklands, Western Cape` and paste the key into the password field. Use the offline map search to check spelling. Ambiguous places are rejected. A blank key retains the previous key. Untick the option and submit to remove the stored connection.
+
+The key lives in the Home Assistant config entry. Protect the host and its backups. Only the selected public place centre and ring size 1 go in the request body. Near me, Home and watch coordinates are never used for this request. Each startup or entry reload requests a fresh lookup, then repeats daily. A lookup can consume multiple units. Saving a key configures the connection. Check the first response in the dashboard to confirm access.
+
+Open **Crime Map → Community Wolf · Area scores** as an administrator. The view fits up to seven cells and uses offline geography. Select a cell for the provider’s numeric score and computation time. The check time is separate. Missing cells, an unavailable API or rejected data leave blank areas. Model scores do not establish safety or describe a particular incident.
+
+### SAPS trends
+
+Choose a watch or a valid Near me tracker and select **Historical district statistics** in Overview. Residential burglary opens first. Change the calendar quarter or category, pan to another district or select a polygon. All calculations use the whole police district. The map centre selects the district after a move. The phone’s coordinates stay on the card.
+
+The chart ends at the selected quarter. The last four bars are highlighted. Changes compare the quarter with the preceding quarter and the same quarter one year earlier. The four-quarter total compares two consecutive four-quarter periods. A dash indicates incomplete history. A zero baseline suppresses percentage change. Province and ZA totals sum available district counts for the selected category and quarter. Check the reporting fraction before comparing. These are counts without population adjustment.
+
+The bundled quarterly district archive ends in **2025 Q3**. Enable **Check GitHub for district updates** for newer validated periods when available. The more recent provincial reference figures on Statistics have different coverage.
+
+### Private security events
+
+Switch on **Private security events** in the card settings. In the Home Assistant automation editor add the action **Crime Watch ZA → Record private security event** (`crime_watch_za.record_signal`). Select a fixed source and event. Never pass message text, subjects, plates, images, links, addresses or coordinates.
+
+| Input | Trigger configured by the household | Source | Event |
+| --- | --- | --- | --- |
+| [IMAP](https://www.home-assistant.io/integrations/imap/) | Filter a dedicated mailbox for an authorised provider. Match the `imap_content` event on the specific `entry_id`, trusted `sender` and `initial: true`. Treat mail as unverified. | `imap` | `warning` |
+| [Frigate](https://docs.frigate.video/integrations/home-assistant/) | Person or vehicle occupancy sensor changes from off to on | `frigate` | `person` or `vehicle` |
+| Alarm panel | State changes to triggered | `alarm` | `alarm` |
+| [iPhone Shortcuts](https://companion.home-assistant.io/docs/integrations/siri-shortcuts/) | Home Assistant **Perform action** on the selected server with the action above and fixed data `{"source":"shortcut","kind":"break_in"}` | `shortcut` | `break_in` |
+
+These inputs need their own trigger or shortcut. The integration never reads mailboxes or camera streams. Events appear on Overview for administrators only. A repeat of the same source and kind within five minutes is suppressed. The integration keeps up to 100 events for seven days. Disabling the setting clears this list. Automation traces, Recorder and backups have separate retention policies.

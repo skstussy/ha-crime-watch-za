@@ -1,6 +1,32 @@
 // Only translate rendered labels. Option values, identifiers and submitted codes stay stable.
 const af = Object.fromEntries(
   `Overview|Oorsig
+Regional monitoring|Streekmonitering
+National news and regional alerts|Nasionale nuus en streekwaarskuwings
+Personal non-commercial use only|Slegs persoonlike niekommersiële gebruik
+Hourly|Uurliks
+Private security events|Privaat sekuriteitsgebeure
+Province mentioned|Provinsie genoem
+All regions|Alle streke
+Unspecified|Ongespesifiseer
+Regional alerts|Streekwaarskuwings
+News topics|Nuusonderwerpe
+Last seen|Laas gesien
+Published|Gepubliseer
+Up to 7 days|Tot 7 dae
+Up to 30 days|Tot 30 dae
+No matching items in this snapshot|Geen ooreenstemmende items beskikbaar nie
+Area scores|Gebiedtellings
+No usable area scores|Geen bruikbare gebiedtellings nie
+Quarter change|Kwartaalverandering
+Annual change|Jaarverandering
+Four quarters|Vier kwartale
+Selected quarter|Gekose kwartaal
+Districts reporting|Distrikte met data
+Partial|Gedeeltelik
+Unverified topic matches|Onbevestigde onderwerpe
+Independent of watch and incident filters|Onafhanklik van waggebied- en voorvalfilters
+Counts can overlap. Publication and last seen times may differ from occurrence. Follow local authorities for safety advice.|Getalle kan oorvleuel. Tye kan van die voorval verskil. Volg die plaaslike owerhede se veiligheidsraad.
 Crime Map|Misdaadkaart
 Crime map|Misdaadkaart
 Incidents|Voorvalle
@@ -300,7 +326,7 @@ const translate = (s) =>
       if (Object.hasOwn(af, key)) return p.replace(key, af[key]);
       return p
         .replace(
-          "Local input only. Unverified",
+          "Local reports only. Unverified",
           "Slegs plaaslike insette. Onbevestig",
         )
         .replace(

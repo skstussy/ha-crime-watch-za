@@ -870,3 +870,55 @@ header .only {
 .pilot small {
   display: block;
 }
+
+.digest {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px;
+  padding: 9px 5px;
+  border-bottom: 1px solid var(--edge);
+  font-size: 13px;
+}
+.digest small {
+  grid-column: 1/-1;
+}
+.scorekey {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  flex-wrap: wrap;
+}
+.scorekey i {
+  width: 96px;
+  height: 8px;
+  border-radius: 5px;
+  background: linear-gradient(90deg, hsl(213, 75%, 36%), hsl(282, 75%, 70%));
+}
+.trend {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  align-items: end;
+  gap: 3px;
+  margin: 14px 0 10px;
+  max-width: 640px;
+}
+.trend div {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  font-variant-numeric: tabular-nums;
+  font-size: clamp(9px, 2.5cqw, 13px);
+}
+.trend i {
+  width: 72%;
+  background: var(--muted);
+  border-radius: 4px 4px 1px 1px;
+}
+.trend div:nth-child(n + 5) i {
+  background: var(--accent);
+}
+.trend small {
+  font-size: inherit;
+  text-align: center;
+}

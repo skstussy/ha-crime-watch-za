@@ -170,6 +170,13 @@ with sync_playwright() as pw:
     check_phone_centre()
     assert "0.0 km" in page.locator(".report").first.inner_text()
     assert "Nearest to phone" in page.locator(".metrics").inner_text()
+    click("historyHere")
+    page.locator("#district strong").wait_for(timeout=10000)
+    assert page.locator(".trend i").count() == 8 and tracker.input_value() == "device_tracker.test"
+    assert page.locator("[name=series]").input_value() == "21"
+    page.locator("[name=mode]").select_option("reports")
+    click("tab:0")
+    check_phone_centre()
     assert not page.locator("[data-a=quick],[data-a=report]").count()
     click("tab:2")
     assert "Incidents · 2" in page.locator("main").inner_text()
@@ -263,6 +270,33 @@ with sync_playwright() as pw:
         """()=>{testData.reports=previous;testData.online={};testData.settings.network_url=""}"""
     )
     area.select_option("home")
+    page.evaluate("""()=> {
+        const t=Math.floor(Date.now()/1000)
+        const meta={checked:t,status:"Available",next:t+3600}
+        testData.briefing={feeds:{TimesLIVE:meta,"alerts.live":meta},regions:["Gauteng","Western Cape"],groups:[
+          {topic:"Housebreaking",area:"Western Cape",count:2,latest:t,sources:["TimesLIVE"]},
+          {topic:"Shooting",area:"Gauteng",count:1,latest:t,sources:["alerts.live"]}]}
+        testData.signals=[{time:t,source:"frigate",kind:"vehicle"}]
+        testData.wolf={...meta,place:"Parklands, Western Cape",cells:{"88ad3601c9fffff":{value:0.42,computed:t},"8928308280fffff":{value:0.35,computed:t}}}
+        document.querySelector("crime-watch-za").render()
+    }""")
+    digest = page.locator(".briefing")
+    assert "Data: alerts.live" in digest.inner_text() and "Housebreaking" in digest.inner_text()
+    assert "frigate" in page.locator("main").inner_text()
+    page.locator("[name=newsArea]").select_option("Gauteng")
+    assert "Housebreaking" not in digest.inner_text() and "Shooting" in digest.inner_text()
+    page.locator("[name=newsArea]").select_option("all")
+    snap("briefing")
+    click("tab:1")
+    page.locator("[name=mode]").select_option("wolf")
+    check_map()
+    assert "1 cell" in page.locator(".scorekey").inner_text()
+    page.locator("#map").click()
+    page.locator(".leaflet-popup").filter(has_text="0.42").wait_for(timeout=3000)
+    snap("sia")
+    page.locator("[name=mode]").select_option("reports")
+    page.evaluate("""()=>{delete testData.wolf;delete testData.briefing;delete testData.signals}""")
+    click("tab:0")
     # Online coverage uses the same radius, source and period as the map.
     page.evaluate("""()=>{
       window.savedReports=testData.reports
@@ -306,10 +340,12 @@ with sync_playwright() as pw:
     page.locator("[name=mode]").select_option("reports")
     click("tab:5")
     page.locator("[name=forge]").check()
+    page.locator("[name=news]").check()
+    page.locator("[name=security]").check()
     page.locator("[name=watch_url]").fill("https://example.org/reports.json")
     page.locator("#settings button.primary").click()
     assert page.evaluate(
-        "last.payload.forge && last.payload.watch_url==='https://example.org/reports.json'"
+        "last.payload.forge && last.payload.news && last.payload.security && last.payload.watch_url==='https://example.org/reports.json'"
     )
     page.evaluate("""()=>{
       testData.reports=savedReports
@@ -332,7 +368,13 @@ with sync_playwright() as pw:
     page.locator("#district strong").wait_for(timeout=12000)
     assert page.locator("[name=quarter]").input_value() == "2025 Q3"
     assert not archive_requests
+    assert page.locator(".trend i").count() == 8
+    assert "Annual change" in page.locator("#district").inner_text()
+    assert "1167" in page.locator("#district").inner_text()
     snap("districts")
+    page.locator("[name=quarter]").select_option("2020 Q1")
+    assert "Four quarters · —" in page.locator("#district").inner_text()
+    page.locator("[name=quarter]").select_option("2025 Q3")
     page.evaluate("()=>{testData.auto_history=true}")
     page.locator("[name=mode]").select_option("reports")
     page.locator("[name=mode]").select_option("district")

@@ -118,6 +118,41 @@ function inside([x, y], ring) {
   }
   return found;
 }
+function trend(card, i, province) {
+  const { history, series, quarter, geo } = card;
+  const index = Number(quarter.slice(0, 4)) * 4 + Number(quarter.at(-1)) - 1;
+  const points = Array.from({ length: 8 }, (_, x) => {
+    const k = index - 7 + x;
+    const q = `${Math.floor(k / 4)} Q${(k % 4) + 1}`;
+    return { q, n: history.periods[q]?.[series]?.[i] ?? null };
+  });
+  const top = Math.max(1, ...points.map((p) => p.n ?? 0));
+  const sum = (values) =>
+    values.every((p) => p.n !== null)
+      ? values.reduce((a, b) => a + b.n, 0)
+      : null;
+  const delta = (n, prev) => {
+    if (n == null || prev == null) return "—";
+    const d = n - prev;
+    const sign = d > 0 ? "+" : "";
+    return (
+      sign + d + (prev ? ` (${sign}${((d / prev) * 100).toFixed(1)}%)` : "")
+    );
+  };
+  const recent = sum(points.slice(4)),
+    previous = sum(points.slice(0, 4));
+  function aggregate(local) {
+    const ns = history.periods[quarter][series].filter(
+      (_, j) => !local || geo.features[j].properties.province === province,
+    );
+    const available = ns.filter((n) => n != null);
+    return `${available.length ? available.reduce((a, b) => a + b, 0).toLocaleString("en-ZA") : "—"} · ${available.length}/${ns.length}${available.length < ns.length ? " · Partial" : ""}`;
+  }
+  return `<div class="trend">${points.map(({ q, n }) => `<div title="${q} · ${n ?? "—"}"><span>${n ?? "—"}</span><i style="height:${n ? Math.max(2, Math.round((44 * n) / top)) : 0}px"></i><small>${q.slice(2)}</small></div>`).join("")}</div>
+ <div class="source-info"><span>Quarter change · ${delta(points[7].n, points[6].n)}</span><span>Annual change · ${delta(points[7].n, points[3].n)}</span><span>Four quarters · ${recent ?? "—"} · ${delta(recent, previous)}</span></div>
+ <small>Selected quarter · Districts reporting · ${esc(province)} · ${aggregate(true)} · ZA · ${aggregate(false)}</small>`;
+}
+
 export function districts(card, map) {
   if (!card.history) return;
   const { geo, history, quarter, series } = card;
@@ -140,7 +175,7 @@ export function districts(card, map) {
       history.periods[Number(quarter.slice(0, 4)) - 1 + quarter.slice(4)]?.[
         series
       ]?.[i];
-    out.innerHTML = `<strong>${esc(f.properties.name)} · ${esc(f.properties.province)}</strong> &nbsp; ${quarter} · ${values[i] ?? "—"} <span>${prior == null ? "" : " · Prior year " + prior}</span>`;
+    out.innerHTML = `<strong>${esc(f.properties.name)} · ${esc(f.properties.province)}</strong> &nbsp; ${quarter} · ${values[i] ?? "—"} <span>${prior == null ? "" : " · Prior year " + prior}</span>${trend(card, i, f.properties.province)}`;
     localise(out, card.af);
   };
   geo.features.forEach((f, i) => {
