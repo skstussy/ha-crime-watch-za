@@ -1,6 +1,7 @@
 {
   "domain": "crime_watch_za",
   "name": "Crime Watch ZA",
+  "categories": ["security_safety"],
   "codeowners": ["@skstussy"],
   "config_flow": true,
   "dependencies": ["frontend", "http", "websocket_api", "persistent_notification"],
