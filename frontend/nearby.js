@@ -1,4 +1,4 @@
-import { now, select, stamp } from "./ui.js";
+import { esc, now, select, stamp } from "./ui.js";
 
 const radii = Object.fromEntries(
   Array.from({ length: 100 }, (_, i) => [i + 1, i + 1 + " km"]),
@@ -6,6 +6,35 @@ const radii = Object.fromEntries(
 const isGPS = (id, state) =>
   /^device_tracker\.[a-z0-9_]+$/.test(id) &&
   state?.attributes?.source_type === "gps";
+
+const offline = (state) => ["unavailable", "unknown"].includes(state.state);
+const updatedAt = (state) => Math.floor(Date.parse(state.last_updated) / 1000);
+const isRecent = (updated) =>
+  Number.isFinite(updated) && updated <= now() + 60 && now() - updated < 1800;
+const precision = (accuracy) =>
+  Number.isFinite(accuracy) && accuracy > 0
+    ? "±" + Math.ceil(accuracy) + " m"
+    : "Accuracy unknown";
+
+// Put the unique part first so a narrow native picker cannot hide it behind
+// identical friendly names. Only the selected tracker supplies coordinates.
+function trackerLabel(id, state) {
+  const key = id.slice("device_tracker.".length);
+  const name = state?.attributes?.friendly_name;
+  const parts = [key];
+  if (name && name !== key && name !== id) parts.push(name);
+  if (!state || offline(state)) parts.push("Unavailable");
+  else {
+    const updated = updatedAt(state);
+    if (!isRecent(updated)) parts.push("Stale update");
+    else
+      parts.push(
+        precision(state.attributes.gps_accuracy),
+        stamp(updated).slice(-5) + " SAST",
+      );
+  }
+  return parts.join(" · ");
+}
 
 // Use only the states already visible to this HA user. A missing fix must
 // never turn a radius filter into an unrestricted view of every report.
@@ -15,7 +44,7 @@ export function locationArea(card) {
   const state = card.h?.states?.[id];
   const paused = (reason) => ({ paused: true, reason, radius });
   if (!id) return paused("Select your phone to see nearby reports.");
-  if (!isGPS(id, state) || ["unavailable", "unknown"].includes(state.state))
+  if (!isGPS(id, state) || offline(state))
     return paused("GPS unavailable. Check Companion App location sharing.");
   const {
     latitude: lat,
@@ -26,12 +55,8 @@ export function locationArea(card) {
     return paused("GPS unavailable. Check Companion App location sharing.");
   if (lat < -35 || lat > -22 || lon < 16 || lon > 33.1)
     return paused("Outside the South African map region.");
-  const updated = Math.floor(Date.parse(state.last_updated) / 1000);
-  if (
-    !Number.isFinite(updated) ||
-    updated > now() + 60 ||
-    now() - updated >= 1800
-  )
+  const updated = updatedAt(state);
+  if (!isRecent(updated))
     return paused(
       "Tracker update missing or older than 30 minutes. Refresh your phone location.",
     );
@@ -53,11 +78,11 @@ export function locationArea(card) {
 export function locationControls(card) {
   const choices = { "": "Select GPS tracker" };
   for (const [id, state] of Object.entries(card.h?.states || {})) {
-    if (isGPS(id, state)) choices[id] = state.attributes.friendly_name || id;
+    if (isGPS(id, state)) choices[id] = trackerLabel(id, state);
   }
   const available = Object.keys(choices).length > 1;
   if (card.tracker && !choices[card.tracker])
-    choices[card.tracker] = "Unavailable";
+    choices[card.tracker] = trackerLabel(card.tracker);
   const area = card.active;
   const status = area.paused
     ? !available
@@ -66,11 +91,10 @@ export function locationControls(card) {
     : "Tracker updated · " +
       stamp(area.updated) +
       " SAST · " +
-      (area.accuracy > 0
-        ? "±" + Math.ceil(area.accuracy) + " m"
-        : "Accuracy unknown");
+      precision(area.accuracy);
   return `<section class="nearby">
     <div class="split">${select("tracker", "Your phone", choices, card.tracker)}${select("nearRadius", "Nearby radius", radii, card.nearRadius)}</div>
+    ${card.tracker ? `<small class="tracker-id">${esc(card.tracker)}</small>` : ""}
     <div role="status" class="${area.paused ? "amber" : "mint"}">${status}</div>
     <small>Session only · No GPS alerts or online street tiles · Switch watches to stop</small>
     </section>`;

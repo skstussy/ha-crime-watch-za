@@ -214,6 +214,8 @@ class CrimeCard extends HTMLElement {
       this.switchArea("home");
       this.root.replaceChildren();
     }
+    this.pendingMap?.disconnect();
+    this.pendingMap = null;
     const old = this.map;
     this.map = null;
     old?.off("moveend");
@@ -421,6 +423,8 @@ class CrimeCard extends HTMLElement {
   render() {
     this.stopPlayback();
     this.replay = null;
+    this.pendingMap?.disconnect();
+    this.pendingMap = null;
     const old = this.map;
     this.map = null;
     old?.off("moveend");
@@ -499,16 +503,31 @@ class CrimeCard extends HTMLElement {
         : Math.min(...rows.map((r) => r.time + this.days * day), Infinity);
     this.expiry = Math.min(this.expiry, now() + 60);
     const el = this.root.querySelector("#map");
-    if (el && this.isConnected)
-      draw(this, el, rows, this.active, this.tab === 0);
+    if (el && this.isConnected) {
+      // ha-card can project its slot after this render. Leaflet needs real
+      // dimensions for its initial position, bounds and zoom calculations.
+      const start = () => {
+        if (!el.isConnected || !el.clientWidth || !el.clientHeight) return;
+        this.pendingMap?.disconnect();
+        this.pendingMap = null;
+        draw(this, el, rows, this.active, this.tab === 0);
+        if (this.frame !== 24 && this.root.querySelector("#time"))
+          this.updateTime();
+      };
+      if (el.clientWidth && el.clientHeight) start();
+      else {
+        this.pendingMap = new ResizeObserver(start);
+        this.pendingMap.observe(el);
+      }
+    }
     if (
       this.tab === 1 &&
       this.mode === "reports" &&
       this.root.querySelector("#time")
     ) {
       const time = this.root.querySelector("#time");
-      time.textContent = stamp(this.end) + " SAST · " + rows.length;
-      if (this.frame !== 24) this.updateTime();
+      if (this.frame === 24)
+        time.textContent = stamp(this.end) + " SAST · " + rows.length;
     }
     this.followLink();
     this.root

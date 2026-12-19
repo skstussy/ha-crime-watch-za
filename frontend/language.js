@@ -36,6 +36,7 @@ Tracker update missing or older than 30 minutes. Refresh your phone location.|Ge
 GPS accuracy is insufficient for this radius.|GPS-akkuraatheid is onvoldoende vir dié radius.
 Tracker updated|Ligging bygewerk
 Accuracy unknown|Akkuraatheid onbekend
+Stale update|Verouderde opdatering
 Session only|Slegs hierdie sessie
 No GPS alerts or online street tiles|Geen GPS-waarskuwings of aanlyn straatkaarte nie
 Switch watches to stop|Verander waggebied om te stop

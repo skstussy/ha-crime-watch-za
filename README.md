@@ -14,13 +14,17 @@
 
 These screenshots show the actual card in a browser test harness. **Synthetic test reports are excluded from the installation.**
 
-## New in 1.1.1
+## New in 1.1.2
+
+The map now waits for Home Assistant to finish sizing the card before it draws. This fixes the blank map on dashboards that load the card in stages.
+
+The GPS picker shows the unique part of each entity ID first, alongside its name, reported accuracy and update time. You can distinguish phones with the same name and see which trackers are stale or unavailable.
 
 **[Near me](docs/guide.md#near-me)** lets you choose your Companion App GPS tracker and see reports within 1–100 km of your phone. The selection lasts only for the current view. Saved watches and notifications stay unchanged. [See the phone layout](docs/nearby.png).
 
 The map now keeps its centre as the dashboard resizes. Searching a suburb and switching quarters keeps the same police district in view.
 
-**Upgrading from 1.1.0** — Update with HACS or replace the component folder, restart Home Assistant and refresh the dashboard. No migration or new location permission is required to keep using your existing watches.
+**Upgrading from 1.1.x** — Update with HACS or replace the component folder, restart Home Assistant and refresh the dashboard. No migration or new location permission is required to keep using your existing watches.
 
 ## Historical mapping and alerts
 
@@ -48,7 +52,7 @@ The map covers Eastern Cape, Free State, Gauteng, KwaZulu-Natal, Limpopo, Mpumal
 
 Use Home Assistant Core 2026.12 or later. Tested with 2026.12.2. Back up your configuration before upgrading.
 
-1. Download and extract [crime-watch-za-v1.1.1.zip](https://github.com/skstussy/ha-crime-watch-za/releases/download/v1.1.1/crime-watch-za-v1.1.1.zip) into your Home Assistant configuration directory. Check that the resulting path is `/config/custom_components/crime_watch_za/manifest.json`. The source ZIP is for development.
+1. Download and extract [crime-watch-za-v1.1.2.zip](https://github.com/skstussy/ha-crime-watch-za/releases/download/v1.1.2/crime-watch-za-v1.1.2.zip) into your Home Assistant configuration directory. Check that the resulting path is `/config/custom_components/crime_watch_za/manifest.json`. The source ZIP is for development.
 2. Restart Home Assistant. Under **Settings → Devices & services → Add integration**, search for **Crime Watch ZA**. Set your Home radius and notification preferences. Leave file import off unless you have an authorised file.
 3. Refresh the browser or Companion App. Edit a dashboard, choose **Add card → Crime Watch ZA**, then select a theme, starting tab, default period and home marker preference. A wide section or panel view gives the map more space.
 4. Open **My Watch Areas**. Check Home against the location configured in Home Assistant. Choose categories, severity and quiet hours. No manual resource entry is needed.

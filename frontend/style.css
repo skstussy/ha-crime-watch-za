@@ -774,6 +774,11 @@ header .only {
   gap: 9px;
   border-left: 3px solid var(--accent);
 }
+.nearby .tracker-id {
+  overflow-wrap: anywhere;
+  user-select: text;
+  font-family: monospace;
+}
 .nearby [role="status"] {
   font-size: 14px;
 }

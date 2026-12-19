@@ -12,8 +12,9 @@ Seeing **Local only** and **No matching reports** is normal after installation. 
 
 1. If you want to share location with Home Assistant, enable [Companion App location sharing](https://companion.home-assistant.io/docs/core/location/) on your phone. Use only a device you have permission to use. A zone name alone cannot supply distances.
 2. Open **Overview → Watch → Near me**. Select your phone from the GPS trackers visible to your HA account. Choose **Nearby radius** from 1 to 100 km. The default is 5 km.
-3. Open **Crime Map** or **Incidents**. The radius, distance and compass direction use the latest phone position reported to HA. Period, severity and category filters still apply. As the tracker changes, the map recentres. The historical layer always shows whole police districts.
-4. Select **Home** or another watch to stop. Opening Settings, opening My Watch Areas, choosing a search result, or reloading the dashboard also clears the selection.
+3. If several phones have the same name, match the first part of the label to the text after `device_tracker.` in **Settings → Devices & services → Entities**. The picker also shows reported accuracy and the last update time in SAST for recent trackers. A smaller error estimate alone cannot identify your phone. Check the full entity ID below the picker after selecting.
+4. Open **Crime Map** or **Incidents**. The radius, distance and compass direction use the latest phone position reported to HA. Period, severity and category filters still apply. As the tracker changes, the map recentres. The historical layer always shows whole police districts.
+5. Select **Home** or another watch to stop. Opening Settings, opening My Watch Areas, choosing a search result, or reloading the dashboard also clears the selection.
 
 The card uses the HA tracker update time. It cannot verify when the phone acquired the GPS fix or whether permissions have since changed. A missing or unavailable position, a tracker update at least 30 minutes old, coordinates outside the map region or a reported error larger than the radius pause the view. Unknown accuracy is labelled. Phone positions and rounded reports can both affect matches near the edge. No matching reports does not establish safety.
 

@@ -49,12 +49,31 @@ with sync_playwright() as pw:
  const levels=['Low','Moderate','High','Critical']
  const reports=[[0,1,-33.92,18.43],[6,0,-33.96,18.48],[2,2,-33.94,18.51],[7,1,-33.91,18.48],[3,3,-33.98,18.46],[9,0,-33.95,18.41],[5,1,-33.92,18.43]].map(([i,j,lat,lon],k)=>({id:String(k),time:t-k*10800-600,received:t,category:Object.keys(categories)[i],severity:levels[j],lat,lon,source:'Local'}))
  window.testData={categories,levels,settings:{feed_entity:'none',dashboard_path:'/crime-watch-za/0',summary_hour:8,companion:'',alerts:true},targets:{'':'Home Assistant'},metrics:{availability:'Local only',updated:t},areas,reports,admin:true,feed:{}}
+ // HA's ha-card projects its children after the initial map setup.
+ customElements.define('ha-card', class extends HTMLElement {
+   connectedCallback() {
+     const root=this.attachShadow({mode:'open'})
+     queueMicrotask(()=>root.append(document.createElement('slot')))
+   }
+ })
  const card=document.createElement('crime-watch-za')
  card.setConfig({home:true})
  document.body.appendChild(card)
  card.hass={connection:{},callWS:async msg=>{window.last=msg;return testData}}
  }""")
     page.wait_for_timeout(900)
+
+    def check_map():
+        page.wait_for_function(
+            """() => {
+              const map=document.querySelector('crime-watch-za').shadowRoot.querySelector('#map')
+              return map?.clientHeight > 200 && map.clientHeight === map.parentElement.clientHeight
+                && [...map.querySelectorAll("canvas")].some(c=>c.width>0 && c.height>0)
+            }""",
+            timeout=3500,
+        )
+
+    check_map()
     page.locator(".place").first.wait_for(timeout=4000)
 
     def snap(name):
@@ -66,6 +85,15 @@ with sync_playwright() as pw:
         page.locator('[data-a="' + a + '"]').first.click(timeout=3000)
 
     snap("overview")
+    # Simulate an HA dashboard rendering the card before revealing the view.
+    card = page.locator("crime-watch-za")
+    card.evaluate("el => el.style.display = 'none'")
+    page.locator('nav [data-a="tab:1"]').evaluate("el => el.click()")
+    assert not page.locator("#map canvas").count()
+    card.evaluate("el => el.style.removeProperty('display')")
+    check_map()
+    click("tab:0")
+    check_map()
     # Simulate the Companion App via HA state changes without real devices.
     area = page.locator("[name=area]")
     area.select_option("nearby")
@@ -79,6 +107,8 @@ with sync_playwright() as pw:
           attributes:{source_type:"gps",friendly_name:"Test phone",
           latitude:-33.92,longitude:18.43,gps_accuracy:10,...change.attrs},...change}
         card.hass={...card.h,states:{"device_tracker.test":phone,
+          "device_tracker.test_2":{...phone,state:"unavailable"},
+          "device_tracker.test2":{...phone,last_updated:"2000-01-01T00:00:00Z"},
           "device_tracker.router":{attributes:{source_type:"router"}}}}
       }
       window.calls=[]
@@ -89,13 +119,55 @@ with sync_playwright() as pw:
     area.select_option("nearby")
     tracker = page.locator("[name=tracker]")
     assert tracker.input_value() == ""
-    assert tracker.locator("option").count() == 2
+    labels = tracker.locator("option").all_text_contents()
+    assert len(labels) == len(set(labels)) == 4
+    assert labels[1].startswith("test · Test phone · ±10 m") and labels[1].endswith("SAST")
+    assert labels[2] == "test_2 · Test phone · Unavailable"
+    assert labels[3] == "test2 · Test phone · Stale update"
+    identity = page.locator(".tracker-id")
+    assert identity.count() == 0
+    tracker.select_option("device_tracker.test2")
+    assert identity.inner_text() == "device_tracker.test2"
+    assert "30 minutes" in page.locator(".nearby [role=status]").inner_text()
+    assert not page.locator("#map").count()
+    tracker.select_option("device_tracker.test_2")
+    assert identity.inner_text() == "device_tracker.test_2"
+    assert "GPS unavailable" in page.locator(".nearby [role=status]").inner_text()
     tracker.select_option("device_tracker.test")
+    assert identity.inner_text() == "device_tracker.test"
+    page.evaluate("""()=>{
+        const card=document.querySelector('crime-watch-za')
+        card.hass={...card.h,states:{"device_tracker.test2":card.h.states["device_tracker.test2"]}}
+    }""")
+    assert tracker.input_value() == "device_tracker.test"
+    assert "Unavailable" in tracker.locator("option:checked").inner_text()
+    assert not page.locator("#map").count()
+    page.evaluate("setPhone({attrs:{friendly_name:'<img src=x>',gps_accuracy:0}})")
+    assert "Accuracy unknown" in tracker.locator("option:checked").inner_text()
+    assert "<img src=x>" in tracker.locator("option:checked").inner_text()
+    assert not page.locator(".nearby img").count()
+    page.evaluate("setPhone()")
     radius = page.locator("[name=nearRadius]")
     assert radius.input_value() == "5"
     radius.select_option("1")
+    check_map()
     assert page.locator(".phone").count() == 1
     assert page.locator(".report").count() == 2
+
+    def check_phone_centre():
+        check_map()
+        page.wait_for_function(
+            """()=>{
+              const root=document.querySelector("crime-watch-za").shadowRoot
+              const m=root.querySelector("#map").getBoundingClientRect()
+              const p=root.querySelector(".phone")?.getBoundingClientRect()
+              return p && Math.abs(m.x+m.width/2-p.x-p.width/2)<2
+                && Math.abs(m.y+m.height/2-p.y-p.height/2)<2
+            }""",
+            timeout=4500,
+        )
+
+    check_phone_centre()
     assert "0.0 km" in page.locator(".report").first.inner_text()
     assert "Nearest to phone" in page.locator(".metrics").inner_text()
     assert not page.locator("[data-a=quick],[data-a=report]").count()
@@ -115,6 +187,14 @@ with sync_playwright() as pw:
     assert "Vehicle theft" in page.locator(".report").inner_text()
     click("tab:1")
     assert not page.locator("[name=streets]").count()
+    check_phone_centre()
+    scale = page.locator(".leaflet-control-scale")
+    small_scale = scale.inner_text()
+    radius.select_option("100")
+    check_phone_centre()
+    assert scale.inner_text() != small_scale
+    radius.select_option("1")
+    check_phone_centre()
     page.locator("#map").click(position={"x": 130, "y": 110})
     assert not page.locator("dialog[open]").count()
     for change, reason in [
@@ -131,10 +211,12 @@ with sync_playwright() as pw:
     page.get_by_text("older than 30 minutes", exact=False).wait_for(timeout=4200)
     assert not page.locator("#map").count()
     page.evaluate("setPhone({attrs:{latitude:-33.925,longitude:18.434}})")
+    check_map()
     assert page.locator(".phone").count() == 1
     page.set_viewport_size({"width": 390, "height": 844})
     assert page.evaluate("document.body.scrollWidth <= innerWidth")
     click("tab:0")
+    check_phone_centre()
     snap("nearby")
     assert page.evaluate("calls.every(c=>c.op==='get' && !('lat' in c.payload))")
     click("detail:0")
@@ -187,19 +269,23 @@ with sync_playwright() as pw:
         page.evaluate(
             "() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => done())))"
         )
+        check_map()
         assert "Woodstock" in district.inner_text()
 
     resize_card("290px")
     page.locator("[name=quarter]").select_option("2024 Q3")
+    check_map()
     assert "Woodstock" in district.inner_text() and "· 33 " in district.inner_text()
     resize_card("100%")
     page.locator("[name=quarter]").select_option("2025 Q3")
+    check_map()
     assert "Woodstock" in district.inner_text() and "Prior year 33" in district.inner_text()
     page.locator("[name=search]").fill("Pretoria")
     click("place:0")
     page.locator("#district strong").filter(has_text="GP").wait_for(timeout=4000)
     page.locator("[name=series]").select_option("1")
     page.locator("[name=quarter]").select_option("2024 Q1")
+    check_map()
     assert "2024 Q1" in page.locator("#district").inner_text()
     page.locator("[name=mode]").select_option("reports")
     page.locator("[name=area]").select_option("home")
@@ -214,7 +300,9 @@ with sync_playwright() as pw:
     page.locator("[name=search]").fill("Pretoria")
     click("place:0")
     click("full")
+    check_map()
     click("full")
+    check_map()
     click("tab:2")
     click("detail:0")
     click("close")
@@ -264,6 +352,11 @@ with sync_playwright() as pw:
     snap("compact")
     click("expand")
     assert "Misdaadkaart" in page.locator("nav").inner_text()
+    area.select_option("nearby")
+    assert "Verouderde opdatering" in tracker.locator("option").all_text_contents()[3]
+    tracker.select_option("device_tracker.test")
+    assert identity.inner_text() == "device_tracker.test"
+    area.select_option("home")
     page.evaluate("""()=>{
     const editor=customElements.get("crime-watch-za").getConfigElement()
     editor.setConfig({type:'custom:crime-watch-za'})
