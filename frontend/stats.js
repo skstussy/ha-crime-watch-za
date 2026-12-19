@@ -77,6 +77,7 @@ export function statistics(card, rows, all) {
         (r) =>
           r.time > end &&
           matches(a, r) &&
+          (card.source === "all" || card.source === r.source) &&
           (card.cat === "all" || card.cat === r.category) &&
           (card.level === "all" || r.severity === card.level),
       ).length,
@@ -99,6 +100,9 @@ export function statistics(card, rows, all) {
  ${section("Hotspots · approximate grid", Object.keys(places).length ? bars(places) : "Requires 3 reports in the same rounded cell.")}
  ${section("Watch areas · all matching watches", comparisons.length > 1 ? bars(Object.fromEntries(comparisons)) + "<p>Overlapping watches can share reports. Radius and category coverage vary.</p>" : "Requires 20 reports in each of at least two watches.")}
  </div>
+ <section><h3>South African crime statistics</h3>
+ <a href="https://crimehub.org/topics/crime-statistics" target="_blank" rel="noopener noreferrer">ISS Crime Hub ↗</a> · <a href="https://www.crimestatssa.com/" target="_blank" rel="noopener noreferrer">Crime Stats SA ↗</a>
+ <small>Historical comparisons only · No incident pins</small></section>
  <section class="saps"><small>Historical police statistics · fixed reference</small><h3>SAPS recorded murder rate per 100,000</h3>
  ${select("compare", "Period", { jul: "Jul–Sep", jan: "Jan–Mar" }, card.compare || "jul")}
  <p>${card.compare === "jan" ? "January–March 2025 (grey) and January–March 2026 (mint). Dashboard filters do not apply." : "July–September 2025 (grey) and July–September 2026 (mint). Dashboard filters do not apply."}</p>

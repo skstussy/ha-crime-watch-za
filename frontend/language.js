@@ -25,6 +25,45 @@ All categories|Alle kategorieë
 All levels|Alle vlakke
 All reports|Alle verslae
 Near me|Naby my
+Unrated|Ongegradeer
+Automatic incident feeds|Outomatiese voorvalvoere
+FORGE Map news reports|FORGE Map-nuusverslae
+Checks every six hours. Selected reports only. No specific break-in coverage.|Kontroleer elke ses uur. Slegs gekeurde verslae. Geen spesifieke inbraakdekking nie.
+Authorised HTTPS watch feed|Gemagtigde HTTPS-wagvoer
+Optional public JSON or GeoJSON file. Permission required. No keys or private links. Checks every 15 minutes.|Opsionele openbare JSON- of GeoJSON-lêer. Toestemming vereis. Geen sleutels of privaat skakels nie. Kontroleer elke 15 minute.
+Display only|Slegs vir vertoon
+No alerts|Geen waarskuwings nie
+No phone or watch coordinates sent|Geen foon- of wagkoördinate word gestuur nie
+Clear a source to remove its snapshot|Verwyder ’n bron om sy data uit te vee
+Report source|Verslagbron
+All sources|Alle bronne
+Partial coverage|Gedeeltelike dekking
+Missing reports do not mean an area is safe.|Ontbrekende verslae beteken nie ’n gebied is veilig nie.
+News reports are unclassified. Local break-ins may be missing.|Nuusverslae is ongeklassifiseer. Plaaslike inbrake kan ontbreek.
+Reports may be missing. This does not establish safety.|Verslae kan ontbreek. Dit bewys nie veiligheid nie.
+Historical district statistics|Historiese distrikstatistiek
+South African crime statistics|Suid-Afrikaanse misdaadstatistiek
+Historical comparisons only|Slegs historiese vergelykings
+No incident pins|Geen voorvalmerkers
+Show older matches|Wys ouer resultate
+Source location uncertainty|Liggingonsekerheid van bron
+Approximate time|Benaderde tyd
+News report|Nuusverslag
+Crime & Security|Misdaad en sekuriteit
+Authorised watch snapshot|Gemagtigde wagdata
+Rounded point. The incident may fall outside your radius. Offence and severity are unclassified.|Afgeronde punt. Die voorval kan buite jou radius val. Oortreding en erns is ongeklassifiseer.
+Latest incident|Jongste voorval
+Last successful check|Laaste geslaagde kontrole
+Next check|Volgende kontrole
+FORGE Map by province|FORGE Map per provinsie
+Full snapshot before filters|Volledige bron voor filters
+Accepted reports and latest occurrence|Aanvaarde verslae en jongste voorval
+No reports in feed|Geen verslae in bron nie
+Feed total|Brontotaal
+Matching filters|Pas by filters
+Latest in feed|Jongste in bron
+Excluded|Uitgesluit
+Waiting|Wag
 Your phone|Jou foon
 Select GPS tracker|Kies GPS-spoorsnyer
 Nearby radius|Soekradius

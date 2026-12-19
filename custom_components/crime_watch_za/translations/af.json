@@ -16,13 +16,17 @@
           "shared": "Deel paneel en liggings met alle gebruikers",
           "feed_entity": "Gemagtigde sensor met reports-kenmerk",
           "dashboard_path": "Paneelpad vir mobiele aksies",
-          "auto_history": "Soek distrikopdaterings op GitHub"
+          "auto_history": "Soek distrikopdaterings op GitHub",
+          "forge": "FORGE Map-nuusverslae",
+          "watch_url": "Gemagtigde HTTPS-wagvoer"
         },
         "data_description": {
           "import_feed": "Lees crime_watch_za.json elke vyf minute.",
           "companion": "Kies Home Assistant of die mobiele toepassing.",
           "auto_history": "Gaan die argief na wanneer die kaart oopmaak. Geen liggings of verslae word gestuur nie.",
-          "feed_entity": "Gebruik slegs met toestemming. Onbevestigde verslae kan waarskuwings aktiveer."
+          "feed_entity": "Gebruik slegs met toestemming. Onbevestigde verslae kan waarskuwings aktiveer.",
+          "forge": "Openbare, benaderde nuusverslae elke ses uur. Slegs vir vertoon.",
+          "watch_url": "Opsioneel. Openbare JSON of GeoJSON elke 15 minute. Geen sleutels nie. Slegs vir vertoon."
         }
       }
     },
@@ -47,13 +51,17 @@
           "shared": "Deel paneel en liggings met alle gebruikers",
           "feed_entity": "Gemagtigde sensor met reports-kenmerk",
           "dashboard_path": "Paneelpad vir mobiele aksies",
-          "auto_history": "Soek distrikopdaterings op GitHub"
+          "auto_history": "Soek distrikopdaterings op GitHub",
+          "forge": "FORGE Map-nuusverslae",
+          "watch_url": "Gemagtigde HTTPS-wagvoer"
         },
         "data_description": {
           "import_feed": "Lees crime_watch_za.json elke vyf minute.",
           "companion": "Kies Home Assistant of die mobiele toepassing.",
           "auto_history": "Gaan die argief na wanneer die kaart oopmaak. Geen liggings of verslae word gestuur nie.",
-          "feed_entity": "Gebruik slegs met toestemming. Onbevestigde verslae kan waarskuwings aktiveer."
+          "feed_entity": "Gebruik slegs met toestemming. Onbevestigde verslae kan waarskuwings aktiveer.",
+          "forge": "Openbare, benaderde nuusverslae elke ses uur. Slegs vir vertoon.",
+          "watch_url": "Opsioneel. Openbare JSON of GeoJSON elke 15 minute. Geen sleutels nie. Slegs vir vertoon."
         }
       }
     }

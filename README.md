@@ -14,6 +14,16 @@
 
 These screenshots show the actual card in a browser test harness. **Synthetic test reports are excluded from the installation.**
 
+## New in 1.2.0
+
+* **Settings → Automatic incident feeds** adds optional [FORGE Map](https://forgemap.co.za/records) news reports and one authorised HTTPS JSON or GeoJSON export. Both start off. Home Assistant checks enabled sources in the background.
+* **Near me** filters these snapshots locally. Compare feed totals with matching reports, inspect the latest occurrence in each province, and widen the time window when older matches exist.
+* Search for Parklands offline. When a watch has no matches, open **Historical district statistics** for the police district containing its centre.
+
+**Coverage is partial.** FORGE Map is an editorial selection. It can be weeks behind and does not identify individual break-ins by category. Both online sources are unverified and display only. Incident alerts continue to use your local reports, authorised file and HA sensor.
+
+Upgrade with HACS, restart Home Assistant and reload the dashboard. See [automatic feeds](docs/guide.md#automatic-incident-feeds) and the [operator guide](docs/watch-feed.md).
+
 ## New in 1.1.2
 
 The map now waits for Home Assistant to finish sizing the card before it draws. This fixes the blank map on dashboards that load the card in stages.
@@ -42,17 +52,17 @@ The map now keeps its centre as the dashboard resizes. Searching a suburb and sw
 
 ## What data will I see?
 
-The integration opens with an empty incident list. An administrator can add local reports immediately. A watch operator with permission can also supply a [structured local file or HA sensor](docs/guide.md#authorised-file-import). The integration does not join groups, log into services, republish headlines or automatically retrieve national incident reports. Coverage depends entirely on your inputs. Use independent judgement and official reporting channels. This is not an emergency service.
+The integration opens with an empty incident list. An administrator can add local reports immediately. A watch operator with permission can also supply a [structured local file or HA sensor](docs/guide.md#authorised-file-import). The integration does not join groups, log into services or republish headlines. Local coverage depends on participating providers and the reports they share. Use independent judgement and official reporting channels. This is not an emergency service.
 
 All incident reports are labelled unverified. The separate historical comparison includes [July–September 2025 and 2026](https://www.saps.gov.za/services/downloads/2026/2026-2027_-_2nd_Quarter_WEB.pdf#page=20) and selected [SAPS provincial rates](https://www.saps.gov.za/services/downloads/2025/2025-2026_-_4th_Quarter_WEB.pdf#page=19) for January–March 2025 and 2026. These never create alerts or map pins.
 
-The map covers Eastern Cape, Free State, Gauteng, KwaZulu-Natal, Limpopo, Mpumalanga, North West, Northern Cape and Western Cape. Search runs locally with 13,534 place and province entries. Street tiles are optional. The bundled regional map is generalised and unsuitable for navigation.
+The map covers Eastern Cape, Free State, Gauteng, KwaZulu-Natal, Limpopo, Mpumalanga, North West, Northern Cape and Western Cape. Search runs locally with 13,535 place and province entries. Street tiles are optional. The bundled regional map is generalised and unsuitable for navigation.
 
 ## Install
 
 Use Home Assistant Core 2026.12 or later. Tested with 2026.12.2. Back up your configuration before upgrading.
 
-1. Download and extract [crime-watch-za-v1.1.2.zip](https://github.com/skstussy/ha-crime-watch-za/releases/download/v1.1.2/crime-watch-za-v1.1.2.zip) into your Home Assistant configuration directory. Check that the resulting path is `/config/custom_components/crime_watch_za/manifest.json`. The source ZIP is for development.
+1. Download and extract [crime-watch-za-v1.2.0.zip](https://github.com/skstussy/ha-crime-watch-za/releases/download/v1.2.0/crime-watch-za-v1.2.0.zip) into your Home Assistant configuration directory. Check that the resulting path is `/config/custom_components/crime_watch_za/manifest.json`. The source ZIP is for development.
 2. Restart Home Assistant. Under **Settings → Devices & services → Add integration**, search for **Crime Watch ZA**. Set your Home radius and notification preferences. Leave file import off unless you have an authorised file.
 3. Refresh the browser or Companion App. Edit a dashboard, choose **Add card → Crime Watch ZA**, then select a theme, starting tab, default period and home marker preference. A wide section or panel view gives the map more space.
 4. Open **My Watch Areas**. Check Home against the location configured in Home Assistant. Choose categories, severity and quiet hours. No manual resource entry is needed.

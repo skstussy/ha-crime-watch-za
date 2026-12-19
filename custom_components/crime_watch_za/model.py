@@ -35,6 +35,8 @@ DEFAULTS = dict(
     feed_entity="none",
     dashboard_path="/crime-watch-za/0",
     auto_history=False,
+    forge=False,
+    watch_url="",
 )
 SENSORS = dict(
     recent="Recent reported incidents",
@@ -77,7 +79,7 @@ def coords(obj):
 def incident(raw, now, source):
     cat = raw["category"]
     level = raw["severity"]
-    check(cat in CATEGORIES and level in LEVELS)
+    check(cat in CATEGORIES and (level in LEVELS or (source == "FORGE Map" and level == "Unrated")))
     stamp = raw["time"]
     if isinstance(stamp, str):
         parsed = datetime.fromisoformat(stamp)

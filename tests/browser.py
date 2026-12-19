@@ -236,6 +236,62 @@ with sync_playwright() as pw:
     }""")
     assert area.input_value() == "home"
     assert not page.locator(".phone").count()
+    # Online coverage uses the same radius, source and period as the map.
+    page.evaluate("""()=>{
+      window.savedReports=testData.reports
+      const now=Math.floor(Date.now()/1000)
+      const time=now-26*86400
+      testData.online={
+        "FORGE Map":{provinces:{"Western Cape":{count:1,latest:time},"Gauteng":{count:0,latest:null}},latest:time,count:1,checked:now,status:"Delayed",skipped:4,next:now+21600},
+        "Watch HTTPS":{latest:now-300,count:1,checked:now,status:"Available",skipped:0,next:now+900}}
+      testData.metrics.availability="Delayed"
+      const base={lat:-33.81,lon:18.50,received:now}
+      testData.reports=[
+        {...base,id:'watchfixture',time:now-300,category:"housebreaking",severity:"High",source:"Watch HTTPS"},
+        {...base,id:'forgefixture',time,category:'other',severity:'Unrated',source:'FORGE Map',approx_time:true,uncertainty_m:1500}]
+      setPhone({attrs:{latitude:-33.8144,longitude:18.5025}})
+    }""")
+    area.select_option("nearby")
+    tracker.select_option("device_tracker.test")
+    check_phone_centre()
+    assert "Delayed" in page.locator(".coverage").inner_text()
+    assert "Matching filters · 1" in page.locator(".coverage").inner_text()
+    assert page.locator(".report").count() == 1
+    assert "Housebreaking" in page.locator(".report").inner_text()
+    page.locator(".provinces summary").click()
+    assert "No reports in feed" in page.locator(".provinces").inner_text()
+    snap("feeds")
+    page.locator("[name=source]").select_option("FORGE Map")
+    assert not page.locator(".report").count()
+    click("older:30")
+    assert "Unrated" in page.locator(".report").inner_text()
+    click("detail:forgefixture")
+    assert "1500 m" in page.locator("dialog").inner_text()
+    click("close")
+    radius.select_option("1")
+    assert not page.locator(".report").count()
+    click("historyHere")
+    page.locator("#district strong").wait_for(timeout=12000)
+    assert "table view" in page.locator("#district").inner_text().lower().replace(
+        "tableview", "table view"
+    ), page.locator("#district").inner_text()
+    assert page.locator("[name=series]").input_value() == "21"
+    page.locator("[name=mode]").select_option("reports")
+    click("tab:5")
+    page.locator("[name=forge]").check()
+    page.locator("[name=watch_url]").fill("https://example.org/reports.json")
+    page.locator("#settings button.primary").click()
+    assert page.evaluate(
+        "last.payload.forge && last.payload.watch_url==='https://example.org/reports.json'"
+    )
+    page.evaluate("""()=>{
+      testData.reports=savedReports
+      testData.online={}
+      testData.metrics.availability="Local only"
+      document.querySelector("crime-watch-za").setConfig({home:true})
+    }""")
+    click("tab:0")
+    area.select_option("home")
     page.set_viewport_size({"width": 1200, "height": 970})
     click("tab:1")
     page.locator("[name=heat]").check()

@@ -4,13 +4,15 @@
 
 Confirm Core 2026.12 or later and a single directory named `custom_components/crime_watch_za` directly inside the configuration folder. It must contain manifest.json, the Python files and www. Restart HA after installation. Add the integration before adding its card. A custom integration warning at startup is expected.
 
-Refresh the dashboard after setup. If the card picker is stale, clear the Companion App frontend cache or reload the browser without cache. The integration registers `/crime-watch-za-assets/crime-watch-za.js?v=1.1.2` automatically. Avoid duplicate manual resource entries. Check the browser console and Settings → System → Logs for crime_watch_za errors.
+Refresh the dashboard after setup. If the card picker is stale, clear the Companion App frontend cache or reload the browser without cache. The integration registers `/crime-watch-za-assets/crime-watch-za.js?v=1.2.0` automatically. Avoid duplicate manual resource entries. Check the browser console and Settings → System → Logs for crime_watch_za errors.
 
 ## Empty, delayed or unavailable
 
+* For online sources, open **Settings → Automatic incident feeds**. Compare the last successful check with the latest occurrence. **Waiting** means no qualifying records yet. **Delayed** means the latest qualifying occurrence is over 24 hours old. **Unavailable** means a failed check. Check HA network access, certificate validity, the [export requirements](watch-feed.md) and the next check time. A cached snapshot can remain visible during an outage.
+* For missing break-ins, confirm the local provider supplies residential burglary reports for that neighbourhood. A successful public news download cannot confirm coverage. FORGE has no Housebreaking classification. Select All sources, All categories and All levels to review any other nearby reports.
 * **Local only** means the operator import is off. Installation supplies no live reports. No update yet is normal until a local submission or valid file check.
-* **Waiting** means a file check is pending. **Delayed** means file modification was over 24 hours ago. Confirm that the exporter is still running.
-* **Unavailable** means the file was not read successfully. Check the fixed path, file permissions, modification time, size, JSON syntax, severity and category codes, and occurrence times. A symbolic link, a future occurrence, missing timezone or one malformed row can invalidate the batch. The last good store is retained. See the [format](guide.md#authorised-file-import).
+* For local files, **Waiting** means a file check is pending. **Delayed** means file modification was over 24 hours ago. Confirm that the exporter is still running.
+* For local files, **Unavailable** means the file was not read successfully. Check the fixed path, file permissions, modification time, size, JSON syntax, severity and category codes, and occurrence times. A symbolic link, a future occurrence, missing timezone or one malformed row can invalidate the batch. The last good store is retained. See the [format](guide.md#authorised-file-import).
 * When investigating an empty map select All reports, 365 days, All categories and All levels. Enable Reports. Select Home to return from place search. Check the HA location and the watch's configured category list.
 * If streets fail, turn Online streets off. The bundled map shows regional context and approximate major roads. At high zoom it may be sparse. If local geography fails too, confirm base.json and places.json are present under www.
 * If the integration itself is unavailable, check HA storage permissions and free space. Restore a known good backup if HA reports damaged storage. Avoid hand-editing the store.
@@ -25,9 +27,9 @@ If a phone is missing, check that its Companion App exposes a notify.mobile_app_
 
 Only administrators can edit. Viewing requires an administrator unless shared viewing is enabled. Sharing includes watch coordinates. Remove sensitive names, location details, credentials, screenshots of home maps and incident information before sharing diagnostics. Include the integration version, HA version, browser and redacted error text.
 
-## Version 1.1.2 checks
+## Version 1.2.0 checks
 
-For **Near me**, check that the Companion App tracker is enabled and visible to your HA user. It needs GPS coordinates and a recent update. Refresh location from the phone if the tracker update is stale. A router tracker or zone-only state cannot supply a position. [Near me](guide.md#near-me) only filters existing reports. If several phones have the same name, use the unique entity suffix at the start of the label. If the map remains blank after upgrading, confirm the integration page shows version 1.1.2, then refresh the cached card and verify the resource URL above.
+For **Near me**, check that the Companion App tracker is enabled and visible to your HA user. It needs GPS coordinates and a recent update. Refresh location from the phone if the tracker update is stale. A router tracker or zone-only state cannot supply a position. [Near me](guide.md#near-me) only filters existing reports. If several phones have the same name, use the unique entity suffix at the start of the label. If the map remains blank after upgrading, confirm the integration page shows version 1.2.0, then refresh the cached card and verify the resource URL above.
 
 If the district panel is empty, check `districts.json` and `history.json` in www. Online history requires browser access to raw.githubusercontent.com. A failed check leaves offline totals usable. The card never invents a newer quarter. The local suburb layer needs matching reports and a nearby place.
 

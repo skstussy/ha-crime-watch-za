@@ -23,6 +23,9 @@ places = [
     )
     if (r[6] == "P" or r[7] == "ADM1") and r[10] in provinces and float(r[4]) >= -35
 ]
+# Public suburb centre from https://en.wikipedia.org/wiki/Parklands,_Western_Cape
+if not any(p[:2] == ["Parklands", "Western Cape"] for p in places):
+    places.append(["Parklands", "Western Cape", -33.8144, 18.5025, False])
 assert len(provinces) == 9
 Path("custom_components/crime_watch_za/www/places.json").write_text(
     json.dumps(places, ensure_ascii=False, separators=(",", ":")), encoding="utf-8"

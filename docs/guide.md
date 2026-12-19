@@ -8,6 +8,18 @@ Confirm your Home Assistant location in **Settings → System → General**. The
 
 Seeing **Local only** and **No matching reports** is normal after installation. The historical SAPS panel works immediately. A blank map cannot establish safety. This tool has no connection to emergency dispatch.
 
+## Automatic incident feeds
+
+1. As administrator open **Settings → Automatic incident feeds**. Enable **FORGE Map news reports** to check the public export every six hours. Optionally enter one [authorised watch URL](watch-feed.md) to check every 15 minutes. Save settings. Checks run on the HA host even when the browser is closed. Both are optional.
+2. Open **Overview → Watch → Near me** or a saved watch. Start with **All categories** and **All levels**. Select a report source. **Feed total** counts accepted records across that snapshot. **Matching filters** counts visible matches after combining sources, removing duplicates and applying the current filters. Local reports take precedence. Expand **FORGE Map by province** for unfiltered counts and latest occurrence times in all nine provinces.
+3. Check **Latest in feed** before interpreting a blank map. **Show older matches** widens the period when an older report fits the other filters. **Historical district statistics** opens recorded residential burglary totals for the district at the selected watch centre. These are historical counts. A district may include several suburbs.
+4. Open a report for its source, occurrence, receipt time and location precision. FORGE only supplies a broad stream. Accepted items appear as **Other reported incidents** and **Unrated**. Selecting Housebreaking or a specific severity excludes them. A reported uncertainty greater than your watch radius also excludes the record. The approximate point and estimated time can still put an incident on the wrong side of a boundary.
+5. Clear the URL or disable the source and save to remove its snapshot. A failed update keeps the previous accepted snapshot marked **Unavailable**. Backoff increases up to a day. A successful check can still return old reports.
+
+Online sources are display only. They contribute to dashboard charts, the availability sensor and last update time. Incident sensors, watch alerts, incident events and scheduled summaries use local, file and HA sensor reports. Avoid treating news volume as a crime rate. To send incident alerts from an authorised operator, arrange a trusted local file or HA sensor.
+
+The provider sees the HA host's public IP address and HTTP request. The integration sends no GPS, Home or watch coordinates. Feed URLs are stored in HA options. Never enter anything secret. Only enable dashboard sharing if the provider permits your viewers to see the data.
+
 ## Near me
 
 1. If you want to share location with Home Assistant, enable [Companion App location sharing](https://companion.home-assistant.io/docs/core/location/) on your phone. Use only a device you have permission to use. A zone name alone cannot supply distances.
@@ -22,7 +34,7 @@ Crime Watch ZA keeps the selection in memory. It does not save a route, send the
 
 ## Overview and Crime Map
 
-Choose a watch, period, category and severity. The selected watch limits results to its categories and radius. **All reports** removes both limits. Severity selects one level for viewing. It does not change alert thresholds. The cards count matching reports and High or Critical reports, and show the shortest distance to Home. The last update is the last saved local submission or successful file check, even when that file was unchanged. Times use South African Standard Time (UTC+2).
+Choose a watch, period, category and severity. The selected watch limits results to its categories and radius. **All reports** removes both limits. Severity selects one level for viewing. It does not change alert thresholds. The cards count matching reports and High or Critical reports, and show the shortest distance to Home. The last update is the last saved local submission or successful source update, including an unchanged file or online check. Times use South African Standard Time (UTC+2).
 
 **Explore** opens Crime Map. Drag or pinch, use the zoom buttons or enter fullscreen. Tap a numbered cluster to expand it and a coloured category marker for details. Toggle the radius, Home pin, incident markers and heatmap independently. The heatmap shows relative concentration in the current view. Its colours are unrelated to severity.
 
@@ -95,13 +107,13 @@ Select **Settings → Automations & scenes → Create automation → Add trigger
 | High-priority incident count | High and Critical Home matches in 24 hours |
 | Monitored areas | All saved watches including Home |
 | Data source availability | Local only, Waiting, Available, Delayed or Unavailable |
-| Last successful update | Last local submission or successful file check, or unknown |
+| Last successful update | Last local submission or successful source update, or unknown |
 
 The five additional triggers are new incident, high-priority incident, unusual increase, daily summary and weekly summary. HA displays timestamp sensors in the viewer's configured timezone. The dashboard uses SAST.
 
 ## Authorised file import
 
-Only enable this if a trusted operator has granted permission to process these records. The integration has no remote access to a watch network. Arrange for the operator or a separate authorised exporter to replace `/config/crime_watch_za.json` atomically. The file belongs beside configuration.yaml. No YAML changes are needed. An empty JSON array `[]` is a safe connectivity check and creates no reports.
+Only enable this if a trusted operator has granted permission to process these records. For a local handoff, keep all credentials outside Crime Watch ZA. Arrange for the operator or a separate authorised exporter to replace `/config/crime_watch_za.json` atomically. The file belongs beside configuration.yaml. No YAML changes are needed. An empty JSON array `[]` is a safe connectivity check and creates no reports.
 
 Use UTF-8 JSON with a top-level array, at most 1 MiB and 1,000 objects. Each object has these fields.
 
@@ -125,4 +137,4 @@ Alternatively, connect an existing, authorised HA sensor through **Settings → 
 
 ## Retention and removal
 
-The private HA store holds up to 5,000 newest reports for up to 365 days, plus watches, source metadata and deduplication keys. Keys expire after 366 days. The file is not encrypted by this integration. Secure the HA host, backups and import directory. Limit dashboard sharing. Removing the config entry clears its local store. Remove the operator file and any retained backups separately if appropriate. Uninstall the integration through HACS or remove its directory and restart HA.
+The private HA store holds up to 5,000 newest reports for up to 365 days, plus watches, source metadata, deduplication keys and separate online snapshots (up to 3,000 news and 1,000 watch records, also limited to 365 days). The merged dashboard shows at most 5,000 reports. Keys expire after 366 days. The file is not encrypted by this integration. Secure the HA host, backups and import directory. Limit dashboard sharing. Removing the config entry clears its local store. Remove the operator file and any retained backups separately if appropriate. Uninstall the integration through HACS or remove its directory and restart HA.

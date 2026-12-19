@@ -249,7 +249,10 @@ export function timeline(card, rows) {
 }
 export function activity(card) {
   const rows = card.data.reports.filter(
-    (r) => matches(card.active, r) && r.time > now() - 29 * day,
+    (r) =>
+      matches(card.active, r) &&
+      (card.source === "all" || card.source === r.source) &&
+      r.time > now() - 29 * day,
   );
   const current = rows.filter((r) => r.time > now() - day).length;
   const past = rows.length - current;
@@ -257,7 +260,9 @@ export function activity(card) {
     past >= 28 &&
     new Set(rows.slice(current).map((r) => Math.floor((now() - r.time) / day)))
       .size >= 14;
-  const fresh = card.data.metrics.availability === "Available";
+  const fresh =
+    card.data.metrics.availability === "Available" &&
+    !Object.keys(card.data.online || {}).length;
   const status = !enough
     ? "Insufficient history"
     : !fresh

@@ -171,6 +171,7 @@ export const matches = (a, r) =>
   !a ||
   (!a.paused &&
     a.categories.includes(r.category) &&
+    (r.uncertainty_m || 0) <= a.radius * 1000 &&
     distance(a, r)[0] <= a.radius);
 export const dot = (r, levels) =>
   `<span class="badge l${levels.indexOf(r.severity)}">${icon(cats[r.category], 19)}</span>`;

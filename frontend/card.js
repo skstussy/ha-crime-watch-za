@@ -1,6 +1,7 @@
 import { localise } from "./language.js";
 import { loadHistory, historyControls, timeline, activity } from "./history.js";
 import { locationArea, locationControls } from "./nearby.js";
+import { onlineSettings, coverage, recordNote } from "./online.js";
 import { draw } from "./map.js";
 import css from "./style.css";
 import logo from "./shield.svg";
@@ -88,6 +89,7 @@ class CrimeCard extends HTMLElement {
           this.refresh();
         }
       },
+      source: "all",
       cat: "all",
       level: "all",
       period: "day",
@@ -133,7 +135,15 @@ class CrimeCard extends HTMLElement {
       }
       if (Object.hasOwn(this.layers, name)) this.layers[name] = checked;
       else if (
-        ["compare", "area", "level", "cat", "period", "days"].includes(name)
+        [
+          "compare",
+          "area",
+          "level",
+          "cat",
+          "period",
+          "days",
+          "source",
+        ].includes(name)
       ) {
         if (name === "area") this.switchArea(value);
         else this[name] = name === "days" ? Number(value) : value;
@@ -309,17 +319,26 @@ class CrimeCard extends HTMLElement {
     if (this.nearby) return this.location;
     return this.data.areas.find((a) => a.id === this.area);
   }
+  get sources() {
+    return [
+      ...new Set([
+        ...Object.keys(this.data.online || {}),
+        ...this.data.reports.map((r) => r.source),
+      ]),
+    ];
+  }
   get filtered() {
     return this.data.reports.filter(
       (r) =>
         matches(this.active, r) &&
+        (this.source === "all" || this.source === r.source) &&
         (this.cat === "all" || this.cat === r.category) &&
         (this.level === "all" || this.level === r.severity),
     );
   }
   row(r) {
     const [km, dir] = distance(this.origin, r);
-    return `<button class="report" data-a="detail:${r.id}">${dot(r, this.data.levels)}<span><strong>${this.data.categories[r.category]}</strong><small>${stamp(r.time)} · ${r.source}</small></span><span class="right"><strong class="l${this.data.levels.indexOf(r.severity)}">${r.severity}</strong><small>${km.toFixed(1)} km ${dir}</small></span></button>`;
+    return `<button class="report" data-a="detail:${r.id}">${dot(r, this.data.levels)}<span><strong>${this.data.categories[r.category]}</strong><small>${r.approx_time ? "≈ " : ""}${stamp(r.time)} · ${r.source}</small></span><span class="right"><strong class="l${this.data.levels.indexOf(r.severity)}">${r.severity}</strong><small>${km.toFixed(1)} km ${dir}</small></span></button>`;
   }
   list(rows, n) {
     return rows.length
@@ -327,7 +346,7 @@ class CrimeCard extends HTMLElement {
           .slice(0, n)
           .map((r) => this.row(r))
           .join("")
-      : `<div class="empty">${icon("ClipboardList", 32)}<strong>No matching reports</strong><span>Check the filters or add a local report.</span></div>`;
+      : `<div class="empty">${icon("ClipboardList", 32)}<strong>No matching reports</strong><span>Reports may be missing. This does not establish safety.</span>${this.active && !this.active.paused ? btn("historyHere", "Historical district statistics", "Map", "link") : ""}</div>`;
   }
   mapPanel(full) {
     const l = this.layers;
@@ -356,7 +375,7 @@ class CrimeCard extends HTMLElement {
       : ""
   }
   <div class="canvas"><div id="map"></div>${btn("full", this.full ? "Exit fullscreen" : "Fullscreen", this.full ? "Shrink" : "Expand", "only float")}<div class="mapnote"></div></div>
-  ${full && this.mode !== "reports" ? "" : `<div class="legend">${this.data.levels.map((level, i) => `<span><i class="l${i}"></i>${level}</span>`).join("")}<span>Approximate</span></div>`}</section>`;
+  ${full && this.mode !== "reports" ? "" : `<div class="legend">${this.data.levels.map((level, i) => `<span><i class="l${i}"></i>${level}</span>`).join("")}${this.data.online?.["FORGE Map"] ? '<span><i class="l-1"></i>Unrated</span>' : ""}<span>Approximate</span></div>`}</section>`;
   }
   overview(rows) {
     const count = rows.filter(
@@ -401,7 +420,7 @@ class CrimeCard extends HTMLElement {
     const { admin, settings: s, targets, feed } = this.data;
     if (!admin)
       return "<section>Only administrators can configure Crime Watch ZA.</section>";
-    return `<form id="settings"><div class="split"><section><h3>Notifications</h3>
+    return `<form id="settings">${onlineSettings(this.data)}<div class="split"><section><h3>Notifications</h3>
   ${toggle("alerts", "Send notifications", s.alerts)}
   ${select("companion", "Delivery target", Object.hasOwn(targets, s.companion) ? targets : { ...targets, [s.companion]: "Unavailable device" }, s.companion)}
   ${toggle("daily", "Daily summary", s.daily)}${toggle("weekly", "Weekly summary on Mondays", s.weekly)}
@@ -449,6 +468,13 @@ class CrimeCard extends HTMLElement {
       rows = [];
     if (d) {
       if (!this.active && this.area !== "all") this.area = "home";
+      if (
+        !Object.keys(d.online || {}).length ||
+        !this.sources.includes(this.source)
+      )
+        this.source = "all";
+      if (!d.online?.["FORGE Map"] && this.level === "Unrated")
+        this.level = "all";
       const all = this.filtered;
       rows = all.filter((r) => r.time > now() - this.days * day);
       this.end = now();
@@ -482,10 +508,11 @@ class CrimeCard extends HTMLElement {
    ${
      this.tab < 4 && !district
        ? `<div class="filters">${watch}
-   ${select("days", "Period", range, this.days)}${select("cat", "Category", { all: "All categories", ...d.categories }, this.cat)}${select("level", "Severity", { all: "All levels", ...pairs(d.levels) }, this.level)}</div>
-   <div class="notice">${icon("CircleAlert", 16)}<span>${status === "Local only" ? "Local input only. " : status === "Available" ? "Local and watch reports. " : "Watch feed " + status.toLowerCase() + ". Showing saved reports. "}Unverified · no live police feed.</span><span>${d.metrics.updated ? "Updated " : ""}${stamp(d.metrics.updated)} · SAST</span></div>`
+   ${select("days", "Period", range, this.days)}${select("cat", "Category", { all: "All categories", ...d.categories }, this.cat)}${select("level", "Severity", { all: "All levels", ...pairs(d.levels), ...(d.online?.["FORGE Map"] ? { Unrated: "Unrated" } : {}) }, this.level)}</div>
+   <div class="notice">${icon("CircleAlert", 16)}<span>${Object.keys(d.online || {}).length ? "" : status === "Local only" ? "Local input only. " : status === "Available" ? "Local and watch reports. " : "Watch feed " + status.toLowerCase() + ". Showing saved reports. "}Unverified · no live police feed.</span><span>${d.metrics.updated ? "Updated " : ""}${stamp(d.metrics.updated)} · SAST</span></div>`
        : ""
    }
+   ${this.tab < 4 && !district && !this.location?.paused ? coverage(this, all, rows) : ""}
    ${this.nearby ? (district ? watch : "") + locationControls(this) : ""}
    ${this.location?.paused ? "" : [() => this.overview(rows), () => this.mapPanel(true), () => `<section>${title("Incidents · " + rows.length)}<small>Unverified · ${this.nearby ? "distance from phone" : "distance from home"}</small>${this.list(rows, this.limit)}${rows.length > this.limit ? btn("more", "Show more") : ""}</section>`, () => statistics(this, rows, all), () => this.watches(), () => this.settings()][this.tab]()}
    <dialog></dialog>`;
@@ -547,7 +574,7 @@ class CrimeCard extends HTMLElement {
     const [km, dir] = distance(this.origin, r);
     this.modal(
       this.data.categories[r.category],
-      `${r.ack ? `<p>Acknowledged · ${stamp(r.ack)} SAST</p>` : ""}<p>${r.severity} · ${r.source} · Unverified</p><p>Occurred ${stamp(r.time)} SAST<br>Received ${stamp(r.received)} SAST ${r.received - r.time > 3600 ? "· delayed" : ""}</p><p>Approx. ${km.toFixed(1)} km ${dir} ${this.nearby && !this.location?.paused ? "from phone" : "from home"}<br>${r.lat.toFixed(2)}, ${r.lon.toFixed(2)}</p>${btn("show:" + r.id, "Show on map", "MapPin")} ${this.data.admin && r.source === "Local" ? btn("remove_report:" + r.id, "Remove", "Trash2") : ""}`,
+      `${r.ack ? `<p>Acknowledged · ${stamp(r.ack)} SAST</p>` : ""}<p>${r.severity} · ${r.source} · Unverified</p>${recordNote(r)}<p>Occurred ${r.approx_time ? "≈ " : ""}${stamp(r.time)} SAST<br>Received ${stamp(r.received)} SAST ${r.received - r.time > 3600 ? "· delayed" : ""}</p><p>Approx. ${km.toFixed(1)} km ${dir} ${this.nearby && !this.location?.paused ? "from phone" : "from home"}<br>${r.lat.toFixed(2)}, ${r.lon.toFixed(2)}</p>${btn("show:" + r.id, "Show on map", "MapPin")} ${this.data.admin && r.source === "Local" ? btn("remove_report:" + r.id, "Remove", "Trash2") : ""}`,
     );
   }
   pin(p) {
@@ -634,6 +661,20 @@ class CrimeCard extends HTMLElement {
     const home = this.data?.areas[0],
       r = this.data?.reports.find((i) => i.id === id);
     switch (a) {
+      case "older":
+        if (![7, 30, 90, 365].includes(Number(id))) return;
+        this.days = Number(id);
+        this.frame = 24;
+        this.limit = 40;
+        break;
+      case "historyHere":
+        this.expanded = true;
+        this.view = null;
+        this.tab = 1;
+        this.mode = "district";
+        this.series = "21";
+        loadHistory(this);
+        break;
       case "expand":
         this.expanded = !this.expanded;
         if (!this.expanded && this.nearby) this.switchArea("home");
@@ -743,7 +784,7 @@ class CrimeCard extends HTMLElement {
         this.frame = 24;
         if (!this.nearby || !this.rows.includes(r)) {
           this.switchArea("all");
-          this.cat = this.level = "all";
+          this.cat = this.level = this.source = "all";
           this.days = 365;
         }
         this.view = { center: [r.lat, r.lon], zoom: 14 };

@@ -1,6 +1,7 @@
 """Start a private, disposable Core configuration and exercise the integration lifecycle."""
 
 import asyncio
+import json
 import shutil
 import tempfile
 from pathlib import Path
@@ -45,7 +46,7 @@ async def run(path):
 
     assert len(await async_get_triggers(hass, device.id)) == 14
     import time
-    from unittest.mock import Mock
+    from unittest.mock import AsyncMock, Mock, patch
 
     from custom_components.crime_watch_za import dashboard
 
@@ -134,6 +135,23 @@ async def run(path):
     await hass.async_block_till_done()
     await entry.runtime_data.async_refresh()
     assert entry.runtime_data.data["metrics"]["availability"] == "Available"
+    url = "https://example.org/incidents.json"
+    remote = {**msg["payload"], "category": "housebreaking", "time": int(time.time()) - 2}
+    fetch = AsyncMock(return_value=(json.dumps([remote]).encode(), '"v"'))
+    with patch("custom_components.crime_watch_za.online.download", new=fetch):
+        online = await entry.runtime_data.change("settings", {"watch_url": url, "shared": True})
+        await hass.async_block_till_done()
+        assert online["online"]["Watch HTTPS"]["status"] == "Available"
+        assert len(online["reports"]) == 3 and online["metrics"]["within"] == 2
+        connection.user.is_admin = False
+        await dashboard.__wrapped__(hass, connection, {"id": 2, "op": "get", "payload": {}})
+        shared = connection.send_result.call_args.args[1]
+        assert shared["settings"] == {} and url not in str(shared)
+        await entry.runtime_data.async_refresh()
+        fetch.assert_awaited_once_with(url, None)
+        assert len(pushes) == 1
+        disabled = await entry.runtime_data.change("settings", {"watch_url": ""})
+        assert not disabled["online"] and len(disabled["reports"]) == 2
     assert await hass.config_entries.async_unload(entry.entry_id)
     await hass.async_stop(force=True)
     print("Setup, sensors, device triggers, settings and unload passed")

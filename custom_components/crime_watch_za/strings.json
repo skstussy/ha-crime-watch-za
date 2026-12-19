@@ -4,7 +4,7 @@
     "step": {
       "user": {
         "title": "Crime Watch ZA",
-        "description": "Home uses your Home Assistant location. Reports come from local entry and an optional authorised JSON file. No live police feed is included.",
+        "description": "Use local reports or optional authorised imports. Online sources are off by default. No live police feed is included.",
         "data": {
           "radius": "Home radius (km)",
           "import_feed": "Import authorised watch file",
@@ -16,13 +16,17 @@
           "shared": "Share dashboard and locations with all Home Assistant users",
           "feed_entity": "Authorised sensor with reports attribute",
           "dashboard_path": "Dashboard path for mobile actions",
-          "auto_history": "Check for district statistics updates on GitHub"
+          "auto_history": "Check for district statistics updates on GitHub",
+          "forge": "FORGE Map news reports",
+          "watch_url": "Authorised HTTPS watch feed URL"
         },
         "data_description": {
           "import_feed": "Reads crime_watch_za.json in the configuration directory every five minutes. See the user manual for the format.",
           "companion": "Select Home Assistant for persistent notifications or a registered Companion App.",
           "auto_history": "When the historical map opens, check GitHub for new quarterly totals. No location or report is sent.",
-          "feed_entity": "Only connect a feed you have permission to process. Unverified reports can trigger alerts."
+          "feed_entity": "Only connect a feed you have permission to process. Unverified reports can trigger alerts.",
+          "forge": "Check the public JSON export every six hours. Approximate, potentially delayed news reports for display only.",
+          "watch_url": "Optional public HTTPS JSON or GeoJSON file, checked every 15 minutes. Use only with permission. No credentials or queries. Display only."
         }
       }
     },
@@ -35,7 +39,7 @@
     "step": {
       "init": {
         "title": "Crime Watch ZA",
-        "description": "Home uses your Home Assistant location. Reports come from local entry and an optional authorised JSON file. No live police feed is included.",
+        "description": "Use local reports or optional authorised imports. Online sources are off by default. No live police feed is included.",
         "data": {
           "radius": "Home radius (km)",
           "import_feed": "Import authorised watch file",
@@ -47,13 +51,17 @@
           "shared": "Share dashboard and locations with all Home Assistant users",
           "feed_entity": "Authorised sensor with reports attribute",
           "dashboard_path": "Dashboard path for mobile actions",
-          "auto_history": "Check for district statistics updates on GitHub"
+          "auto_history": "Check for district statistics updates on GitHub",
+          "forge": "FORGE Map news reports",
+          "watch_url": "Authorised HTTPS watch feed URL"
         },
         "data_description": {
           "import_feed": "Reads crime_watch_za.json in the configuration directory every five minutes. See the user manual for the format.",
           "companion": "Select Home Assistant for persistent notifications or a registered Companion App.",
           "auto_history": "When the historical map opens, check GitHub for new quarterly totals. No location or report is sent.",
-          "feed_entity": "Only connect a feed you have permission to process. Unverified reports can trigger alerts."
+          "feed_entity": "Only connect a feed you have permission to process. Unverified reports can trigger alerts.",
+          "forge": "Check the public JSON export every six hours. Approximate, potentially delayed news reports for display only.",
+          "watch_url": "Optional public HTTPS JSON or GeoJSON file, checked every 15 minutes. Use only with permission. No credentials or queries. Display only."
         }
       }
     }

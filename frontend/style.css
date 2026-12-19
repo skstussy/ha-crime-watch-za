@@ -785,3 +785,59 @@ header .only {
 .home.phone {
   color: #8acaff;
 }
+
+.l-1 {
+  color: var(--muted);
+}
+.marker .l-1 {
+  background: #485971;
+}
+.online,
+.coverage {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.coverage {
+  grid-template-columns: minmax(150px, 1fr) minmax(0, 3fr);
+  align-items: center;
+}
+.coverage small {
+  display: block;
+  margin-top: 4px;
+}
+.source-info {
+  display: flex;
+  gap: 4px 14px;
+  flex-wrap: wrap;
+  font-size: 13px;
+  align-items: baseline;
+}
+.source-info + .source-info {
+  margin-top: 6px;
+}
+@container (max-width:640px) {
+  .coverage {
+    grid-template-columns: 1fr;
+  }
+}
+
+.provinces {
+  font-size: 13px;
+  margin-top: 8px;
+}
+.provinces summary {
+  cursor: pointer;
+  color: var(--accent);
+}
+.provinces div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1.3fr);
+  padding: 6px 0;
+  gap: 8px;
+  max-width: 480px;
+  border-bottom: 1px solid var(--line);
+}
+.provinces div span:last-child {
+  text-align: right;
+}
