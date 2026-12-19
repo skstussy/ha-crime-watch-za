@@ -1,0 +1,79 @@
+{
+  "title": "Crime Watch ZA",
+  "config": {
+    "step": {
+      "user": {
+        "title": "Crime Watch ZA",
+        "description": "Tuis gebruik die ligging van Home Assistant. Plaaslike verslae en gemagtigde invoere is beskikbaar. Geen regstreekse polisievoer word ingesluit nie.",
+        "data": {
+          "radius": "Tuisradius (km)",
+          "import_feed": "Voer gemagtigde waglêer in",
+          "alerts": "Stuur kennisgewings",
+          "daily": "Daaglikse opsomming",
+          "weekly": "Maandagopsomming",
+          "summary_hour": "Opsommingsuur (SAST, 0–23)",
+          "companion": "Kennisgewingbestemming",
+          "shared": "Deel paneel en liggings met alle gebruikers",
+          "feed_entity": "Gemagtigde sensor met reports-kenmerk",
+          "dashboard_path": "Paneelpad vir mobiele aksies",
+          "auto_history": "Soek distrikopdaterings op GitHub"
+        },
+        "data_description": {
+          "import_feed": "Lees crime_watch_za.json elke vyf minute.",
+          "companion": "Kies Home Assistant of die mobiele toepassing.",
+          "auto_history": "Gaan die argief na wanneer die kaart oopmaak. Geen liggings of verslae word gestuur nie.",
+          "feed_entity": "Gebruik slegs met toestemming. Onbevestigde verslae kan waarskuwings aktiveer."
+        }
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "Crime Watch ZA is reeds opgestel.",
+      "already_configured": "Crime Watch ZA is reeds opgestel."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Crime Watch ZA",
+        "description": "Tuis gebruik die ligging van Home Assistant. Plaaslike verslae en gemagtigde invoere is beskikbaar. Geen regstreekse polisievoer word ingesluit nie.",
+        "data": {
+          "radius": "Tuisradius (km)",
+          "import_feed": "Voer gemagtigde waglêer in",
+          "alerts": "Stuur kennisgewings",
+          "daily": "Daaglikse opsomming",
+          "weekly": "Maandagopsomming",
+          "summary_hour": "Opsommingsuur (SAST, 0–23)",
+          "companion": "Kennisgewingbestemming",
+          "shared": "Deel paneel en liggings met alle gebruikers",
+          "feed_entity": "Gemagtigde sensor met reports-kenmerk",
+          "dashboard_path": "Paneelpad vir mobiele aksies",
+          "auto_history": "Soek distrikopdaterings op GitHub"
+        },
+        "data_description": {
+          "import_feed": "Lees crime_watch_za.json elke vyf minute.",
+          "companion": "Kies Home Assistant of die mobiele toepassing.",
+          "auto_history": "Gaan die argief na wanneer die kaart oopmaak. Geen liggings of verslae word gestuur nie.",
+          "feed_entity": "Gebruik slegs met toestemming. Onbevestigde verslae kan waarskuwings aktiveer."
+        }
+      }
+    }
+  },
+  "device_automation": {
+    "trigger_type": {
+      "incident": "Nuwe voorval in ’n waggebied",
+      "urgent": "Hoëprioriteitvoorval naby",
+      "increase": "Ongewone toename in verslae",
+      "daily": "Daaglikse opsomming",
+      "weekly": "Weeklikse opsomming",
+      "recent": "Aantal onlangse verslae verander",
+      "within": "Aantal binne radius verander",
+      "nearest": "Naaste afstand verander",
+      "category": "Jongste kategorie verander",
+      "time": "Jongste tyd verander",
+      "priority": "Aantal dringende voorvalle verander",
+      "areas": "Aantal waggebiede verander",
+      "availability": "Bronstatus verander",
+      "updated": "Data opgedateer"
+    }
+  }
+}

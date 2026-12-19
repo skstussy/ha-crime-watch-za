@@ -16,6 +16,24 @@ Choose a watch, period, category and severity. The selected watch limits results
 
 Search at least two letters of a place name. Choose a result to centre the map and switch to All reports. The other filters remain in effect. Select Home again to return. Search and map clicks never change your HA location. **Online streets** requests map tiles from OpenStreetMap for the currently viewed area. Leaving it off keeps map requests within HA.
 
+## Historical map and playback
+
+Choose a map layer on **Crime Map**.
+
+* **Historical SAPS districts** shows police-recorded counts. Pick one police category and a calendar quarter. The colour breaks are 0, 1–9, 10–49, 50–99 and 100+. Grey or a dash means unavailable. Search for a suburb to select the district containing its place centre or tap another polygon. The prior-year value uses the same calendar quarter. A suburb can cross district lines. Whole district counts are affected by population, station changes and reporting patterns. Do not interpret them as a crime rate or assign them to a specific street. Watch settings, severity and incident periods do not filter this layer.
+* **Suburb report density** groups matching historical local and authorised reports by nearest indexed place within 2 km. The fraction shows mapped versus selected reports. Sparse areas can have unmatched reports. Place centroids are approximate, and unverified reports do not establish the number of crimes in an official suburb.
+* **Incident reports** supports Play, Pause and a time slider when there are results. Each of 24 steps adds reports by occurrence time from the start of your filter window up to the displayed SAST time. Playback never fires notifications.
+
+The map opens with bundled history. The optional GitHub check uses the viewing browser when the district layer opens. A successful check is cached for 24 hours in the loaded page. GitHub sees the network request and IP address. The request omits credentials, referrer, watches, coordinates and report details. If retrieval fails the card retains previously validated session data or the bundled archive. Check the quarter label for actual coverage. The update status only describes the archive check.
+
+## Quick access and language
+
+The visual card editor offers English, Afrikaans or the Home Assistant interface language. The compact card shows the latest two matches and expands to the full dashboard. It appears in the picker as **Crime Watch ZA · Compact**. Its custom type is `custom:crime-watch-za-compact`.
+
+Use **Quick report** to open a category picker. Tapping a category immediately records an unverified Moderate report for the current time at the rounded watch centre. With All reports selected it uses Home. For direct entry enable **One tap** in the visual editor. The suspicious activity shortcut then saves with one tap and can send notifications. It is off by default. Use the regular form for any other location or time.
+
+The activity indicator compares the last 24 hours with the prior 28 days for the selected watch, independent of the display filters. Fewer than 28 prior reports or fewer than 14 active daily buckets means insufficient history. Without a fresh imported source it shows limited coverage once that sample threshold is met. At most moderate confidence is assigned to the volume comparison. A fresh source is not evidence of comprehensive coverage.
+
 ## Enter or remove an incident
 
 As an administrator, open Crime Map and tap the approximate location, then **Add report**. The header shortcut starts at the selected watch centre. Confirm the coordinates, category, severity and occurrence time in SAST. Save only genuine reports that you have permission to record. This may trigger notifications immediately. To remove a local entry, open its detail view and confirm **Remove**. Previous alerts cannot be recalled.
@@ -30,7 +48,11 @@ Edit Home or add Work, School or Custom locations. You can also start a watch by
 
 Set a minimum severity from Low, Moderate, High or Critical. Quiet hours begin at the first time and end just before the second. For example, 22:00 to 06:00 crosses midnight. Equal times turn quiet hours off. A disabled watch still appears in filters. Watch settings apply to notifications and incident triggers. Metric changes remain available for independent automations.
 
+To follow a zone, edit a non-Home watch and choose **Follow HA zone**. The centre syncs on the coordinator cycle, rounded to 0.01 degrees. Your chosen watch radius, categories and quiet hours remain independent of the HA zone radius. Missing zones pause matching until restored or changed back to manual coordinates.
+
 ## Alerts and summaries
+
+For Companion App alerts, configure the local dashboard path such as `/crime-watch-za/0` under Settings. **View incident** opens the full card and selects the first matching report. **Acknowledge** uses a single-use action valid for seven days and marks it with an SAST timestamp in its details. Neither action verifies a report or contacts emergency services. A combined batch targets the first alert. A summary without an incident links to the dashboard. Persistent HA notifications remain text only. The phone needs an authenticated session with dashboard access.
 
 Settings and the native integration options share the same delivery configuration. Choose Home Assistant for persistent notifications or a registered mobile_app notification service. If a selected service disappears or fails, the integration attempts a persistent notification. All processing continues while the card is closed, as long as HA and the integration are running.
 
@@ -43,7 +65,7 @@ Settings and the native integration options share the same delivery configuratio
 
 ## Statistics
 
-The report period can be 24 hours, 7, 30, 90 or 365 days. Trends group by SAST calendar days, Monday weeks or months. Edge buckets can be partial. The comparison uses the preceding window of equal length where retention allows. Empty intervals can represent missing input. No correction for coverage, population or overlapping watches is applied.
+The report period can be 24 hours, 7, 30, 90 or 365 days. Trends group by SAST calendar days, Monday weeks or months. Edge buckets can be partial. The comparison uses the preceding window of equal length where retention allows. Empty intervals can represent missing input. Choose Jan–Mar or Jul–Sep in the separate provincial panel for 2025 versus 2026. No correction for coverage, population or overlapping watches is applied.
 
 Hotspots require at least three reports in one rounded cell. Area comparisons require two watches with at least 20 reports each after matching. These are display thresholds, not significance tests. The time-of-day chart uses four-hour blocks. The fixed SAPS rates use the police publication's own population denominator and periods. They are independent of the local report filters.
 
@@ -82,6 +104,12 @@ Use UTF-8 JSON with a top-level array, at most 1 MiB and 1,000 objects. Each obj
 `housebreaking`, `armed_robbery`, `vehicle_theft`, `hijacking`, `theft_from_vehicle`, `assault`, `vandalism`, `suspicious`, `fraud`, `disturbance`, `other`.
 
 The coordinator runs roughly once a minute and checks the file at most every five minutes. It skips unchanged content using modification time and size. A file older than 24 hours is delayed. Invalid records reject the whole batch. The last successful records remain available. Correct the file and replace it with a new modification time. This is an append-only import. Removing a row from the input does not delete a stored report. Disabling import stops new checks. Previously imported reports retain their source labels.
+
+### GeoJSON and Home Assistant sensors
+
+The same authorised file can contain a GeoJSON FeatureCollection. Each Feature must be a Point in longitude, latitude order. Put the required category, severity and occurrence time in `properties`. A top-level Feature ID is optional. Only structured incident fields survive import. A safe empty collection is `{"type":"FeatureCollection","features":[]}`.
+
+Alternatively, connect an existing, authorised HA sensor through **Settings → Authorised HA sensor**. Its `reports` attribute must contain the decoded array or FeatureCollection, not a JSON string. Configure the upstream account and credentials with the sensor provider. Never put credentials in state attributes. HA may retain raw sensor attributes in Recorder, so minimise the data at the source before ingestion. The card checks at the coordinator interval and skips unchanged sensor versions. A missing or malformed sensor shows unavailable. A sensor unchanged for 24 hours shows delayed. An unhealthy enabled source lowers confidence even if another succeeds. Both imports can run together and use the same location and time deduplication.
 
 ## Retention and removal
 

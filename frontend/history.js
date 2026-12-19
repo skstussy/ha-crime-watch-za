@@ -1,0 +1,271 @@
+import {
+  assets,
+  esc,
+  select,
+  pairs,
+  button,
+  geography,
+  distance,
+  day,
+  now,
+  matches,
+} from "./ui.js";
+import { localise } from "./language.js";
+const remote =
+  "https://raw.githubusercontent.com/skstussy/ha-crime-watch-za/codex/history-v1/history.json";
+const json = async (url) => {
+  const response = await fetch(url, {
+    credentials: "omit",
+    referrerPolicy: "no-referrer",
+    signal: AbortSignal.timeout(15000),
+  });
+  if (!response.ok) throw Error("Unavailable");
+  return response.json();
+};
+let base,
+  latest,
+  checked = 0;
+export function valid(d, b) {
+  if (
+    !d ||
+    !/^[0-9a-f]{40}$/.test(d.revision) ||
+    JSON.stringify(d.codes) !== JSON.stringify(b.codes) ||
+    JSON.stringify(d.categories) !== JSON.stringify(b.categories)
+  )
+    return false;
+  if (!Object.keys(b.periods).every((q) => Object.hasOwn(d.periods, q)))
+    return false;
+  return Object.entries(d.periods).every(
+    ([q, row]) =>
+      /^20\d\d Q[1-4]$/.test(q) &&
+      Object.keys(b.categories).every(
+        (c) =>
+          Array.isArray(row[c]) &&
+          row[c].length === b.codes.length &&
+          row[c].every(
+            (n) => n === null || (Number.isInteger(n) && n >= 0 && n <= 300000),
+          ),
+      ),
+  );
+}
+export async function loadHistory(card) {
+  if (card.loadingHistory) return;
+  card.loadingHistory = true;
+  try {
+    base ??= Promise.all([
+      json(assets + "districts.json"),
+      json(assets + "history.json"),
+    ]);
+    const [geo, b] = await base;
+    if (!geo.features.every((f, i) => f.properties.code === b.codes[i]))
+      throw Error();
+    card.geo = geo;
+    card.history = b;
+    card.quarter = Object.hasOwn(b.periods, card.quarter)
+      ? card.quarter
+      : Object.keys(b.periods).sort().at(-1);
+    card.historyNote = "Bundled archive";
+    if (card.data?.auto_history) {
+      const initial = card.quarter === Object.keys(b.periods).sort().at(-1);
+      if (!latest || now() - checked > day) {
+        try {
+          const data = await json(remote);
+          if (!valid(data, latest || b)) throw Error();
+          latest = data;
+          checked = now();
+        } catch {
+          card.historyNote = "Update unavailable · stored archive";
+        }
+      }
+      if (latest) {
+        card.history = latest;
+        if (initial) card.quarter = Object.keys(latest.periods).sort().at(-1);
+        if (now() - checked <= day) card.historyNote = "Archive checked";
+      }
+    }
+    card.quarter = Object.hasOwn(card.history.periods, card.quarter)
+      ? card.quarter
+      : Object.keys(card.history.periods).sort().at(-1);
+  } catch {
+    base = null;
+    card.historyNote = "Archive unavailable";
+  } finally {
+    card.loadingHistory = false;
+    if (card.isConnected && card.mode === "district") card.render();
+  }
+}
+const palette = ["#2b617b", "#168576", "#b89b36", "#db6332", "#c42e55"];
+const band = (n) =>
+  n === null
+    ? "#656d7a"
+    : palette[n === 0 ? 0 : n < 10 ? 1 : n < 50 ? 2 : n < 100 ? 3 : 4];
+export function historyControls(card) {
+  if (!card.history)
+    return `<p>${card.historyNote || "Loading district boundaries…"}</p>`;
+  return `<div class="split">${select("quarter", "Calendar quarter", pairs(Object.keys(card.history.periods).sort().reverse()), card.quarter)}${select("series", "SAPS category", card.history.categories, card.series)}</div>
+ <div class="legend">${["0", "1–9", "10–49", "50–99", "100+"].map((v, i) => `<span><i style="color:${palette[i]}"></i>${v}</span>`).join("")}<span><i style="color:#656d7a"></i>No data</span></div>
+ <div id="district" aria-live="polite">Select a district</div>
+ <small>Historical SAPS counts for entire police districts. Suburb search uses a place centre. Boundaries are approximate. Counts are not risk ratings.</small>
+ <small>${card.historyNote} · <a href="https://github.com/afrith/crime-stats" target="_blank" rel="noopener">SAPS / Stats SA · Adrian Frith ↗</a></small>`;
+}
+function inside([x, y], ring) {
+  let found = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [a, b] = ring[i],
+      [c, d] = ring[j];
+    if (b > y !== d > y && x < ((c - a) * (y - b)) / (d - b) + a)
+      found = !found;
+  }
+  return found;
+}
+export function districts(card, map) {
+  if (!card.history) return;
+  const { geo, history, quarter, series } = card;
+  const values = history.periods[quarter][series];
+  const layers = [];
+  let selected;
+  const display = (i) => {
+    if (selected) selected.setStyle({ weight: 1, color: "#e5edf0" });
+    const f = geo.features[i];
+    const out = card.root.querySelector("#district");
+    if (!out) return;
+    if (!f) {
+      out.textContent = "Select a district";
+      localise(out, card.af);
+      return;
+    }
+    selected = layers[i];
+    selected.setStyle({ weight: 3, color: "#fdf4a8" }).bringToFront();
+    const prior =
+      history.periods[Number(quarter.slice(0, 4)) - 1 + quarter.slice(4)]?.[
+        series
+      ]?.[i];
+    out.innerHTML = `<strong>${esc(f.properties.name)} · ${esc(f.properties.province)}</strong> &nbsp; ${quarter} · ${values[i] ?? "—"} <span>${prior == null ? "" : " · Prior year " + prior}</span>`;
+    localise(out, card.af);
+  };
+  geo.features.forEach((f, i) => {
+    const polygons =
+      f.geometry.type === "Polygon"
+        ? [f.geometry.coordinates]
+        : f.geometry.coordinates;
+    const layer = L.polygon(
+      polygons.map((poly) => poly.map((r) => r.map(([x, y]) => [y, x]))),
+      {
+        weight: 1,
+        color: "#e5edf0",
+        opacity: 0.72,
+        fillColor: band(values[i]),
+        fillOpacity: 0.57,
+        bubblingMouseEvents: false,
+      },
+    )
+      .on("click", () => display(i))
+      .addTo(map);
+    layers.push(layer);
+  });
+  const find = () => {
+    const p = map.getCenter();
+    display(
+      layers.findIndex((l, i) => {
+        if (!l.getBounds().contains(p)) return false;
+        const g = geo.features[i].geometry;
+        return (g.type === "Polygon" ? [g.coordinates] : g.coordinates).some(
+          (poly) =>
+            inside([p.lng, p.lat], poly[0]) &&
+            !poly.slice(1).some((r) => inside([p.lng, p.lat], r)),
+        );
+      }),
+    );
+  };
+  map.on("moveend", find);
+  find();
+}
+export async function suburbs(card, map, rows) {
+  const [places] = await geography();
+  if (card.map !== map) return;
+  const buckets = new Map(),
+    index = new Map();
+  for (const place of places) {
+    const [, , lat, lon, province] = place;
+    if (province) continue;
+    const k = Math.floor(lat * 10) * 1000 + Math.floor(lon * 10);
+    if (!index.has(k)) index.set(k, []);
+    index.get(k).push(place);
+  }
+  for (const r of rows) {
+    let nearest,
+      d = 2;
+    const cell = Math.floor(r.lat * 10) * 1000 + Math.floor(r.lon * 10);
+    for (const dx of [-1000, 0, 1000])
+      for (const dy of [-1, 0, 1])
+        for (const place of index.get(cell + dx + dy) || []) {
+          const [, , lat, lon, prov] = place;
+          if (
+            prov ||
+            Math.abs(lat - r.lat) > 0.02 ||
+            Math.abs(lon - r.lon) > 0.024
+          )
+            continue;
+          const km = distance(r, { lat, lon })[0];
+          if (km < d) {
+            nearest = place;
+            d = km;
+          }
+        }
+    if (nearest) buckets.set(nearest, (buckets.get(nearest) || 0) + 1);
+  }
+  let mapped = 0;
+  if (buckets.size)
+    L.heatLayer(
+      Array.from(buckets, ([[, , lat, lon], n]) => [
+        lat,
+        lon,
+        Math.min(1, n / 5),
+      ]),
+      { radius: 34, maxZoom: 12, minOpacity: 0.4 },
+    ).addTo(map);
+  for (const [[label, , lat, lon], count] of buckets) {
+    mapped += count;
+    L.circleMarker([lat, lon], {
+      radius: Math.min(38, 10 + Math.sqrt(count) * 3),
+      fillColor: band(count),
+      fillOpacity: 0.85,
+      weight: 1,
+      color: "#fff",
+      bubblingMouseEvents: false,
+    })
+      .bindTooltip(esc(label) + " · " + count, {
+        permanent: true,
+        direction: "top",
+      })
+      .addTo(map);
+  }
+  const note = card.root.querySelector("#suburbCount");
+  if (note) note.textContent = mapped + " / " + rows.length;
+}
+export function timeline(card, rows) {
+  if (!rows.length) return "";
+  return `<div class="play">${button("play", card.playing ? "Pause" : "Play")}<input aria-label="Timeline" name="frame" type="range" min="0" max="24" value="${card.frame}"><small id="time"></small></div>`;
+}
+export function activity(card) {
+  const rows = card.data.reports.filter(
+    (r) => matches(card.active, r) && r.time > now() - 29 * day,
+  );
+  const current = rows.filter((r) => r.time > now() - day).length;
+  const past = rows.length - current;
+  const enough =
+    past >= 28 &&
+    new Set(rows.slice(current).map((r) => Math.floor((now() - r.time) / day)))
+      .size >= 14;
+  const fresh = card.data.metrics.availability === "Available";
+  const status = !enough
+    ? "Insufficient history"
+    : !fresh
+      ? "Limited coverage"
+      : current >= Math.max(5, (past / 28) * 3)
+        ? "Increased reporting"
+        : current === 0
+          ? "No recent reports"
+          : "Within reporting range";
+  return `<div class="activity"><strong>${status}</strong><span>${current} / 24 h · ${(past / 28).toFixed(1)} / day (28 d)</span><span>${enough && fresh ? "Moderate confidence" : "Low confidence"} · Report volume only</span></div>`;
+}

@@ -20,7 +20,7 @@ async def async_setup(hass, config):
     await hass.http.async_register_static_paths(
         [StaticPathConfig(PATH, str(Path(__file__).parent / "www"), False)]
     )
-    add_extra_js_url(hass, PATH + "/crime-watch-za.js?v=1.0.0")
+    add_extra_js_url(hass, PATH + "/crime-watch-za.js?v=1.1.0")
     websocket_api.async_register_command(hass, dashboard)
     return True
 
@@ -33,6 +33,16 @@ async def async_setup_entry(hass, entry):
     entry.async_on_unload(coordinator.async_add_listener(lambda: None))
     entry.async_on_unload(entry.add_update_listener(options_changed))
     await hass.config_entries.async_forward_entry_setups(entry, ["sensor"])
+
+    async def on_action(event):
+        action = event.data.get("action")
+        if isinstance(action, str) and action.startswith("CWZA_ACK_"):
+            try:
+                await coordinator.change("ack", {"token": action.removeprefix("CWZA_ACK_")})
+            except ValueError:
+                return
+
+    entry.async_on_unload(hass.bus.async_listen("mobile_app_notification_action", on_action))
     hass.data[DOMAIN] = coordinator
     return True
 
@@ -103,6 +113,18 @@ async def dashboard(hass, connection, msg):
         {
             **data,
             "admin": admin,
+            "zones": {
+                s.entity_id: s.name
+                for s in hass.states.async_all("zone")
+                if s.entity_id != "zone.home"
+            }
+            if admin
+            else {},
+            "feeds": [
+                s.entity_id for s in hass.states.async_all("sensor") if "reports" in s.attributes
+            ]
+            if admin
+            else [],
             "revision": coordinator.revision,
             "settings": data["settings"] if admin else {},
             "targets": destinations(hass) if admin else {},

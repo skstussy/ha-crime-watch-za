@@ -50,9 +50,11 @@ async def run(path):
     from custom_components.crime_watch_za import dashboard
 
     received = asyncio.Event()
+    pushes = []
 
     async def notify(call):
         assert "Unverified" in call.data["message"]
+        pushes.append(call.data["data"])
         received.set()
 
     hass.services.async_register("notify", "mobile_app_test", notify)
@@ -80,6 +82,48 @@ async def run(path):
     assert connection.send_result.call_args.args[1]["metrics"]["within"] == 1
     await asyncio.wait_for(received.wait(), 5)
     await hass.async_block_till_done()
+    report = entry.runtime_data.data["reports"][0]
+    actions = pushes[0]["actions"]
+    assert actions[0]["uri"] == "/crime-watch-za/0#cwza-" + report["id"]
+    assert actions[1]["action"].startswith("CWZA_ACK_")
+    assert actions[1]["action"] != "CWZA_ACK_" + report["id"]
+    hass.bus.async_fire("mobile_app_notification_action", {"action": "CWZA_ACK_" + report["id"]})
+    await hass.async_block_till_done()
+    assert "ack" not in entry.runtime_data.data["reports"][0]
+    hass.bus.async_fire("mobile_app_notification_action", {"action": actions[1]["action"]})
+    await hass.async_block_till_done()
+    assert entry.runtime_data.data["reports"][0]["ack"]
+    assert len(pushes) == 1
+    hass.states.async_set("zone.office", "0", {"latitude": -33.91, "longitude": 18.42})
+    watch = await entry.runtime_data.change(
+        "watch",
+        {
+            "name": "Office",
+            "kind": "Work",
+            "zone": "zone.office",
+            "radius": 2,
+            "categories": ["other"],
+            "severity": "Low",
+            "start": "00:00",
+            "end": "00:00",
+            "alerts": True,
+        },
+    )
+    assert watch["areas"][1]["lat"] == -33.91
+    hass.states.async_set("zone.office", "0", {"latitude": -33.90, "longitude": 18.42})
+    await entry.runtime_data.async_refresh()
+    assert entry.runtime_data.data["areas"][1]["lat"] == -33.90
+    hass.states.async_remove("zone.office")
+    await entry.runtime_data.async_refresh()
+    assert entry.runtime_data.data["areas"][1]["paused"]
+    hass.states.async_set(
+        "sensor.watch_export",
+        "1",
+        {"reports": [{**msg["payload"], "time": int(time.time()) - 7200}]},
+    )
+    imported = await entry.runtime_data.change("settings", {"feed_entity": "sensor.watch_export"})
+    assert imported["reports"][1]["source"] == "HA feed"
+    assert len(pushes) == 1
     assert entry.options["radius"] == 9
     options_flow = await hass.config_entries.options.async_init(entry.entry_id)
     assert options_flow["type"] == "form"

@@ -13,11 +13,16 @@
           "weekly": "Monday summary",
           "summary_hour": "Summary hour (SAST, 0–23)",
           "companion": "Notification destination",
-          "shared": "Share dashboard and locations with all Home Assistant users"
+          "shared": "Share dashboard and locations with all Home Assistant users",
+          "feed_entity": "Authorised sensor with reports attribute",
+          "dashboard_path": "Dashboard path for mobile actions",
+          "auto_history": "Check for district statistics updates on GitHub"
         },
         "data_description": {
           "import_feed": "Reads crime_watch_za.json in the configuration directory every five minutes. See the user manual for the format.",
-          "companion": "Select Home Assistant for persistent notifications or a registered Companion App."
+          "companion": "Select Home Assistant for persistent notifications or a registered Companion App.",
+          "auto_history": "When the historical map opens, check GitHub for new quarterly totals. No location or report is sent.",
+          "feed_entity": "Only connect a feed you have permission to process. Unverified reports can trigger alerts."
         }
       }
     },
@@ -39,11 +44,16 @@
           "weekly": "Monday summary",
           "summary_hour": "Summary hour (SAST, 0–23)",
           "companion": "Notification destination",
-          "shared": "Share dashboard and locations with all Home Assistant users"
+          "shared": "Share dashboard and locations with all Home Assistant users",
+          "feed_entity": "Authorised sensor with reports attribute",
+          "dashboard_path": "Dashboard path for mobile actions",
+          "auto_history": "Check for district statistics updates on GitHub"
         },
         "data_description": {
           "import_feed": "Reads crime_watch_za.json in the configuration directory every five minutes. See the user manual for the format.",
-          "companion": "Select Home Assistant for persistent notifications or a registered Companion App."
+          "companion": "Select Home Assistant for persistent notifications or a registered Companion App.",
+          "auto_history": "When the historical map opens, check GitHub for new quarterly totals. No location or report is sent.",
+          "feed_entity": "Only connect a feed you have permission to process. Unverified reports can trigger alerts."
         }
       }
     }

@@ -32,6 +32,9 @@ DEFAULTS = dict(
     summary_hour=8,
     companion="persistent",
     shared=False,
+    feed_entity="none",
+    dashboard_path="/crime-watch-za/0",
+    auto_history=False,
 )
 SENSORS = dict(
     recent="Recent reported incidents",
@@ -153,7 +156,11 @@ def distance(a, b):
 
 
 def matches(area, item):
-    return item["category"] in area["categories"] and distance(area, item) <= area["radius"]
+    return (
+        not area.get("paused")
+        and item["category"] in area["categories"]
+        and distance(area, item) <= area["radius"]
+    )
 
 
 def quiet(area, local):
@@ -243,6 +250,7 @@ def evaluate(state, data, added, now):
             kind,
             item["id"],
             f"{item['severity']} · {CATEGORIES[item['category']]} in {len(hits)} watch area(s). Unverified report, {datetime.fromtimestamp(item['time'], SAST):%H:%M} SAST.",
+            report_id=item["id"],
             category=item["category"],
             severity=item["severity"],
             area_ids=[a["id"] for a in hits],

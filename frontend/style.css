@@ -691,3 +691,80 @@ meter::-webkit-meter-optimum-value {
     animation: none !important;
   }
 }
+
+.activity,
+#district,
+.play {
+  background: var(--panel);
+  color: var(--muted);
+  padding: 12px 16px;
+  border-radius: 13px;
+  font-size: 13px;
+  border: 1px solid var(--edge);
+}
+.activity,
+.play {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.activity strong,
+#district strong {
+  color: var(--txt);
+}
+.play input {
+  flex: 1;
+  min-width: 100px;
+  accent-color: var(--accent);
+}
+header {
+  flex-wrap: wrap;
+}
+nav button {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+#district {
+  border-left: 3px solid var(--amber);
+}
+@container (max-width:520px) {
+  .play small {
+    width: 100%;
+  }
+  .activity {
+    display: grid;
+    gap: 5px;
+  }
+  header button {
+    flex: auto;
+  }
+  .brand {
+    flex-basis: 55%;
+  }
+  .status {
+    order: 0;
+  }
+}
+
+.urgent {
+  color: var(--amber);
+  border-color: var(--amber);
+}
+output:empty {
+  display: none;
+}
+output[role="status"] {
+  color: var(--accent);
+}
+header .only {
+  flex: none;
+}
+.compact .empty {
+  min-height: auto;
+  padding: 12px 0;
+}
+.legend span:last-child {
+  display: flex;
+}

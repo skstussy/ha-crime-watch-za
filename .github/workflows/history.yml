@@ -1,0 +1,46 @@
+name: Refresh SAPS district history
+on:
+  schedule:
+    - cron: '23 6 * * 3'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: district-archive
+jobs:
+  refresh:
+    runs-on: ubuntu-24.04
+    if: github.ref == 'refs/heads/main'
+    permissions:
+      contents: write
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v6
+      - name: Validate and publish numeric data only
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          branch=codex/history-v1
+          git fetch origin "refs/heads/$branch"
+          old=$(git rev-parse FETCH_HEAD)
+          output=custom_components/crime_watch_za/www/history.json
+          git show "$old:history.json" > "$output"
+          rev=$(gh api 'repos/afrith/crime-stats/commits?path=crime-stats.csv&per_page=1' --jq '.[0].sha')
+          [[ "$rev" =~ ^[a-f0-9]{40}$ ]]
+          if [[ "$(jq -r .revision "$output")" == "$rev" && "$GITHUB_EVENT_NAME" == schedule ]]; then
+            echo "No change upstream"
+            exit 0
+          fi
+          curl -fsSL --max-time 360 --max-filesize 450000000 --retry 2 "https://media.githubusercontent.com/media/afrith/crime-stats/$rev/crime-stats.csv" -o "$RUNNER_TEMP/source.csv"
+          python tools/history.py "$RUNNER_TEMP/source.csv" "$rev"
+          blob=$(git hash-object -w "$output")
+          if [[ "$(git rev-parse "$old:history.json")" == "$blob" ]]; then
+            echo "Verified current archive"
+            exit 0
+          fi
+          tree=$(printf '100644 blob %s\thistory.json\n' "$blob" | git mktree)
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          commit=$(git commit-tree "$tree" -p "$old" -m "Update district aggregates from $rev")
+          git push origin "$commit:refs/heads/$branch"

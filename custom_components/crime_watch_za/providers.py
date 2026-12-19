@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 from typing import Protocol
 
+from .connections import parse_feed
 from .model import check, incident
 
 
@@ -30,8 +31,7 @@ class WatchFile:
             body = file.read(1_048_577)
         check(len(body) <= 1_048_576)
         raw = json.loads(body)
-        check(isinstance(raw, list) and len(raw) <= 1000)
-        rows = [incident(row, now, "Watch feed") for row in raw]
+        rows = parse_feed(raw, now, "Watch feed")
         check(stat.st_mtime <= now + 60)
         return rows, dict(
             token=token,

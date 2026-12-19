@@ -25,7 +25,7 @@ def files(path):
 def build(name, entries):
     path = dist / f"{name}-v{version}.zip"
     with zipfile.ZipFile(path, "w", compression=zipfile.ZIP_DEFLATED) as archive:
-        for p in sorted(entries):
+        for p in sorted(entries, key=lambda path: path.as_posix()):
             info = zipfile.ZipInfo(p.as_posix(), (2026, 1, 1, 0, 0, 0))
             info.external_attr = 0o100644 << 16
             archive.writestr(info, p.read_bytes(), compress_type=zipfile.ZIP_DEFLATED)
@@ -41,6 +41,8 @@ def build(name, entries):
     return f"{digest}  {path.name}\n"
 
 
+for asset in ["districts.json", "history.json"]:
+    assert (root / "www" / asset).stat().st_size > 500000
 release = files(root)
 source = release + [
     p for d in ["docs", "tests", "tools", "frontend", ".github"] for p in files(Path(d))

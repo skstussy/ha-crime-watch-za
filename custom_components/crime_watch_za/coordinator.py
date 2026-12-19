@@ -12,6 +12,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 
 from .config_flow import form
+from .connections import notification_data, sensor_feed, sync_zones, zone_point
 from .model import DEFAULTS, DOMAIN, check, evaluate, initial, merge, snapshot, watch
 from .providers import Household, WatchFile
 
@@ -52,7 +53,19 @@ class CrimeCoordinator(DataUpdateCoordinator):
         state = {**self.state, "areas": deepcopy(self.state["areas"])}
         settings = {**DEFAULTS, **self.entry.options}
         incoming = []
-        if op == "report":
+        pending = state["pending"] = {
+            k: v for k, v in state.get("pending", {}).items() if v["until"] >= now
+        }
+        if op == "ack":
+            token = payload["token"]
+            check(token in pending)
+            uid = pending.pop(token)["id"]
+            check(uid in state["sent"])
+            check(any(r["id"] == uid for r in state["reports"]))
+            state["reports"] = [
+                {**r, "ack": r.get("ack", now)} if r["id"] == uid else r for r in state["reports"]
+            ]
+        elif op == "report":
             incoming, _ = Household(payload).read(now, {})
             state["updated"] = now
         elif op == "remove_report":
@@ -70,7 +83,13 @@ class CrimeCoordinator(DataUpdateCoordinator):
                 check(index is not None and index > 0)
                 areas.pop(index)
             else:
+                zone = payload.get("zone", "")
+                if zone:
+                    check(index != 0 and zone.startswith("zone.") and zone != "zone.home")
+                    payload = {**payload, **zone_point(self.hass.states.get(zone))}
                 area = watch(payload, index == 0)
+                if zone:
+                    area["zone"] = zone
                 check(
                     all(
                         a["id"] == uid or a["name"].casefold() != area["name"].casefold()
@@ -107,12 +126,36 @@ class CrimeCoordinator(DataUpdateCoordinator):
                 AttributeError,
             ):
                 state["feed"] = {**cache, "attempt": now, "status": "Unavailable"}
+        sync_zones(self.hass, state["areas"])
+        if settings["feed_entity"] != "none":
+            rows, meta = sensor_feed(
+                self.hass.states.get(settings["feed_entity"]), now, state.get("sensor", {})
+            )
+            if meta.get("token") and meta.get("token") != state.get("sensor", {}).get("token"):
+                state["updated"] = now
+            state["sensor"] = meta
+            incoming.extend(rows)
+        else:
+            state.pop("sensor", None)
         added = merge(state, incoming, now)
-        if op == "report" and not added:
+        if op == "report" and incoming[0] not in added:
             raise ValueError("Duplicate")
         home = {"lat": self.hass.config.latitude, "lon": self.hass.config.longitude}
         data = snapshot(state, home, settings, now)
+        data["sensor"] = state.get("sensor", {})
+        data["auto_history"] = settings["auto_history"]
+        if data["sensor"]:
+            statuses = [d["status"] for d in (data["feed"], data["sensor"]) if "status" in d]
+            data["metrics"]["availability"] = next(
+                s for s in ("Unavailable", "Delayed", "Available") if s in statuses
+            )
         events = evaluate(state, data, added, now)
+        token = None
+        if settings["alerts"] and settings["companion"].startswith("mobile_app_"):
+            first = next((e["report_id"] for _, _, e in events if "report_id" in e), None)
+            if first:
+                token = uuid4().hex
+                pending[token] = {"id": first, "until": now + 7 * 86400}
         if state != self.state:
             await self.store.async_save(state)
             self.state = state
@@ -129,7 +172,7 @@ class CrimeCoordinator(DataUpdateCoordinator):
         if settings["alerts"] and events:
             self.entry.async_create_background_task(
                 self.hass,
-                self.deliver(events, settings["companion"]),
+                self.deliver(events, settings["companion"], settings["dashboard_path"], token),
                 "Crime Watch alerts",
             )
         return data
@@ -137,7 +180,7 @@ class CrimeCoordinator(DataUpdateCoordinator):
     def fire(self, kind, fields):
         self.hass.bus.async_fire(DOMAIN + "_event", {"type": kind, **fields})
 
-    async def deliver(self, events, target):
+    async def deliver(self, events, target, path, token):
         # One message per import, including bursts with multiple incident matches.
         title = "Crime Watch ZA"
         if any(e[0] == "urgent" for e in events):
@@ -151,7 +194,11 @@ class CrimeCoordinator(DataUpdateCoordinator):
                     await self.hass.services.async_call(
                         "notify",
                         target,
-                        {"title": title, "message": message},
+                        {
+                            "title": title,
+                            "message": message,
+                            "data": notification_data(events, path, token),
+                        },
                         blocking=True,
                     )
                 return

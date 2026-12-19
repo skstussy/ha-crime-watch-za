@@ -1,6 +1,8 @@
 import { geography, dot, icon, esc } from "./ui.js";
+import { districts, suburbs } from "./history.js";
 const point = (a) => [a.lat, a.lon];
 export function draw(card, el, rows, area, overview) {
+  const mode = overview ? "reports" : card.mode;
   const home = card.data.areas[0],
     cfg = card.layers,
     center = area || home;
@@ -29,7 +31,7 @@ export function draw(card, el, rows, area, overview) {
     fillOpacity: 0.06,
     interactive: false,
   });
-  if (area && cfg.radius) ring.addTo(map);
+  if (area && cfg.radius && mode !== "district") ring.addTo(map);
   if (card.view) map.setView(card.view.center, card.view.zoom);
   else if (!area) map.setView([-28.7, 24.5], 5);
   else
@@ -125,36 +127,49 @@ export function draw(card, el, rows, area, overview) {
       label();
     })
     .catch(() => notice("Local geography unavailable"));
-  if (cfg.heat && rows.length)
-    L.heatLayer(
-      rows.map((r) => [r.lat, r.lon, 0.7]),
-      { radius: 30, blur: 22, maxZoom: 12, minOpacity: 0.35 },
-    ).addTo(map);
-  if (cfg.markers) {
-    const group = L.markerClusterGroup({
-      showCoverageOnHover: false,
-      maxClusterRadius: 44,
-      iconCreateFunction: (g) =>
-        L.divIcon({
-          className: "cluster",
-          html: String(g.getChildCount()),
-          iconSize: [38, 38],
-        }),
-    });
-    group.addLayers(
-      rows.map((r) =>
-        L.marker(point(r), {
-          title: card.data.categories[r.category] + " · " + r.severity,
-          icon: L.divIcon({
-            className: "marker",
-            html: dot(r, card.data.levels),
-            iconSize: [34, 34],
-          }),
-        }).on("click", () => card.detail(r)),
-      ),
-    );
-    group.addTo(map);
+  if (mode === "district") {
+    districts(card, map);
+    return;
   }
+  if (mode === "suburb") {
+    suburbs(card, map, rows).catch(() => notice("Search unavailable"));
+    return;
+  }
+  const events = L.layerGroup().addTo(map);
+  card.replay = (rows) => {
+    events.clearLayers();
+    if (cfg.heat && rows.length)
+      L.heatLayer(
+        rows.map((r) => [r.lat, r.lon, 0.7]),
+        { radius: 30, blur: 22, maxZoom: 12, minOpacity: 0.35 },
+      ).addTo(events);
+    if (cfg.markers) {
+      const group = L.markerClusterGroup({
+        showCoverageOnHover: false,
+        maxClusterRadius: 44,
+        iconCreateFunction: (g) =>
+          L.divIcon({
+            className: "cluster",
+            html: String(g.getChildCount()),
+            iconSize: [38, 38],
+          }),
+      });
+      group.addLayers(
+        rows.map((r) =>
+          L.marker(point(r), {
+            title: card.data.categories[r.category] + " · " + r.severity,
+            icon: L.divIcon({
+              className: "marker",
+              html: dot(r, card.data.levels),
+              iconSize: [34, 34],
+            }),
+          }).on("click", () => card.detail(r)),
+        ),
+      );
+      group.addTo(events);
+    }
+  };
+  card.replay(rows);
   if (cfg.home)
     L.marker(point(home), {
       title: "Home",

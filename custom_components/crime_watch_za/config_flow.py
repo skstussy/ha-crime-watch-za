@@ -26,10 +26,25 @@ def form(hass, options):
     values = {**DEFAULTS, **options}
     choices = destinations(hass)
     choices.setdefault(values["companion"], "Unavailable device")
+    feeds = {
+        "none": "Disabled",
+        **{
+            s.entity_id: s.entity_id
+            for s in hass.states.async_all("sensor")
+            if "reports" in s.attributes
+        },
+    }
+    feeds.setdefault(values["feed_entity"], values["feed_entity"])
     return vol.Schema(
         {
             vol.Required(key, default=value): (
-                vol.In(choices)
+                vol.In(feeds)
+                if key == "feed_entity"
+                else vol.All(
+                    str, vol.Match(r"^/[a-zA-Z0-9_-]+(?:/[a-zA-Z0-9_-]+)*$"), vol.Length(max=160)
+                )
+                if key == "dashboard_path"
+                else vol.In(choices)
                 if key == "companion"
                 else vol.All(vol.Coerce(int), vol.Range(min=1, max=100))
                 if key == "radius"

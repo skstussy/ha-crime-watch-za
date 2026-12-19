@@ -14,11 +14,25 @@
 
 These screenshots show the actual card in a browser test harness. **Synthetic test reports are excluded from the installation.**
 
+## New in 1.1.0
+
+![SAPS district totals for residential burglary with prior-year comparison](docs/districts.png)
+
+**Explore your suburb in context.** Open Crime Map and select Historical SAPS districts. Search a suburb, select a calendar quarter and compare nine categories across 1,167 police districts. The bundled archive covers January 2020 to September 2025. The map shows recorded counts for whole districts. The separate suburb density layer uses only approximate local reports. See [how the map works](docs/guide.md#historical-map-and-playback).
+
+* Weekly automated checks for new [SAPS-derived monthly data](https://github.com/afrith/crime-stats). Enable **Check GitHub for district updates** for automatic retrieval when opening the layer. The app also works offline with its shipped snapshot.
+* Authorised JSON, GeoJSON and HA sensor input, with an activity indicator that calls out sparse or delayed coverage.
+* Watch centres that follow Home Assistant zones. Companion App actions open a report or acknowledge it.
+* Play and scrub the incident timeline, enable one-tap suspicious activity reporting, or select the [compact card](docs/compact.png) for the main dashboard.
+* English and Afrikaans dashboard and setup options. Choose the language in the visual editor.
+
+**Upgrading from 1.0.0** — Update with HACS or replace the component folder, restart Home Assistant and reload the dashboard. Your existing watch settings and reports are retained. The new external checks and one-tap reporting default to off.
+
 ## What data will I see?
 
-The integration opens with an empty incident list. An administrator can add local reports immediately. A watch operator with permission can also supply a [structured local file](docs/guide.md#authorised-file-import). The integration does not join groups, log into services, republish headlines or automatically retrieve national incident reports. Coverage depends entirely on your inputs. Use independent judgement and official reporting channels. This is not an emergency service.
+The integration opens with an empty incident list. An administrator can add local reports immediately. A watch operator with permission can also supply a [structured local file or HA sensor](docs/guide.md#authorised-file-import). The integration does not join groups, log into services, republish headlines or automatically retrieve national incident reports. Coverage depends entirely on your inputs. Use independent judgement and official reporting channels. This is not an emergency service.
 
-All incident reports are labelled unverified. The separate historical comparison uses selected [SAPS provincial rates](https://www.saps.gov.za/services/downloads/2025/2025-2026_-_4th_Quarter_WEB.pdf#page=19) for January–March 2025 and 2026. These never create alerts or map pins.
+All incident reports are labelled unverified. The separate historical comparison includes [July–September 2025 and 2026](https://www.saps.gov.za/services/downloads/2026/2026-2027_-_2nd_Quarter_WEB.pdf#page=20) and selected [SAPS provincial rates](https://www.saps.gov.za/services/downloads/2025/2025-2026_-_4th_Quarter_WEB.pdf#page=19) for January–March 2025 and 2026. These never create alerts or map pins.
 
 The map covers Eastern Cape, Free State, Gauteng, KwaZulu-Natal, Limpopo, Mpumalanga, North West, Northern Cape and Western Cape. Search runs locally with 13,534 place and province entries. Street tiles are optional. The bundled regional map is generalised and unsuitable for navigation.
 
@@ -26,7 +40,7 @@ The map covers Eastern Cape, Free State, Gauteng, KwaZulu-Natal, Limpopo, Mpumal
 
 Use Home Assistant Core 2026.12 or later. Tested with 2026.12.2. Back up your configuration before upgrading.
 
-1. Download and extract [crime-watch-za-v1.0.0.zip](https://github.com/skstussy/ha-crime-watch-za/releases/download/v1.0.0/crime-watch-za-v1.0.0.zip) into your Home Assistant configuration directory. Check that the resulting path is `/config/custom_components/crime_watch_za/manifest.json`. The source ZIP is for development.
+1. Download and extract [crime-watch-za-v1.1.0.zip](https://github.com/skstussy/ha-crime-watch-za/releases/download/v1.1.0/crime-watch-za-v1.1.0.zip) into your Home Assistant configuration directory. Check that the resulting path is `/config/custom_components/crime_watch_za/manifest.json`. The source ZIP is for development.
 2. Restart Home Assistant. Under **Settings → Devices & services → Add integration**, search for **Crime Watch ZA**. Set your Home radius and notification preferences. Leave file import off unless you have an authorised file.
 3. Refresh the browser or Companion App. Edit a dashboard, choose **Add card → Crime Watch ZA**, then select a theme, starting tab, default period and home marker preference. A wide section or panel view gives the map more space.
 4. Open **My Watch Areas**. Check Home against the location configured in Home Assistant. Choose categories, severity and quiet hours. No manual resource entry is needed.

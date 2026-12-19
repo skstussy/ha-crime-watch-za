@@ -168,7 +168,10 @@ export function distance(a, b) {
   ];
 }
 export const matches = (a, r) =>
-  !a || (a.categories.includes(r.category) && distance(a, r)[0] <= a.radius);
+  !a ||
+  (!a.paused &&
+    a.categories.includes(r.category) &&
+    distance(a, r)[0] <= a.radius);
 export const dot = (r, levels) =>
   `<span class="badge l${levels.indexOf(r.severity)}">${icon(cats[r.category], 19)}</span>`;
 export const assets = "/crime-watch-za-assets/";
