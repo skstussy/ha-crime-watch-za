@@ -8,6 +8,17 @@ Confirm your Home Assistant location in **Settings → System → General**. The
 
 Seeing **Local only** and **No matching reports** is normal after installation. The historical SAPS panel works immediately. A blank map cannot establish safety. This tool has no connection to emergency dispatch.
 
+## Near me
+
+1. If you want to share location with Home Assistant, enable [Companion App location sharing](https://companion.home-assistant.io/docs/core/location/) on your phone. Use only a device you have permission to use. A zone name alone cannot supply distances.
+2. Open **Overview → Watch → Near me**. Select your phone from the GPS trackers visible to your HA account. Choose **Nearby radius** from 1 to 100 km. The default is 5 km.
+3. Open **Crime Map** or **Incidents**. The radius, distance and compass direction use the latest phone position reported to HA. Period, severity and category filters still apply. As the tracker changes, the map recentres. The historical layer always shows whole police districts.
+4. Select **Home** or another watch to stop. Opening Settings, opening My Watch Areas, choosing a search result, or reloading the dashboard also clears the selection.
+
+The card uses the HA tracker update time. It cannot verify when the phone acquired the GPS fix or whether permissions have since changed. A missing or unavailable position, a tracker update at least 30 minutes old, coordinates outside the map region or a reported error larger than the radius pause the view. Unknown accuracy is labelled. Phone positions and rounded reports can both affect matches near the edge. No matching reports does not establish safety.
+
+Crime Watch ZA keeps the selection in memory. It does not save a route, send the phone position to the integration, or create a moving alert area. Home Assistant and the Companion App retain their own data according to their settings. Street tiles and report entry are disabled while following the phone. Existing saved watches continue to handle notifications.
+
 ## Overview and Crime Map
 
 Choose a watch, period, category and severity. The selected watch limits results to its categories and radius. **All reports** removes both limits. Severity selects one level for viewing. It does not change alert thresholds. The cards count matching reports and High or Critical reports, and show the shortest distance to Home. The last update is the last saved local submission or successful file check, even when that file was unchanged. Times use South African Standard Time (UTC+2).
@@ -40,7 +51,7 @@ As an administrator, open Crime Map and tap the approximate location, then **Add
 
 The form accepts no narrative, victim information, photos or suspect details. Coordinates are rounded to 0.01 degrees before storage and matching. This can shift a point by hundreds of metres, including across a radius boundary. The geographic input bounds are a rectangular regional check, not legal borders. Never rely on map pins for a precise location.
 
-The Incidents tab orders reports by occurrence. Tap a row to compare received and occurrence times. Reports received over an hour late are marked delayed. A direction such as NE is a compass bearing from Home. A blank bearing indicates nearly coincident points.
+The Incidents tab orders reports by occurrence. Tap a row to compare received and occurrence times. Reports received over an hour late are marked delayed. A direction such as NE is a compass bearing from Home or from the selected phone in Near me. A blank bearing indicates nearly coincident points.
 
 ## My Watch Areas
 

@@ -1,5 +1,6 @@
 import { localise } from "./language.js";
 import { loadHistory, historyControls, timeline, activity } from "./history.js";
+import { locationArea, locationControls } from "./nearby.js";
 import { draw } from "./map.js";
 import css from "./style.css";
 import logo from "./shield.svg";
@@ -66,6 +67,8 @@ class CrimeCard extends HTMLElement {
     });
     Object.assign(this, {
       area: "home",
+      tracker: "",
+      nearRadius: 5,
       mode: "reports",
       series: "21",
       frame: 24,
@@ -112,6 +115,16 @@ class CrimeCard extends HTMLElement {
       if (e.target.closest("form,dialog") || name === "frame") return;
       this.stopPlayback();
       this.frame = 24;
+      if (name === "tracker" || name === "nearRadius") {
+        if (!this.nearby) return;
+        if (name === "tracker") this.tracker = value;
+        else if (Number.isInteger(+value) && +value >= 1 && +value <= 100)
+          this.nearRadius = +value;
+        this.view = null;
+        this.limit = 40;
+        this.render();
+        return;
+      }
       if (name === "mode" || name === "quarter" || name === "series") {
         this[name] = value;
         if (name === "mode" && value === "district") loadHistory(this);
@@ -122,8 +135,8 @@ class CrimeCard extends HTMLElement {
       else if (
         ["compare", "area", "level", "cat", "period", "days"].includes(name)
       ) {
-        this[name] = name === "days" ? Number(value) : value;
-        if (name === "area") this.view = null;
+        if (name === "area") this.switchArea(value);
+        else this[name] = name === "days" ? Number(value) : value;
         this.limit = 40;
       } else return;
       this.render();
@@ -157,6 +170,7 @@ class CrimeCard extends HTMLElement {
     this.replay?.(frameRows);
   }
   setConfig(c) {
+    if (this.nearby) this.switchArea("home");
     this.config = { ...CrimeCard.getStubConfig(), ...c };
     this.expanded = false;
     this.tab = Math.max(0, tabs.indexOf(this.config.start));
@@ -168,14 +182,22 @@ class CrimeCard extends HTMLElement {
     const changed =
       this.h?.connection !== h.connection || this.h?.user?.id !== h.user?.id;
     const theme = this.h?.themes?.darkMode !== h.themes?.darkMode;
+    const moved =
+      this.nearby &&
+      this.tracker &&
+      this.h?.states?.[this.tracker] !== h.states?.[this.tracker];
     if (changed) {
+      if (this.nearby) this.switchArea("home");
       this.data = null;
       this.dirty = false;
       this.render();
     }
     this.h = h;
     if (changed || !this.loaded) this.refresh();
-    else if (theme && this.config.theme === "auto") this.render();
+    else if (moved && this.data && this.isConnected) {
+      this.view = null;
+      this.render();
+    } else if (theme && this.config.theme === "auto") this.render();
   }
   connectedCallback() {
     window.addEventListener("hashchange", this.followLink);
@@ -187,6 +209,11 @@ class CrimeCard extends HTMLElement {
     window.removeEventListener("hashchange", this.followLink);
     this.stopPlayback();
     clearInterval(this.timer);
+    clearTimeout(this.locationExpiry);
+    if (this.nearby) {
+      this.switchArea("home");
+      this.root.replaceChildren();
+    }
     const old = this.map;
     this.map = null;
     old?.off("moveend");
@@ -260,7 +287,24 @@ class CrimeCard extends HTMLElement {
       this.busy = false;
     }
   }
+  get nearby() {
+    return this.area === "nearby";
+  }
+  switchArea(id) {
+    this.area = id;
+    this.view = null;
+    this.tracker = "";
+    this.nearRadius = 5;
+    this.location = null;
+    clearTimeout(this.locationExpiry);
+  }
+  get origin() {
+    return this.nearby && !this.location?.paused
+      ? this.location
+      : this.data.areas[0];
+  }
   get active() {
+    if (this.nearby) return this.location;
     return this.data.areas.find((a) => a.id === this.area);
   }
   get filtered() {
@@ -272,7 +316,7 @@ class CrimeCard extends HTMLElement {
     );
   }
   row(r) {
-    const [km, dir] = distance(this.data.areas[0], r);
+    const [km, dir] = distance(this.origin, r);
     return `<button class="report" data-a="detail:${r.id}">${dot(r, this.data.levels)}<span><strong>${this.data.categories[r.category]}</strong><small>${stamp(r.time)} · ${r.source}</small></span><span class="right"><strong class="l${this.data.levels.indexOf(r.severity)}">${r.severity}</strong><small>${km.toFixed(1)} km ${dir}</small></span></button>`;
   }
   list(rows, n) {
@@ -299,12 +343,13 @@ class CrimeCard extends HTMLElement {
             markers: "Reports",
             heat: "Heatmap",
             radius: "Radius",
-            home: "Home pin",
-            streets: "Online streets",
+            ...(this.nearby
+              ? {}
+              : { home: "Home pin", streets: "Online streets" }),
           })
             .map(([k, v]) => toggle(k, v, l[k]))
             .join("")}</div>
-  <small>Online streets share the viewed region with OpenStreetMap. ${this.data.admin ? "Tap the map to report or add a watch." : ""}</small>`
+  ${this.nearby ? "" : `<small>Online streets share the viewed region with OpenStreetMap. ${this.data.admin ? "Tap the map to report or add a watch." : ""}</small>`}`
   }`
       : ""
   }
@@ -316,14 +361,18 @@ class CrimeCard extends HTMLElement {
       (r) => this.data.levels.indexOf(r.severity) > 1,
     ).length;
     const near = rows.length
-      ? Math.min(
-          ...rows.map((r) => distance(this.data.areas[0], r)[0]),
-        ).toFixed(1) + " km"
+      ? Math.min(...rows.map((r) => distance(this.origin, r)[0])).toFixed(1) +
+        " km"
       : "—";
     return `${activity(this)}<div class="metrics">${[
       ["Radio", "Reports", rows.length, "mint"],
       ["ShieldAlert", "High priority", count, "red"],
-      ["Navigation", "Nearest to home", near, "amber"],
+      [
+        "Navigation",
+        this.nearby ? "Nearest to phone" : "Nearest to home",
+        near,
+        "amber",
+      ],
       ["Target", "Watch areas", this.data.areas.length, "blue"],
     ]
       .map(
@@ -331,7 +380,7 @@ class CrimeCard extends HTMLElement {
           `<section><span class="tile ${c}">${icon(ic, 22)}</span><div><small>${label}</small><b>${n}</b></div></section>`,
       )
       .join("")}</div>
-  <div class="main">${this.mapPanel(false)}<section>${title("Recent incidents", btn("tab:2", "View all", "ChevronRight", "link"))}<small>Unverified · distance from home</small>${this.list(rows, 5)}</section></div>`;
+  <div class="main">${this.mapPanel(false)}<section>${title("Recent incidents", btn("tab:2", "View all", "ChevronRight", "link"))}<small>Unverified · ${this.nearby ? "distance from phone" : "distance from home"}</small>${this.list(rows, 5)}</section></div>`;
   }
   watches() {
     const { admin, areas } = this.data;
@@ -377,6 +426,18 @@ class CrimeCard extends HTMLElement {
     old?.off("moveend");
     old?.remove();
     const d = this.data;
+    clearTimeout(this.locationExpiry);
+    this.location = this.nearby && d ? locationArea(this) : null;
+    if (this.location?.paused) {
+      this.view = null;
+      this.full = false;
+      if (document.fullscreenElement === this) document.exitFullscreen?.();
+    } else if (this.location) {
+      this.locationExpiry = setTimeout(
+        () => this.render(),
+        Math.max(1, (this.location.updated + 1800) * 1000 - Date.now()),
+      );
+    }
     const light =
       this.config.theme === "light" ||
       (this.config.theme === "auto" && !this.h?.themes?.darkMode);
@@ -389,7 +450,7 @@ class CrimeCard extends HTMLElement {
       this.end = now();
       this.rows = rows;
       const quick =
-        d.admin && this.config.one_tap && !this.active?.paused
+        d.admin && !this.nearby && this.config.one_tap && !this.active?.paused
           ? btn(
               "quickSave:suspicious",
               this.af
@@ -401,17 +462,28 @@ class CrimeCard extends HTMLElement {
           : "";
       const district = this.tab === 1 && this.mode === "district";
       const status = d.metrics.availability;
+      const watch = select(
+        "area",
+        "Watch",
+        Object.fromEntries([
+          ...d.areas.map((a) => [a.id, a.name + " · " + a.radius + " km"]),
+          ["nearby", "Near me"],
+          ["all", "All reports"],
+        ]),
+        this.area,
+      );
       content = `<header><div class="brand">${logo}<div><h2>Crime Watch <span>ZA</span></h2><small>Neighbourhood monitoring</small></div></div><div class="status ${["Available", "Local only"].includes(status) ? "mint" : "amber"}"><i></i>${status}</div>
-   ${d.admin ? btn("quick", "Quick report", "Siren") : ""}${d.admin ? btn("report", "Add report", "Plus", "primary") : ""}</header>
+   ${d.admin && !this.nearby ? btn("quick", "Quick report", "Siren") : ""}${d.admin && !this.nearby ? btn("report", "Add report", "Plus", "primary") : ""}</header>
    ${quick}<output role="status"></output><nav>${tabs.map((t, i) => btn("tab:" + i, t, tabIcons[i], this.tab === i ? "chosen" : "")).join("")}</nav>
    ${
      this.tab < 4 && !district
-       ? `<div class="filters">${select("area", "Watch", Object.fromEntries([...d.areas.map((a) => [a.id, a.name + " · " + a.radius + " km"]), ["all", "All reports"]]), this.area)}
+       ? `<div class="filters">${watch}
    ${select("days", "Period", range, this.days)}${select("cat", "Category", { all: "All categories", ...d.categories }, this.cat)}${select("level", "Severity", { all: "All levels", ...pairs(d.levels) }, this.level)}</div>
    <div class="notice">${icon("CircleAlert", 16)}<span>${status === "Local only" ? "Local input only. " : status === "Available" ? "Local and watch reports. " : "Watch feed " + status.toLowerCase() + ". Showing saved reports. "}Unverified · no live police feed.</span><span>${d.metrics.updated ? "Updated " : ""}${stamp(d.metrics.updated)} · SAST</span></div>`
        : ""
    }
-   ${[() => this.overview(rows), () => this.mapPanel(true), () => `<section>${title("Incidents · " + rows.length)}<small>Unverified · distance from home</small>${this.list(rows, this.limit)}${rows.length > this.limit ? btn("more", "Show more") : ""}</section>`, () => statistics(this, rows, all), () => this.watches(), () => this.settings()][this.tab]()}
+   ${this.nearby ? (district ? watch : "") + locationControls(this) : ""}
+   ${this.location?.paused ? "" : [() => this.overview(rows), () => this.mapPanel(true), () => `<section>${title("Incidents · " + rows.length)}<small>Unverified · ${this.nearby ? "distance from phone" : "distance from home"}</small>${this.list(rows, this.limit)}${rows.length > this.limit ? btn("more", "Show more") : ""}</section>`, () => statistics(this, rows, all), () => this.watches(), () => this.settings()][this.tab]()}
    <dialog></dialog>`;
       if (this.config.compact && !this.expanded)
         content = `<header><div class="brand">${logo}<h3>Crime Watch ZA</h3></div>${btn("expand", "Open", "Expand", "only")}</header>${quick}<output role="status"></output>${activity(this)}<small>${esc(status)} · Unverified · ${this.days} d</small>${this.list(rows, 2)}<dialog></dialog>`;
@@ -453,10 +525,10 @@ class CrimeCard extends HTMLElement {
     if (!dlg.open) dlg.showModal();
   }
   detail(r) {
-    const [km, dir] = distance(this.data.areas[0], r);
+    const [km, dir] = distance(this.origin, r);
     this.modal(
       this.data.categories[r.category],
-      `${r.ack ? `<p>Acknowledged · ${stamp(r.ack)} SAST</p>` : ""}<p>${r.severity} · ${r.source} · Unverified</p><p>Occurred ${stamp(r.time)} SAST<br>Received ${stamp(r.received)} SAST ${r.received - r.time > 3600 ? "· delayed" : ""}</p><p>Approx. ${km.toFixed(1)} km ${dir} from home<br>${r.lat.toFixed(2)}, ${r.lon.toFixed(2)}</p>${btn("show:" + r.id, "Show on map", "MapPin")} ${this.data.admin && r.source === "Local" ? btn("remove_report:" + r.id, "Remove", "Trash2") : ""}`,
+      `${r.ack ? `<p>Acknowledged · ${stamp(r.ack)} SAST</p>` : ""}<p>${r.severity} · ${r.source} · Unverified</p><p>Occurred ${stamp(r.time)} SAST<br>Received ${stamp(r.received)} SAST ${r.received - r.time > 3600 ? "· delayed" : ""}</p><p>Approx. ${km.toFixed(1)} km ${dir} ${this.nearby && !this.location?.paused ? "from phone" : "from home"}<br>${r.lat.toFixed(2)}, ${r.lon.toFixed(2)}</p>${btn("show:" + r.id, "Show on map", "MapPin")} ${this.data.admin && r.source === "Local" ? btn("remove_report:" + r.id, "Remove", "Trash2") : ""}`,
     );
   }
   pin(p) {
@@ -535,11 +607,17 @@ class CrimeCard extends HTMLElement {
   }
   action(action) {
     const [a, id] = action.split(":");
+    if (
+      this.nearby &&
+      ["quick", "quickSave", "report", "here", "watchhere"].includes(a)
+    )
+      return;
     const home = this.data?.areas[0],
       r = this.data?.reports.find((i) => i.id === id);
     switch (a) {
       case "expand":
         this.expanded = !this.expanded;
+        if (!this.expanded && this.nearby) this.switchArea("home");
         break;
       case "quick": {
         const area = this.active || home;
@@ -594,6 +672,7 @@ class CrimeCard extends HTMLElement {
         return this.refresh();
       case "tab":
         this.tab = Number(id);
+        if (this.tab >= 4 && this.nearby) this.switchArea("home");
         this.frame = 24;
         if (this.tab === 1 && this.mode === "district") loadHistory(this);
         this.dirty = false;
@@ -631,7 +710,7 @@ class CrimeCard extends HTMLElement {
       case "confirm":
         return this.commit(action.split(":")[2], { id });
       case "focus":
-        this.area = id;
+        this.switchArea(id);
         this.mode = "reports";
         this.view = null;
         this.tab = 1;
@@ -643,17 +722,19 @@ class CrimeCard extends HTMLElement {
         this.mode = "reports";
         this.expanded = true;
         this.frame = 24;
-        this.area = "all";
-        this.cat = this.level = "all";
-        this.days = 365;
+        if (!this.nearby || !this.rows.includes(r)) {
+          this.switchArea("all");
+          this.cat = this.level = "all";
+          this.days = 365;
+        }
         this.view = { center: [r.lat, r.lon], zoom: 14 };
         this.tab = 1;
         this.layers.markers = true;
         break;
       case "place": {
         const [, , lat, lon, prov] = this.results[id];
+        this.switchArea("all");
         this.view = { center: [lat, lon], zoom: prov ? 7 : 13 };
-        this.area = "all";
         break;
       }
     }

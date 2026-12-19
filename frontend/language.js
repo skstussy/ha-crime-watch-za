@@ -24,6 +24,23 @@ Severity|Erns
 All categories|Alle kategorieë
 All levels|Alle vlakke
 All reports|Alle verslae
+Near me|Naby my
+Your phone|Jou foon
+Select GPS tracker|Kies GPS-spoorsnyer
+Nearby radius|Soekradius
+Select your phone to see nearby reports.|Kies jou foon om verslae in die omgewing te sien.
+No GPS tracker available. Check Companion App location sharing.|Geen GPS-spoorsnyer beskikbaar nie. Gaan liggingdeling in die Companion App na.
+GPS unavailable. Check Companion App location sharing.|GPS nie beskikbaar nie. Gaan liggingdeling in die Companion App na.
+Outside the South African map region.|Buite die Suid-Afrikaanse kaartgebied.
+Tracker update missing or older than 30 minutes. Refresh your phone location.|Geen opdatering binne die afgelope 30 minute nie. Verfris jou foon se ligging.
+GPS accuracy is insufficient for this radius.|GPS-akkuraatheid is onvoldoende vir dié radius.
+Tracker updated|Ligging bygewerk
+Accuracy unknown|Akkuraatheid onbekend
+Session only|Slegs hierdie sessie
+No GPS alerts or online street tiles|Geen GPS-waarskuwings of aanlyn straatkaarte nie
+Switch watches to stop|Verander waggebied om te stop
+Nearest to phone|Naaste aan die foon
+distance from phone|afstand vanaf die foon
 Low|Laag
 Moderate|Matig
 High|Hoog
@@ -227,6 +244,7 @@ const translate = (s) =>
           " selected. Empty periods can reflect missing coverage. Counts are not risk estimates.",
           " gekies. Leë tydperke kan onvolledige dekking aandui. Getalle is nie risikoskattings nie.",
         )
+        .replace(" from phone", " vanaf die foon")
         .replace("Prior year", "Vorige jaar")
         .replace("Updated ", "Opgedateer ")
         .replace(" categories", " kategorieë")
