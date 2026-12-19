@@ -373,6 +373,9 @@ with sync_playwright() as pw:
     assert "1167" in page.locator("#district").inner_text()
     snap("districts")
     page.locator("[name=quarter]").select_option("2020 Q1")
+    # The stub ha-card projects the new map asynchronously after a quarter change.
+    check_map()
+    page.locator("#district").filter(has_text="2020 Q1").wait_for(timeout=5000)
     assert "Four quarters · —" in page.locator("#district").inner_text()
     page.locator("[name=quarter]").select_option("2025 Q3")
     page.evaluate("()=>{testData.auto_history=true}")
