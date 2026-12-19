@@ -1,7 +1,14 @@
+import { age } from "./coverage.js";
 import { cellToBoundary, isValidCell, cellToLatLng } from "h3-js";
 import { esc, pairs, select, stamp, toggle, now, day } from "./ui.js";
 
 const links = {
+  "IOL Crime & Courts": "https://iol.co.za/news/crime-and-courts/",
+  "The Citizen": "https://www.citizen.co.za/news/south-africa/crime/",
+  "Gov.za": "https://www.gov.za/rss-feeds",
+  "Cape Town ETC": "https://www.capetownetc.com/",
+  "Table Talk": "https://tabletalk.co.za/",
+  TygerBurger: "https://novanews.co.za/tygerburger/",
   TimesLIVE: "https://www.timeslive.co.za/news/",
   SAnews: "https://www.sanews.gov.za/",
   IOL: "https://iol.co.za/news/south-africa/",
@@ -15,7 +22,7 @@ function sources(data) {
   return Object.entries(data?.feeds || {})
     .map(
       ([k, v]) =>
-        `<div class="source-info"><a href="${links[k]}" target="_blank" rel="noopener noreferrer">${k === "alerts.live" ? "Data: " : ""}${esc(k)} ↗</a> ${status(v)}</div>`,
+        `<div class="source-info"><a href="${links[k]}" target="_blank" rel="noopener noreferrer">${k === "alerts.live" ? "Data: " : ""}${esc(k)} ↗</a> ${status(v)}${v.matches != null ? `<small>Topic matches · ${v.matches} · Latest match · ${v.latest ? age(v.latest) : "—"}${v.published ? " · Newest RSS item · " + age(v.published) : ""}</small>` : ""}</div>`,
     )
     .join("");
 }
@@ -23,8 +30,8 @@ export function contextSettings(data) {
   return `<section class="online">
  <h3>Regional monitoring</h3>
  ${toggle("news", "National news and regional alerts", data.settings.news)}
- <small>TimesLIVE · SAnews · IOL · <a href="https://alerts.live/" target="_blank" rel="noopener noreferrer">Data: alerts.live</a> · Hourly · Personal non-commercial use only</small>
- <small>Open Overview to see topic counts. No report pins or notifications.</small>
+ <small>TimesLIVE · SAnews · IOL · IOL Crime &amp; Courts · The Citizen · Gov.za · Table Talk · TygerBurger · Cape Town ETC · <a href="https://alerts.live/" target="_blank" rel="noopener noreferrer">Data: alerts.live</a> · Hourly · Personal non-commercial use only</small>
+ <small>Open Overview for topic counts or News by place for public area centres. No incident pins or notifications.</small>
  ${sources(data.briefing)}
  <h3>Community Wolf · ${credit}</h3>
  ${wolfNote(data.wolf)}
@@ -36,7 +43,14 @@ export function contextSettings(data) {
 export function briefing(card) {
   const { briefing: b, signals, admin } = card.data;
   const area = card.newsArea || "all";
-  const rows = b?.groups.filter((g) => area === "all" || g.area === area) || [];
+  const topics = [...new Set((b?.groups || []).map((g) => g.topic))].sort();
+  const topic = topics.includes(card.newsTopic) ? card.newsTopic : "all";
+  const rows =
+    b?.groups.filter(
+      (g) =>
+        (area === "all" || g.area === area) &&
+        (topic === "all" || topic === g.topic),
+    ) || [];
   const privateEvents =
     admin && signals?.length
       ? `<section><h3>Private security events</h3>
@@ -49,14 +63,14 @@ export function briefing(card) {
       (g) => g.sources.includes("alerts.live") === alerts,
     );
     return `<div><h3>${alerts ? "Regional alerts · Last seen" : "News topics · Published"}</h3>
- <small>${alerts ? "Up to 30 days" : "Up to 7 days"} · SAST</small>
- <div class="scroll">${items.map((g) => `<div class="digest"><b>${esc(g.topic)} × ${Number(g.count)}</b><span>${esc(g.area)}</span><small>${esc(g.sources.join(" + "))} · ${stamp(g.latest)}${now() - g.latest > day ? " · delayed" : ""}</small></div>`).join("") || "<p>No matching items in this snapshot</p>"}</div></div>`;
+ <small>Up to 30 days · SAST</small>
+ <div class="scroll">${items.map((g) => `<div class="digest"><b>${esc(g.topic)} × ${Number(g.count)}${g.residential ? " · Possible residential" : ""}</b><span>${g.place ? esc(g.place) + " · " : ""}${esc(g.area)}</span><small>${esc(g.sources.join(" + "))} · ${stamp(g.latest)}${now() - g.latest > day ? " · delayed" : ""}</small></div>`).join("") || "<p>No matching items in this snapshot</p>"}</div></div>`;
   };
-  return `<section class="online briefing"><div class="split"><div><h3>Regional monitoring</h3><small>Unverified topic matches · Independent of watch and incident filters</small></div>
- ${select("newsArea", "Province mentioned", { all: "All regions", ...pairs([...b.regions, "Unspecified"]) }, area)}</div>
+  return `<section class="online briefing"><div><h3>Regional monitoring</h3><small>Unverified topic matches · Independent of watch and incident filters</small></div>
+ <div class="split">${select("newsTopic", "News topic", { all: "All topics", ...pairs(topics) }, topic)}${select("newsArea", "Province mentioned", { all: "All regions", ...pairs([...b.regions, "Unspecified"]) }, area)}</div>
  <div class="split">${section(false)}${section(true)}</div>
  <small>Counts can overlap. Publication and last seen times may differ from occurrence. Follow local authorities for safety advice.</small>
- ${sources(b)}</section>${privateEvents}`;
+ <details class="health"><summary>Source health · ${Object.values(b.feeds).filter((v) => v.status === "Available").length}/${Object.keys(b.feeds).length} · <a href="https://alerts.live/" target="_blank" rel="noopener noreferrer">Data: alerts.live</a></summary>${sources(b)}</details></section>${privateEvents}`;
 }
 
 const wolfNote = (
@@ -77,7 +91,7 @@ function cells(w) {
 export function wolfControls(w) {
   const points = cells(w);
   return `<strong>Community Wolf · ${credit}</strong>${wolfNote(w)}
- ${points.length ? `<div class="scorekey">0 <i></i> 1 · SIA safetyScore · ${points.length} ${points.length === 1 ? "cell" : "cells"}</div><small>Area model scores only. Blank cells have no usable score. Select a cell for its value and model date.</small>` : "<small>No usable area scores</small>"}`;
+ ${points.length ? `<div class="scorekey">0 <i></i> 1 · SIA safetyScore · ${points.length} ${points.length === 1 ? "cell" : "cells"} · Oldest score · ${age(Math.min(...points.map((p) => p[2])))}</div><small>Area model scores only. Blank cells have no usable score. Select a cell for its value and model date.</small>` : "<small>No usable area scores</small>"}`;
 }
 export function drawWolf(map, w) {
   const layers = cells(w).map(([id, v, computed]) =>
@@ -89,7 +103,7 @@ export function drawWolf(map, w) {
       bubblingMouseEvents: false,
     })
       .bindPopup(
-        `Community Wolf · SIA safetyScore · ${v}<br>Computed · ${stamp(computed)} SAST`,
+        `Community Wolf · SIA safetyScore · ${v}<br>Computed · ${stamp(computed)} SAST · ${age(computed)}`,
       )
       .addTo(map),
   );

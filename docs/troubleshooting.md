@@ -4,7 +4,7 @@
 
 Confirm Core 2026.12 or later and a single directory named `custom_components/crime_watch_za` directly inside the configuration folder. It must contain manifest.json, the Python files and www. Restart HA after installation. Add the integration before adding its card. A custom integration warning at startup is expected.
 
-Refresh the dashboard after setup. If the card picker is stale, clear the Companion App frontend cache or reload the browser without cache. The integration registers `/crime-watch-za-assets/crime-watch-za.js?v=1.4.0` automatically. Avoid duplicate manual resource entries. Check the browser console and Settings → System → Logs for crime_watch_za errors.
+Refresh the dashboard after setup. If the card picker is stale, clear the Companion App frontend cache or reload the browser without cache. The integration registers `/crime-watch-za-assets/crime-watch-za.js?v=1.5.0` automatically. Avoid duplicate manual resource entries. Check the browser console and Settings → System → Logs for crime_watch_za errors.
 
 ## Parklands and community reporting
 
@@ -33,12 +33,16 @@ If a phone is missing, check that its Companion App exposes a notify.mobile_app_
 
 Only administrators can edit. Viewing requires an administrator unless shared viewing is enabled. Sharing includes watch coordinates. Remove sensitive names, location details, credentials, screenshots of home maps and incident information before sharing diagnostics. Include the integration version, HA version, browser and redacted error text.
 
-## Version 1.4.0 checks
+## Version 1.5.0 checks
 
-For **Near me**, check that the Companion App tracker is enabled and visible to your HA user. It needs GPS coordinates and a recent update. Refresh location from the phone if the tracker update is stale. A router tracker or zone-only state cannot supply a position. [Near me](guide.md#near-me) only filters existing reports. If several phones have the same name, use the unique entity suffix at the start of the label. If the map remains blank after upgrading, confirm the integration page shows version 1.4.0, then refresh the cached card and verify the resource URL above.
+For **Near me**, check that the Companion App tracker is enabled and visible to your HA user. It needs GPS coordinates and a recent update. Refresh location from the phone if the tracker update is stale. A router tracker or zone-only state cannot supply a position. [Near me](guide.md#near-me) only filters existing reports. If several phones have the same name, use the unique entity suffix at the start of the label. If the map remains blank after upgrading, confirm the integration page shows version 1.5.0, then refresh the cached card and verify the resource URL above.
 
 If the district panel is empty, check `districts.json` and `history.json` in www. Online history requires browser access to raw.githubusercontent.com. A failed check leaves offline totals usable. The card never invents a newer quarter. The local suburb layer needs matching reports and a nearby place.
 
 If a linked watch pauses, confirm the zone still exists and has valid South African coordinates. For a missing sensor choice, confirm it has a decoded `reports` attribute. For notification links, check the exact dashboard path and user permissions. Acknowledgement requires the Companion App to deliver a `mobile_app_notification_action` event back to Home Assistant.
 
 Check **Overview → Regional monitoring** for the last successful check and next attempt per source. Failed requests back off independently up to 24 hours. A working feed can have no relevant items. Confirm outgoing HTTPS access from Home Assistant. For Community Wolf, check key access, plan limits and the indexed public place via **Reconfigure**. A score is visible only to administrators. See [setup details](guide.md#national-monitoring).
+
+## Version 1.5.0 coverage
+
+If a date-only snapshot has records but the layer is empty, select **All reports** and **365 days**. Check the provider date and radius uncertainty. In News by place, a named suburb may be available only in the text digest when the offline place index lacks a matching centre. For Parklands, compare the published article count with RSS availability. Neither this panel nor the shaded historical map confirms current local crime.

@@ -1,0 +1,152 @@
+"""Match only named public places. Never return free text, addresses or GPS coordinates."""
+
+import json
+import re
+from functools import cache
+from pathlib import Path
+
+# Each entry is a canonical gazetteer name followed by alternate spellings.
+PLACES = {
+    "Eastern Cape": ("Gqeberha|Port Elizabeth", "East London", "Mthatha"),
+    "Free State": ("Bloemfontein", "Welkom"),
+    "Gauteng": ("Johannesburg|Joburg|Jo burg", "Pretoria", "Sandton", "Soweto"),
+    "KwaZulu-Natal": ("Durban", "Pietermaritzburg"),
+    "Limpopo": ("Polokwane", "Tzaneen"),
+    "Mpumalanga": ("Mbombela|Nelspruit", "Emalahleni|Witbank"),
+    "Northern Cape": ("Kimberley", "Upington"),
+    "North West": ("Rustenburg", "Mahikeng|Mafikeng", "Potchefstroom"),
+    "Western Cape": (
+        "Cape Town|Kaapstad",
+        "Stellenbosch",
+        "Paarl",
+        "Mitchells Plain|Mitchell s Plain",
+        "Bellville",
+        "Khayelitsha",
+        "Milnerton",
+        "Parklands North|Parklands Noord",
+        "Parklands",
+        "Table View|Tableview",
+        "Bloubergstrand|Blouberg Strand",
+        "West Beach",
+        "Sunningdale",
+    ),
+}
+COAST = {
+    "Parklands",
+    "Parklands North",
+    "Table View",
+    "Bloubergstrand",
+    "West Beach",
+    "Sunningdale",
+}
+REGIONS = {
+    "Eastern Cape": "oos kaap|ooskaap",
+    "Free State": "vrystaat",
+    "Gauteng": "tshwane|ekurhuleni",
+    "KwaZulu-Natal": "kwazulu natal|kzn|ethekwini",
+    "Limpopo": "limpopo",
+    "Mpumalanga": "mpumalanga",
+    "Northern Cape": "noord kaap|noordkaap",
+    "North West": "noordwes",
+    "Western Cape": "wes kaap|weskaap|blaauwberg",
+}
+ALIASES = {
+    alias.casefold(): (province, entry.split("|")[0])
+    for province, names in PLACES.items()
+    for entry in names
+    for alias in entry.split("|")
+}
+NAMES = re.compile(r"\b(?:" + "|".join(sorted(ALIASES, key=len, reverse=True)) + r")\b")
+REGION_PATTERNS = {
+    name: re.compile(rf"\b(?:{name.lower().replace('-', ' ')}|{aliases})\b")
+    for name, aliases in REGIONS.items()
+}
+
+
+@cache
+def gazetteer():
+    """Build the offline lookup on the parser worker, excluding ambiguous names."""
+    rows = json.loads((Path(__file__).parent / "www/places.json").read_text(encoding="utf-8"))
+    index = {}
+    for name, province, _, _, is_province in rows:
+        key = re.sub(r"[\W_]+", " ", name.casefold()).strip()
+        if (
+            is_province
+            or key in ALIASES
+            or not 6 <= len(key) <= 48
+            or key
+            in {
+                "george",
+                "springs",
+                "newcastle",
+                "london",
+                "washington",
+                "national",
+                "central",
+                "justice",
+                "the police",
+                "the court",
+                "richmond",
+                "victoria",
+                "harmony",
+                "western cape",
+                "eastern cape",
+                "northern cape",
+                "free state",
+                "north west",
+            }
+        ):
+            continue
+        index.setdefault(key, []).append((province, name))
+    return index
+
+
+def indexed(text, regions):
+    tokens = text.split()
+    index = gazetteer()
+    for i, t in enumerate(tokens):
+        if t in {"in", "near", "outside", "at", "around", "by", "naby", "buite", "omgewing"}:
+            for size in (4, 3, 2, 1):
+                found = index.get(" ".join(tokens[i + 1 : i + 1 + size]))
+                if found:
+                    matches = found if not regions else [p for p in found if p[0] in regions]
+                    if len(matches) == 1:
+                        yield matches[0]
+                    break
+
+
+def locate(text, source=""):
+    """Keep unresolved or contradictory place mentions out of the area layer."""
+    regions = {p for p, pattern in REGION_PATTERNS.items() if pattern.search(text)}
+    names = {ALIASES[m.group()] for m in NAMES.finditer(text)}
+    if not names and source:
+        names.update(indexed(text, regions))
+    regions.update(p for p, _ in names)
+    if len(regions) != 1:
+        return "Unspecified", None
+    area = regions.pop()
+    places = {n for _, n in names}
+    if area == "Western Cape" and places & COAST:
+        if re.search(r"\b(?:nairobi|kenya|australia|adelaide|parklands hospital)\b", text):
+            return "Unspecified", None
+        if places & {"Sunningdale", "West Beach"} and not (
+            source in {"Table Talk", "Cape Town ETC", "TygerBurger"}
+            or places - {"Sunningdale", "West Beach"}
+            or REGION_PATTERNS[area].search(text)
+        ):
+            return "Unspecified", None
+        places.discard("Cape Town")
+    return area, next(iter(places)) if len(places) == 1 else None
+
+
+def residential(text):
+    """A possible residential reference requires explicit wording."""
+    return bool(
+        re.search(
+            r"\b(?:housebreakings?|house breaking|huisbraak|huisbrake|residential|woning|huis|wonings|houses?|homes?)\b",
+            text,
+        )
+    ) and not re.search(
+        r"\b(?:business|commercial|winkel|besigheid|shop|office|warehouse|factory|school|vehicle|car|non residential)\b",
+        text,
+    )

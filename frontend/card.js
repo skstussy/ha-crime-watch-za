@@ -1,3 +1,10 @@
+import {
+  confidence,
+  parklands,
+  dateControls,
+  newsControls,
+  contextButtons,
+} from "./coverage.js";
 import { briefing, contextSettings, wolfControls } from "./briefing.js";
 import { localise } from "./language.js";
 import { loadHistory, historyControls, timeline, activity } from "./history.js";
@@ -142,6 +149,9 @@ class CrimeCard extends HTMLElement {
         [
           "compare",
           "newsArea",
+          "dateDays",
+          "newsTopic",
+          "historyShade",
           "area",
           "level",
           "cat",
@@ -369,24 +379,30 @@ class CrimeCard extends HTMLElement {
     return `<section class="mapbox">${title("Crime map", full ? btn("locate", "Reset view", "LocateFixed") : btn("tab:1", "Explore", "ArrowUpRight", "link"))}
   ${
     full
-      ? `${select("mode", "Map layer", { reports: "Incident reports", district: "Historical SAPS districts", suburb: "Suburb report density", ...(this.data.admin ? { wolf: "Community Wolf · Area scores" } : {}) }, this.mode)}${this.mode === "wolf" ? "" : `<div class="search">${icon("Search")}<input name="search" aria-label="Search places" placeholder="Find suburb, town or province" autocomplete="off"><div id="results"></div></div>`}
+      ? `${select("mode", "Map layer", { reports: "Incident reports", district: "Historical SAPS districts", suburb: "Suburb report density", ...(this.data.online?.["FORGE Map"] ? { dates: "FORGE Map · Date only" } : {}), ...(this.data.briefing ? { news: "News by place" } : {}), ...(this.data.admin ? { wolf: "Community Wolf · Area scores" } : {}) }, this.mode)}${this.mode === "wolf" ? "" : `<div class="search">${icon("Search")}<input name="search" aria-label="Search places" placeholder="Find suburb, town or province" autocomplete="off"><div id="results"></div></div>`}
   ${
     district
       ? historyControls(this)
-      : this.mode === "wolf"
-        ? wolfControls(this.data.wolf)
-        : this.mode === "suburb"
-          ? '<small>Unverified reports grouped by nearest indexed place within 2 km · <b id="suburbCount"></b></small>'
-          : `${timeline(this, this.rows)}<div class="tools">${Object.entries({
-              markers: "Reports",
-              heat: "Heatmap",
-              radius: "Radius",
-              ...(this.nearby
-                ? {}
-                : { home: "Home pin", streets: "Online streets" }),
-            })
-              .map(([k, v]) => toggle(k, v, l[k]))
-              .join("")}</div>
+      : this.mode === "dates"
+        ? dateControls(this)
+        : this.mode === "news"
+          ? newsControls(this)
+          : this.mode === "wolf"
+            ? wolfControls(this.data.wolf)
+            : this.mode === "suburb"
+              ? '<small>Unverified reports grouped by nearest indexed place within 2 km · <b id="suburbCount"></b></small>'
+              : `${timeline(this, this.rows)}<div class="tools">${Object.entries(
+                  {
+                    markers: "Reports",
+                    heat: "Heatmap",
+                    radius: "Radius",
+                    ...(this.nearby
+                      ? {}
+                      : { home: "Home pin", streets: "Online streets" }),
+                  },
+                )
+                  .map(([k, v]) => toggle(k, v, l[k]))
+                  .join("")}</div>
   ${this.nearby ? "" : `<small>Online streets share the viewed region with OpenStreetMap. ${this.data.admin ? "Tap the map to report or add a watch." : ""}</small>`}`
   }`
       : ""
@@ -515,10 +531,15 @@ class CrimeCard extends HTMLElement {
               "urgent",
             )
           : "";
-      if (this.mode === "wolf" && (!d.admin || this.nearby))
+      if (
+        (this.mode === "wolf" && (!d.admin || this.nearby)) ||
+        (this.mode === "dates" && !d.online?.["FORGE Map"]) ||
+        (this.mode === "news" && !d.briefing)
+      )
         this.mode = "reports";
       const district =
-        this.tab === 1 && ["district", "wolf"].includes(this.mode);
+        this.tab === 1 &&
+        ["district", "wolf", "dates", "news"].includes(this.mode);
       const status = d.metrics.availability;
       const watch = select(
         "area",
@@ -541,10 +562,11 @@ class CrimeCard extends HTMLElement {
    <div class="notice">${icon("CircleAlert", 16)}<span>${Object.keys(d.online || {}).length ? "" : status === "Local only" ? "Local reports only. " : status === "Available" ? "Local and watch reports. " : "Watch feed " + status.toLowerCase() + ". Showing saved reports. "}Unverified · no live police feed.</span><span>${d.metrics.updated ? "Updated " : ""}${stamp(d.metrics.updated)} · SAST</span></div>`
        : ""
    }
-   ${this.tab < 4 && !district && !this.location?.paused ? coverage(this, all, rows) : ""}
+   ${this.tab < 4 && !district && !this.location?.paused ? confidence(this, rows) + coverage(this, all, rows) + contextButtons(this) : ""}
    ${
      this.area === "parklands" && this.tab < 4 && !district
        ? `<section class="pilot"><strong>Parklands · Western Cape</strong><small>Public suburb centre · View only · No watch alerts</small>
+   ${parklands(d)}
    ${!d.online?.["Community network"] ? "<small>Community network disconnected</small>" : ""}
    <a href="https://pnw.sentinel-command.co.za/saysomething" target="_blank" rel="noopener noreferrer">Parklands watch reporting form ↗</a>
     <details><summary>Table View precinct · Historical burglaries</summary>
@@ -554,7 +576,7 @@ class CrimeCard extends HTMLElement {
     <small>Fixed references · Independent of map filters</small></details></section>`
        : ""
    }
-   ${this.nearby ? (district ? watch : "") + locationControls(this) : district && this.mode === "district" ? watch : ""}
+   ${this.nearby ? (district ? watch : "") + locationControls(this) : district && this.mode !== "wolf" ? watch : ""}
    ${this.location?.paused ? "" : [() => this.overview(rows), () => this.mapPanel(true), () => `<section>${title("Incidents · " + rows.length)}<small>Unverified · ${this.area === "parklands" ? "distance from centre" : this.nearby ? "distance from phone" : "distance from home"}</small>${this.list(rows, this.limit)}${rows.length > this.limit ? btn("more", "Show more") : ""}</section>`, () => statistics(this, rows, all), () => this.watches(), () => this.settings()][this.tab]()}
    <dialog></dialog>`;
       if (this.config.compact && !this.expanded)
@@ -707,6 +729,13 @@ class CrimeCard extends HTMLElement {
         this.days = Number(id);
         this.frame = 24;
         this.limit = 40;
+        break;
+      case "newsMap":
+      case "datedMap":
+        this.tab = 1;
+        this.mode = a === "newsMap" ? "news" : "dates";
+        this.view = null;
+        this.frame = 24;
         break;
       case "historyHere":
         this.expanded = true;

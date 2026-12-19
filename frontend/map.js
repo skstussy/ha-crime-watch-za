@@ -1,3 +1,4 @@
+import { drawDates, drawNews } from "./coverage.js";
 import { drawWolf } from "./briefing.js";
 import { geography, dot, icon, esc } from "./ui.js";
 import { districts, suburbs } from "./history.js";
@@ -143,6 +144,14 @@ export function draw(card, el, rows, area, overview) {
         iconSize: [30, 30],
       }),
     }).addTo(map);
+  }
+  if (mode === "dates") {
+    drawDates(card, map);
+    return;
+  }
+  if (mode === "news") {
+    drawNews(card, map).catch(() => notice("Place index unavailable"));
+    return;
   }
   if (mode === "wolf") {
     drawWolf(map, card.data.wolf);

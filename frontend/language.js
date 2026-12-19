@@ -1,6 +1,39 @@
 // Only translate rendered labels. Option values, identifiers and submitted codes stay stable.
 const af = Object.fromEntries(
   `Overview|Oorsig
+News by place|Nuus volgens plek
+News topic|Nuusonderwerp
+All topics|Alle onderwerpe
+Source health|Bronstatus
+Latest match|Jongste ooreenkoms
+Newest RSS item|Nuutste RSS-item
+Topic matches|Onderwerptreffers
+Date only|Slegs datum
+Unavailable sources|Onbeskikbare bronne
+Data source unavailable|Databron onbeskikbaar
+Latest matching report|Jongste ooreenstemmende verslag
+Recent reports available|Onlangse verslae beskikbaar
+Limited reporting coverage|Beperkte verslagdekking
+Outdated data|Verouderde data
+Insufficient information|Onvoldoende inligting
+No matches for these filters|Geen treffers vir hierdie filters nie
+Timed reports|Verslae met tye
+Timed reports only|Slegs verslae met tye
+Coverage cannot establish safety|Dekking kan nie veiligheid bepaal nie
+Parklands break-in check|Parklands se inbraakkontrole
+Break-in mentions|Verwysings na inbrake
+Possible residential|Moontlike woninginbrake
+RSS feeds available|RSS-voere beskikbaar
+Historical shading|Historiese inkleuring
+Hotspots by province|Brandpunte per provinsie
+Recorded counts|Aangetekende getalle
+Latest district quarter|Nuutste distrikskwartaal
+Seasonal comparison|Seisoensvergelyking
+Date-only reports|Verslae sonder tye
+Matching dates|Ooreenstemmende datums
+Calendar days including today|Kalenderdae insluitend vandag
+Unknown time|Onbekende tyd
+Oldest score|Oudste telling
 Regional monitoring|Streekmonitering
 National news and regional alerts|Nasionale nuus en streekwaarskuwings
 Personal non-commercial use only|Slegs persoonlike niekommersiële gebruik

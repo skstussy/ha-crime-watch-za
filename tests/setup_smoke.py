@@ -185,6 +185,28 @@ async def run(path):
         assert local["online"]["Community network"]["count"] == 1
         blocked.assert_not_awaited()
         assert len(pushes) == 1
+    # A successful local-news match must never create a case, trigger or notification.
+    from email.utils import formatdate
+
+    article = f"<rss><channel><item><title>Parklands residential break-in</title><description>confidential test only</description><pubDate>{formatdate(now, usegmt=True)}</pubDate></item></channel></rss>"
+
+    async def publications(url, *args, **kwargs):
+        if "alerts.live" in url:
+            return b'{"type":"FeatureCollection","features":[]}', ""
+        return article.encode(), ""
+
+    with patch(
+        "custom_components.crime_watch_za.briefing.download", side_effect=publications
+    ) as http:
+        context = await entry.runtime_data.change("settings", {"news": True})
+        assert len(context["briefing"]["feeds"]) == 10
+        (group,) = context["briefing"]["groups"]
+        assert group["place"] == "Parklands" and group["count"] == 1 and group["residential"]
+        assert "confidential" not in str(context) and "briefing" not in entry.runtime_data.state
+        assert context["reports"] == local["reports"] and context["metrics"] == local["metrics"]
+        await entry.runtime_data.async_refresh()
+        assert http.await_count == 10 and len(pushes) == 1
+        assert "briefing" not in await entry.runtime_data.change("settings", {"news": False})
     # Exercise admin-only events with real Core service routing and duplicate suppression.
     await entry.runtime_data.change("settings", {"security": True})
     for _ in range(2):

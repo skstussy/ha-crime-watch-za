@@ -2,6 +2,7 @@
 
 import asyncio
 import hashlib
+import html
 import json
 import re
 from datetime import UTC, datetime
@@ -10,31 +11,28 @@ from xml.etree import ElementTree as ET
 
 import aiohttp
 
+from .locality import locate, residential
 from .model import DAY, check, number
-from .online import INVALID, PROVINCES, download
+from .online import INVALID, PROVINCES, ProviderAccessError, download
 
 RSS = {
+    "IOL Crime & Courts": "https://iol.co.za/rss/iol/news/crime-and-courts/",
+    "The Citizen": "https://www.citizen.co.za/news/south-africa/crime/feed/",
+    "Gov.za": "https://www.gov.za/speeches-feed",
+    "Table Talk": "https://tabletalk.co.za/rss/",
+    "TygerBurger": "https://novanews.co.za/tygerburger/feed/",
+    "Cape Town ETC": "https://www.capetownetc.com/feed/",
     "TimesLIVE": "https://www.timeslive.co.za/arc/outboundfeeds/rss/category/news/",
     "SAnews": "https://www.sanews.gov.za/rss.xml",
     "IOL": "https://iol.co.za/rss/iol/news/south-africa/",
 }
 ALERTS = "alerts.live"
 SIA = "Community Wolf"
-REGIONS = {
-    "Eastern Cape": "oos kaap|gqeberha|east london|port elizabeth|mthatha",
-    "Free State": "vrystaat|bloemfontein|welkom",
-    "Gauteng": "johannesburg|joburg|pretoria|tshwane|soweto|ekurhuleni",
-    "KwaZulu-Natal": "kwazulu natal|kzn|durban|ethekwini|pietermaritzburg",
-    "Limpopo": "polokwane|tzaneen",
-    "Mpumalanga": "mbombela|nelspruit|witbank|emalahleni",
-    "Northern Cape": "noord kaap|kimberley|upington",
-    "North West": "noordwes|rustenburg|mahikeng|potchefstroom",
-    "Western Cape": "wes kaap|cape town|kaapstad|stellenbosch|paarl|table view|parklands|mitchells plain",
-}
 TOPICS = {
-    "Housebreaking": "housebreakings?|house breaking|break ins? at|break ins|break in reported|break in in|residential break in|home break in|burglary|burglaries|huisbrake|huisbraak|inbrake|inbraak",
+    "Housebreaking": "housebreakings?|house breaking|breakins?|break ins? at|break ins|break in reported|break in in|(?:residential|home|house) break in|broke into (?:a |the )?(?:house|home)|burglar(?:y|ies|s)?|huisbrake|huisbraak|inbrake|inbraak|ingebreek",
     "Hijacking": "hijack(?:ed|ing|ings|ers?)?|kapings?|gekaap",
     "Vehicle theft": "stolen (?:car|vehicle)s?|vehicle theft|motordiefstal|voertuigdiefstal",
+    "Armed robbery": "armed robber(?:y|ies)|gewapende roof|gewapende rooftog",
     "Robbery": "robbery|robberies|robbed|rooftog(?:te)?|gewapende roof|beroof",
     "Assault": "assault(?:ed|s)?|aanranding|aangerand",
     "Fraud and scams": "fraud|scams?|bedrog|swendelary",
@@ -60,15 +58,33 @@ def clean(value):
 
 
 def region(title):
-    found = [
-        name
-        for name, aliases in REGIONS.items()
-        if re.search(rf"\b(?:{clean(name)}|{aliases})\b", title)
-    ]
-    return found[0] if len(found) == 1 else "Unspecified"
+    return locate(title)[0]
 
 
-def news(body, now):
+def feed_summary(item):
+    # RSS description only. Never fetch linked pages or process embedded media.
+    snippet = html.unescape((item.findtext("description") or "")[:2000])
+    return headline(re.sub(r"<[^>]*>", " ", snippet)[:500])
+
+
+def headline(raw):
+    check(isinstance(raw, str) and len(raw) <= 600)
+    return clean(re.sub(r"\bbreak[-‑–]in(s?)\b", r"breakin\1", raw, flags=re.I))
+
+
+def latest_publication(items, now):
+    latest = None
+    for item in items:
+        try:
+            dt = parsedate_to_datetime(item.findtext("pubDate"))
+            if dt.tzinfo and 0 < dt.timestamp() <= now + 120:
+                latest = max(latest or 0, int(dt.timestamp()))
+        except (*INVALID, IndexError):
+            continue
+    return latest
+
+
+def news(body, now, source="", meta=None):
     """Keep topic, coarse region, publication time and transient hashed matching tokens."""
     check(len(body) <= 1024 * 1024)
     text = body.decode("utf-8-sig")
@@ -77,21 +93,37 @@ def news(body, now):
     check(root.tag == "rss" and root.find("channel") is not None)
     items = root.findall("channel/item")
     check(len(items) <= 250)
+    if meta is not None:
+        meta.update(items=len(items), published=latest_publication(items, now))
     rows = []
     for item in items:
         try:
             dt = parsedate_to_datetime(item.findtext("pubDate"))
-            check(dt.tzinfo is not None and now - 7 * DAY <= dt.timestamp() <= now + 120)
-            title = clean(item.findtext("title"))
+            check(dt.tzinfo is not None and now - 30 * DAY <= dt.timestamp() <= now + 120)
+            title = headline(item.findtext("title"))
+            check(title)
+            summary = feed_summary(item)
             topic = next(
                 (name for name, words in TOPICS.items() if re.search(rf"\b(?:{words})\b", title)),
                 None,
             )
+            if not topic:
+                topic = next(
+                    (
+                        name
+                        for name, words in TOPICS.items()
+                        if re.search(rf"\b(?:{words})\b", summary)
+                    ),
+                    None,
+                )
             if topic:
+                # Use the lead to resolve the place, never as coordinates or an occurrence time.
+                area, place = locate(title + " " + summary, source)
+                home = topic == "Housebreaking" and residential(title + " " + summary)
                 tokens = frozenset(
                     hashlib.sha256(t.encode()).digest() for t in title.split() if len(t) > 2
                 )
-                rows.append((region(title), topic, int(dt.timestamp()), tokens))
+                rows.append((area, topic, int(dt.timestamp()), tokens, place, home))
         except (*INVALID, IndexError):
             continue
     return rows
@@ -145,6 +177,7 @@ async def fetch(name, now, cache, wolf):
     interval = DAY if name == SIA else 3600
     try:
         etag = cache.get("etag")
+        meta = dict(cache.get("meta", {}))
         if name == SIA:
             centre = {"lat": wolf["lat"], "lng": wolf["lon"], "ring": 1}
             body, tag = await download(
@@ -163,13 +196,20 @@ async def fetch(name, now, cache, wolf):
             body, tag = await download(
                 RSS[name], etag, types=("application/rss+xml", "application/xml", "text/xml")
             )
-            rows = cache["rows"] if body is None else await asyncio.to_thread(news, body, now)
-        return dict(rows=rows, etag=tag, checked=now, next=now + interval)
+            rows = (
+                cache["rows"]
+                if body is None
+                else await asyncio.to_thread(news, body, now, name, meta)
+            )
+        return dict(rows=rows, etag=tag, checked=now, next=now + interval, meta=meta)
+    except ProviderAccessError as exc:
+        return dict(next=now + DAY, failures=1, reason=str(exc), checked=cache.get("checked"))
     except FAILURES:
         failures = min(5, cache.get("failures", 0) + 1)
-        stale = cache if name != SIA and now - cache.get("checked", 0) < DAY else {}
+        stale = cache if name != SIA and now - (cache.get("checked") or 0) < DAY else {}
         return {
             **stale,
+            "checked": cache.get("checked"),
             "failures": failures,
             "next": now + min(DAY, interval * 2 ** (failures - 1)),
         }
@@ -181,19 +221,32 @@ def summarise(cache, now):
     for name, source in cache.items():
         if name == SIA:
             continue
+        expired = source.get("failures") and now - (source.get("checked") or 0) >= DAY
+        visible = (
+            [] if expired else [row for row in source.get("rows", []) if now - row[2] <= 30 * DAY]
+        )
         feeds[name] = {
+            **source.get("meta", {}),
             "checked": source.get("checked"),
             "next": source["next"],
             "status": "Unavailable" if source.get("failures") else "Available",
+            "latest": max((row[2] for row in visible), default=None),
+            "matches": len(visible),
         }
-        if source.get("failures") and now - source.get("checked", 0) >= DAY:
-            continue
-        for area, topic, stamp, words in source.get("rows", []):
-            if now - stamp > (30 if name == ALERTS else 7) * DAY:
-                continue
+        for row in visible:
+            area, topic, stamp, words = row[:4]
+            place, home = row[4:] if words is not None else (None, False)
             group = groups.setdefault(
-                (area, topic, name == ALERTS),
-                dict(area=area, topic=topic, sources=[], latest=0, count=0),
+                (area, topic, name == ALERTS, place, home),
+                dict(
+                    area=area,
+                    topic=topic,
+                    place=place,
+                    residential=home,
+                    sources=[],
+                    latest=0,
+                    count=0,
+                ),
             )
             if name not in group["sources"]:
                 group["sources"].append(name)
@@ -233,7 +286,7 @@ class Briefing:
         self.cache = dict(zip(names, values, strict=True))
         output = {}
         if enabled:
-            output["briefing"] = summarise(self.cache, now)
+            output["briefing"] = await asyncio.to_thread(summarise, self.cache, now)
         if wolf:
             v = self.cache[SIA]
             output["wolf"] = dict(
@@ -241,6 +294,13 @@ class Briefing:
                 checked=v.get("checked"),
                 next=v["next"],
                 cells=v.get("rows", {}),
-                status="Unavailable" if v.get("failures") else "Available",
+                status=v.get("reason")
+                or (
+                    "Unavailable"
+                    if v.get("failures")
+                    else "Available"
+                    if v.get("rows")
+                    else "No score data"
+                ),
             )
         return output

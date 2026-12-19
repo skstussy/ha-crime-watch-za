@@ -49,7 +49,7 @@ def test_xml_limits(body):
 
 def test_dates():
     assert not b.news(rss("Burglary in Cape Town").replace(b" GMT", b""), T)
-    for t in (T + 600, T - 8 * b.DAY):
+    for t in (T + 600, T - 31 * b.DAY):
         assert not b.news(rss("Burglary in Cape Town", t), T)
     assert not b.news(rss("Traffic report"), T)
 
@@ -100,11 +100,11 @@ def test_cache(monkeypatch):
         assert await c.refresh(False, None, T) == {} and not fetch.called
         v = await c.refresh(True, None, T)
         group = v["briefing"]["groups"][0]
-        assert group["count"] == 1 and len(group["sources"]) == 3
+        assert group["count"] == 1 and len(group["sources"]) == len(b.RSS)
         assert len(v["briefing"]["regions"]) == 9
         assert "private" not in str(c.cache) and "private" not in str(v)
         assert v["briefing"]["feeds"][b.ALERTS]["status"] == "Unavailable"
-        assert v == await c.refresh(True, None, T + 10) and fetch.await_count == 4
+        assert v == await c.refresh(True, None, T + 10) and fetch.await_count == len(b.RSS) + 1
         assert (await c.refresh(True, None, T + 3600))["briefing"]["groups"] == [group]
         fetch.side_effect = TimeoutError
         assert (await c.refresh(True, None, T + 7200))["briefing"]["groups"] == [group]

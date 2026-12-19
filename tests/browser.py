@@ -171,7 +171,7 @@ with sync_playwright() as pw:
     assert "0.0 km" in page.locator(".report").first.inner_text()
     assert "Nearest to phone" in page.locator(".metrics").inner_text()
     click("historyHere")
-    page.locator("#district strong").wait_for(timeout=10000)
+    page.locator("#district > strong").wait_for(timeout=10000)
     assert page.locator(".trend i").count() == 8 and tracker.input_value() == "device_tracker.test"
     assert page.locator("[name=series]").input_value() == "21"
     page.locator("[name=mode]").select_option("reports")
@@ -274,7 +274,7 @@ with sync_playwright() as pw:
         const t=Math.floor(Date.now()/1000)
         const meta={checked:t,status:"Available",next:t+3600}
         testData.briefing={feeds:{TimesLIVE:meta,"alerts.live":meta},regions:["Gauteng","Western Cape"],groups:[
-          {topic:"Housebreaking",area:"Western Cape",count:2,latest:t,sources:["TimesLIVE"]},
+          {topic:"Housebreaking",area:"Western Cape",place:"Parklands",residential:true,count:2,latest:t,sources:["TimesLIVE"]},
           {topic:"Shooting",area:"Gauteng",count:1,latest:t,sources:["alerts.live"]}]}
         testData.signals=[{time:t,source:"frigate",kind:"vehicle"}]
         testData.wolf={...meta,place:"Parklands, Western Cape",cells:{"88ad3601c9fffff":{value:0.42,computed:t},"8928308280fffff":{value:0.35,computed:t}}}
@@ -284,9 +284,22 @@ with sync_playwright() as pw:
     assert "Data: alerts.live" in digest.inner_text() and "Housebreaking" in digest.inner_text()
     assert "frigate" in page.locator("main").inner_text()
     page.locator("[name=newsArea]").select_option("Gauteng")
-    assert "Housebreaking" not in digest.inner_text() and "Shooting" in digest.inner_text()
+    assert "Housebreaking ×" not in digest.inner_text() and "Shooting × 1" in digest.inner_text()
     page.locator("[name=newsArea]").select_option("all")
+    page.locator("[name=newsTopic]").select_option("Housebreaking")
+    assert "Housebreaking × 2" in digest.inner_text() and "Shooting ×" not in digest.inner_text()
+    page.locator("[name=newsTopic]").select_option("all")
+    area.select_option("parklands")
+    assert "2 · Possible residential" in page.locator(".benchmark").inner_text()
+    page.locator(".health summary").click()
     snap("briefing")
+    click("newsMap")
+    check_map()
+    page.locator("#mappedNews").filter(has_text="1 / 1").wait_for(timeout=5000)
+    assert not page.locator(".marker").count()
+    snap("mentions")
+    page.locator("[name=mode]").select_option("reports")
+    area.select_option("home")
     click("tab:1")
     page.locator("[name=mode]").select_option("wolf")
     check_map()
@@ -303,7 +316,7 @@ with sync_playwright() as pw:
       const now=Math.floor(Date.now()/1000)
       const time=now-26*86400
       testData.online={
-        "FORGE Map":{provinces:{"Western Cape":{count:1,latest:time},"Gauteng":{count:0,latest:null}},latest:time,count:1,checked:now,status:"Delayed",skipped:4,next:now+21600},
+        "FORGE Map":{provinces:{"Western Cape":{count:1,latest:time},"Gauteng":{count:0,latest:null}},latest:time,count:1,dated:[{date:new Date((now-86400+7200)*1000).toISOString().slice(0,10),province:"Western Cape",lat:-33.81,lon:18.50,uncertainty_m:1500}],checked:now,status:"Delayed",skipped:4,next:now+21600},
         "Watch HTTPS":{latest:now-300,count:1,checked:now,status:"Available",skipped:0,next:now+900}}
       testData.metrics.availability="Delayed"
       const base={lat:-33.81,lon:18.50,received:now}
@@ -321,9 +334,24 @@ with sync_playwright() as pw:
     assert "Housebreaking" in page.locator(".report").inner_text()
     page.locator(".provinces summary").click()
     assert "No reports in feed" in page.locator(".provinces").inner_text()
+    assert "Recent reports available" in page.locator(".scope-status").inner_text()
+    click("datedMap")
+    check_phone_centre()
+    page.locator(".dated summary").click()
+    assert "1 / 1" in page.locator(".dated").inner_text()
+    assert "1500 m" in page.locator(".dated").inner_text()
+    assert not page.locator("[name=frame]").count()
+    snap("dated")
+    radius.select_option("1")
+    check_phone_centre()
+    assert "0 / 1" in page.locator(".dated").inner_text()
+    radius.select_option("5")
+    page.locator("[name=mode]").select_option("reports")
+    click("tab:0")
     snap("feeds")
     page.locator("[name=source]").select_option("FORGE Map")
     assert not page.locator(".report").count()
+    assert "Outdated data" in page.locator(".scope-status").inner_text()
     click("older:30")
     assert "Unrated" in page.locator(".report").inner_text()
     click("detail:forgefixture")
@@ -332,7 +360,7 @@ with sync_playwright() as pw:
     radius.select_option("1")
     assert not page.locator(".report").count()
     click("historyHere")
-    page.locator("#district strong").wait_for(timeout=12000)
+    page.locator("#district > strong").wait_for(timeout=12000)
     assert "table view" in page.locator("#district").inner_text().lower().replace(
         "tableview", "table view"
     ), page.locator("#district").inner_text()
@@ -365,18 +393,29 @@ with sync_playwright() as pw:
     page.locator("[name=mode]").select_option("suburb")
     page.locator("#suburbCount").filter(has_text="/ 7").wait_for(timeout=5000)
     page.locator("[name=mode]").select_option("district")
-    page.locator("#district strong").wait_for(timeout=12000)
+    page.locator("#district > strong").wait_for(timeout=12000)
     assert page.locator("[name=quarter]").input_value() == "2025 Q3"
     assert not archive_requests
     assert page.locator(".trend i").count() == 8
     assert "Annual change" in page.locator("#district").inner_text()
     assert "1167" in page.locator("#district").inner_text()
+    assert "Seasonal comparison" in page.locator("#district").inner_text()
+    page.locator(".history-breakdown summary").click()
+    assert page.locator(".seasons div").count() == 4
     snap("districts")
+    page.locator("[name=historyShade]").select_option("hotspots")
+    check_map()
+    page.locator("#district > strong").wait_for(timeout=6000)
+    assert "Highest 10%" in page.locator(".mapbox").inner_text()
+    snap("hotspots")
+    page.locator("[name=historyShade]").select_option("counts")
+    check_map()
     page.locator("[name=quarter]").select_option("2020 Q1")
     # The stub ha-card projects the new map asynchronously after a quarter change.
     check_map()
     page.locator("#district").filter(has_text="2020 Q1").wait_for(timeout=5000)
     assert "Four quarters · —" in page.locator("#district").inner_text()
+    assert "Prior mean —" in page.locator("#district").inner_text()
     page.locator("[name=quarter]").select_option("2025 Q3")
     page.evaluate("()=>{testData.auto_history=true}")
     page.locator("[name=mode]").select_option("reports")
@@ -390,7 +429,7 @@ with sync_playwright() as pw:
     page.locator("[name=search]").fill("Woodstock")
     click("place:0")
     district = page.locator("#district")
-    page.locator("#district strong").filter(has_text="Woodstock").wait_for(timeout=4000)
+    page.locator("#district > strong").filter(has_text="Woodstock").wait_for(timeout=4000)
 
     def resize_card(width):
         page.locator("crime-watch-za").evaluate("(card, w) => card.style.width = w", width)
@@ -410,7 +449,7 @@ with sync_playwright() as pw:
     assert "Woodstock" in district.inner_text() and "Prior year 33" in district.inner_text()
     page.locator("[name=search]").fill("Pretoria")
     click("place:0")
-    page.locator("#district strong").filter(has_text="GP").wait_for(timeout=4000)
+    page.locator("#district > strong").filter(has_text="GP").wait_for(timeout=4000)
     page.locator("[name=series]").select_option("1")
     page.locator("[name=quarter]").select_option("2024 Q1")
     check_map()

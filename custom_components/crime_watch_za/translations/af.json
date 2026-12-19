@@ -31,7 +31,7 @@
           "forge": "Openbare, benaderde nuusverslae elke ses uur. Slegs vir vertoon.",
           "watch_url": "Opsioneel. Openbare JSON of GeoJSON elke 15 minute. Geen sleutels nie. Slegs vir vertoon.",
           "network_url": "Gebruik local vir die plaaslike lêer of ’n goedgekeurde HTTPS-adres wat eindig op /v1/reports.json. Slegs vertoon.",
-          "news": "Uurlikse kontrole van TimesLIVE, IOL, SAnews en alerts.live vir persoonlike, niekommersiële gebruik. Slegs streeksinligting.",
+          "news": "Uurlikse kontroles van nege openbare RSS-voere en alerts.live vir persoonlike, niekommersiële gebruik. Slegs streeksinligting.",
           "security": "Aktiveer die record_signal-aksie. Slegs vir administrateurs. Skakel af om gebeure uit te vee."
         }
       },
@@ -86,7 +86,7 @@
           "forge": "Openbare, benaderde nuusverslae elke ses uur. Slegs vir vertoon.",
           "watch_url": "Opsioneel. Openbare JSON of GeoJSON elke 15 minute. Geen sleutels nie. Slegs vir vertoon.",
           "network_url": "Gebruik local vir die plaaslike lêer of ’n goedgekeurde HTTPS-adres wat eindig op /v1/reports.json. Slegs vertoon.",
-          "news": "Uurlikse kontrole van TimesLIVE, IOL, SAnews en alerts.live vir persoonlike, niekommersiële gebruik. Slegs streeksinligting.",
+          "news": "Uurlikse kontroles van nege openbare RSS-voere en alerts.live vir persoonlike, niekommersiële gebruik. Slegs streeksinligting.",
           "security": "Aktiveer die record_signal-aksie. Slegs vir administrateurs. Skakel af om gebeure uit te vee."
         }
       }

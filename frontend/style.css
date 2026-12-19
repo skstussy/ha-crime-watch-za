@@ -922,3 +922,67 @@ header .only {
   font-size: inherit;
   text-align: center;
 }
+
+.scope-status,
+.benchmark {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  padding: 12px 16px;
+  font-size: 13px;
+  background: var(--panel);
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+}
+.scope-status small {
+  margin-left: auto;
+}
+.benchmark {
+  border-left: 3px solid var(--accent);
+}
+.benchmark details,
+.benchmark small {
+  width: 100%;
+}
+.health summary,
+.dated summary,
+.benchmark summary,
+.history-breakdown summary {
+  color: var(--accent);
+  cursor: pointer;
+  padding: 6px 0;
+  font-size: 13px;
+}
+.health .source-info {
+  padding: 8px 0;
+  border-top: 1px solid var(--edge);
+}
+.health .source-info small {
+  width: 100%;
+}
+
+.seasons {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 5px;
+  margin: 10px 0;
+}
+.seasons div {
+  padding: 6px 3px;
+  text-align: center;
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+}
+.seasons strong,
+.seasons small {
+  display: block;
+}
+@container (max-width:520px) {
+  .digest {
+    grid-template-columns: 1fr;
+  }
+  .digest span {
+    color: var(--muted);
+  }
+}

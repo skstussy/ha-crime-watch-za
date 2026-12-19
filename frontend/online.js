@@ -1,3 +1,4 @@
+import { age } from "./coverage.js";
 import { button, esc, now, pairs, select, stamp, toggle, day } from "./ui.js";
 
 const reference =
@@ -10,9 +11,10 @@ function summary(online, rows) {
     <strong>${name === "FORGE Map" ? reference : esc(name)}</strong>
     <span class="${v.status === "Available" ? "mint" : "amber"}">${esc(v.status)}</span>
     ${name === "Community network" && v.providers !== undefined ? `<span>Partner exports · ${Number(v.providers)}</span><span>Unavailable exports · ${Number(v.unavailable)}</span>` : ""}
-    <span>Feed total · ${Number(v.count)}</span>
+    <span>${name === "FORGE Map" ? "Timed reports" : "Feed total"} · ${Number(v.count)}</span>
+    ${v.dated?.length ? `<span>Date only · ${v.dated.length} · Latest · ${esc(v.dated[0].date)}</span>` : ""}
     ${rows ? `<span>Matching filters · ${rows.filter((r) => r.source === name).length}</span>` : ""}
-    <span>Latest in feed · ${stamp(v.latest)}${v.latest ? " SAST" : ""}</span>
+    <span>Latest in feed · ${stamp(v.latest)}${v.latest ? " SAST · " + age(v.latest) : ""}</span>
     ${
       !rows
         ? `<span>Last successful check · ${stamp(v.checked)}${v.checked ? " SAST" : ""}</span>

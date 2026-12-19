@@ -31,7 +31,7 @@
           "forge": "Check the public JSON export every six hours. Approximate, potentially delayed news reports for display only.",
           "watch_url": "Optional public HTTPS JSON or GeoJSON file, checked every 15 minutes. Use only with permission. No credentials or queries. Display only.",
           "network_url": "Optional. Enter local for crime_watch_za_community.json or use an approved HTTPS address ending in /v1/reports.json. Display only.",
-          "news": "Hourly checks of TimesLIVE, IOL, SAnews and alerts.live for personal non-commercial use. Regional context only.",
+          "news": "Hourly checks of nine public RSS feeds and alerts.live. Personal non-commercial use only. See source list in the card settings. Regional context only.",
           "security": "Enable the record_signal action. Admin only. Disable to clear saved events."
         }
       },
@@ -86,7 +86,7 @@
           "forge": "Check the public JSON export every six hours. Approximate, potentially delayed news reports for display only.",
           "watch_url": "Optional public HTTPS JSON or GeoJSON file, checked every 15 minutes. Use only with permission. No credentials or queries. Display only.",
           "network_url": "Optional. Enter local for crime_watch_za_community.json or use an approved HTTPS address ending in /v1/reports.json. Display only.",
-          "news": "Hourly checks of TimesLIVE, IOL, SAnews and alerts.live for personal non-commercial use. Regional context only.",
+          "news": "Hourly checks of nine public RSS feeds and alerts.live. Personal non-commercial use only. See source list in the card settings. Regional context only.",
           "security": "Enable the record_signal action. Admin only. Disable to clear saved events."
         }
       }

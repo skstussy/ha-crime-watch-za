@@ -17,7 +17,7 @@ The incident layer starts empty. No free, nationwide, continuously updated, geol
 
 The historical district layer covers all nine provinces. For recent reports, the integration combines permitted local inputs with optional public news. To extend coverage, ask a local CPF, watch or security provider for a [structured export](watch-feed.md) and confirm suburbs, categories, reporting delays and correction procedures. The [Parklands watch describes its internal reporting process](https://tabletalk.co.za/news/2026-02-13-parklands-neighbourhood-watch-encourages-community-involvement-in-crime-reporting/). A submission form gives no automatic access to its reports.
 
-FORGE Map version 2 records must be approved, sourced, conflict-free Crime & Security entries in a named province with an actual occurrence time or approximate time, a reported location outside the precinct-only precision class and stated uncertainty of at most 5 km. The importer rejects discovery-only times, date-only entries and invalid coordinates. It retains only a hashed identifier, source, province, rounded coordinates, time and uncertainty metadata and generic category and severity. Publication time is never substituted. News selection, missing fields, deduplication and precision limits can all reduce coverage.
+FORGE Map version 2 records must be approved, sourced, conflict-free Crime & Security entries in a named province with an actual occurrence time or approximate time, a reported location outside the precinct-only precision class and stated uncertainty of at most 5 km. The timed importer rejects discovery-only times, date-only entries and invalid coordinates. Version 1.5.0 adds a separate layer for known dates without a clock time. It retains only a hashed identifier, source, province, rounded coordinates, time and uncertainty metadata and generic category and severity. Publication time is never substituted. News selection, missing fields, deduplication and precision limits can all reduce coverage.
 
 A check on 19 December 2026 retained 29 of 103 rows in seven provinces. The latest accepted occurrence was 23 November. A successful download cannot establish that local incidents have been reported. No feed snapshot is bundled with the release.
 
@@ -54,3 +54,32 @@ To reproduce the shipped archive, obtain `crime-stats.csv` and `police_stations.
 * [Data: alerts.live](https://alerts.live/) via the [public developer API](https://alerts.live/en/developers). One country-level request per hour, up to 50 results, no paging. Only selected categories are counted. Flagged items, police positions and general gatherings are excluded. City approximations and last-seen times cannot establish a local occurrence. No raw feed archive or redistribution. Unofficial information may be delayed or wrong. Follow local authorities for safety guidance.
 * [Community Wolf · Powered by SIA](https://safetyintelligence.communitywolf.com/) uses the [official toolkit](https://github.com/Community-Wolf-Limited/sia-toolkit) lookup contract. The key goes to the fixed HTTPS host via X-API-Key, with redirects disabled. Public documentation describes a capped free tier. Availability, fees and licence conditions depend on provider access. Only scored South African cells with a computation timestamp and a score between 0 and 1 can be shown. The release tests use synthetic responses.
 * A live development check on 19 December 2026 found 44 TimesLIVE, 10 SAnews and 30 IOL RSS entries. Three titles matched the topic rules. Three of eight alerts.live results met the selected category and quality filters. These are transient observations. None established a Parklands break-in. The release contains no fetched items.
+
+## Parklands benchmark in 1.5.0
+
+Run `python -m tools.benchmark` from the repository with the Home Assistant test environment for a single opt-in live check. It uses the integration providers, public Parklands centre and no household data. It prints aggregate counts and source status. CI uses synthetic fixtures instead. No fetched articles or reports ship with the integration.
+
+On 19 December 2026, nine RSS feeds returned 269 entries before filtering. The classifier found 34 topic matches after approximate deduplication, including seven with a named place. The Parklands and Parklands North break-in check returned zero. [Data: alerts.live](https://alerts.live/) yielded three separate regional signals. [FORGE Map](https://forgemap.co.za/records) supplied 29 timed reports and 11 date-only reports across eight provinces. Two timed reports and zero date-only reports met the national 30-day windows. None met the 5 km Parklands radius for those windows. The feed was delayed. The absence of a record says nothing about unreported or unpublished incidents.
+
+These are snapshot counts. A feed can rotate items out in hours. The monitor considers items published within 30 days that are still present, without retaining an article archive. Unknown, contradictory and ambiguous locations can reduce coverage. No verified source supplied complete current residential break-in records.
+
+### Additional RSS sources
+
+Personal, non-commercial RSS reading only. Home Assistant checks the following publisher feeds once per hour alongside the original sources when national news is enabled. It processes titles and short RSS descriptions locally and never requests the article pages. The dashboard displays categories, named public areas, dates, counts and attribution. Provider terms still apply. Use outside this scope requires separate permission.
+
+| Source | Scope and limits |
+| --- | --- |
+| [IOL Crime & Courts](https://iol.co.za/rss/iol/news/crime-and-courts/) | National specialist coverage. Overlaps the main South Africa feed. [RSS conditions](https://iol.co.za/dailynews-terms-and-conditions/). |
+| [The Citizen](https://www.citizen.co.za/news/south-africa/crime/feed/) | National crime section. [Terms](https://www.citizen.co.za/terms-and-conditions/) restrict non-personal and commercial monitoring. |
+| [Gov.za](https://www.gov.za/speeches-feed) | [Official communications](https://www.gov.za/rss-feeds) may mention public safety. Government announcements are not a case register. |
+| [Table Talk](https://tabletalk.co.za/rss/) | Local reporting. [RSS syndication conditions](https://tabletalk.co.za/table-talk-terms-and-conditions/). |
+| [TygerBurger](https://novanews.co.za/tygerburger/feed/) | Local English and Afrikaans news. [NovaNews terms](https://novanews.co.za/policies/terms-and-conditions/). |
+| [Cape Town ETC](https://www.capetownetc.com/feed/) | Cape Town coverage. [Terms](https://www.capetownetc.com/terms-conditions/). |
+
+The local classifier looks for English and Afrikaans offence words and uses a fixed place vocabulary plus unambiguous names from the bundled GeoNames index. Mentions are grouped by topic, province, place and possible residential relevance. Similar titles in a group within one day can merge. The result can omit, double-count or misclassify a story. No geotag or time of occurrence is inferred from a news article.
+
+### Other sources checked
+
+* [SAPS newsroom](https://www.saps.gov.za/newsroom/newsroom.php) and [quarterly statistics](https://www.saps.gov.za/services/crimestats.php) did not return usable responses in the direct checks. The [upstream district compilation](https://github.com/afrith/crime-stats) still ends in September 2025. Newer [annual figures](https://www.datafirst.uct.ac.za/Dataportal/index.php/catalog/1012) do not provide comparable quarterly station observations.
+* The [SABC feed directory](https://www.sabcnews.com/sabcnews/rss-feeds/) failed TLS verification in the test environment. The legacy News24 feed hostname failed DNS resolution. No certificate bypass or article scraping is used.
+* [Fidelity Services](https://fidelity-services.com/feed/) and [iER](https://www.ier.co.za/feed) offered articles, without a verified structured incident handoff. [Arrive Alive](https://www.arrivealive.co.za/rsssubscribe.aspx) focuses on road safety. These feeds were excluded. Community Wolf remains a separate opt-in area score provider requiring a key.

@@ -102,8 +102,14 @@ const band = (n) =>
 export function historyControls(card) {
   if (!card.history)
     return `<p>${card.historyNote || "Loading district boundaries…"}</p>`;
+  const latestQuarter = Object.keys(card.history.periods).sort().at(-1);
+  const end =
+    Date.UTC(+latestQuarter.slice(0, 4), +latestQuarter.at(-1) * 3, 1) / 1000 -
+    7200;
+  const elapsed = Math.max(0, Math.floor((now() - end) / day));
   return `<div class="split">${select("quarter", "Calendar quarter", pairs(Object.keys(card.history.periods).sort().reverse()), card.quarter)}${select("series", "SAPS category", card.history.categories, card.series)}</div>
- <div class="legend">${["0", "1–9", "10–49", "50–99", "100+"].map((v, i) => `<span><i style="color:${palette[i]}"></i>${v}</span>`).join("")}<span><i style="color:#656d7a"></i>No data</span></div>
+ <div class="split">${select("historyShade", "Historical shading", { counts: "Recorded counts", hotspots: "Hotspots by province" }, card.historyShade || "counts")}<small>Latest district quarter · ${latestQuarter} · ${elapsed} d since quarter end</small></div>
+ ${card.historyShade === "hotspots" ? "<small>Pink · Highest 10% of reporting districts in each province by count, including positive ties. Grey · Missing data. Counts depend on population and reporting.</small>" : `<div class="legend">${["0", "1–9", "10–49", "50–99", "100+"].map((v, i) => `<span><i style="color:${palette[i]}"></i>${v}</span>`).join("")}<span><i style="color:#656d7a"></i>No data</span></div>`}
  <div id="district" aria-live="polite">Select a district</div>
  <small>Historical SAPS counts for entire police districts. Suburb search uses a place centre. Boundaries are approximate. Counts are not risk ratings.</small>
  <small>${card.historyNote} · <a href="https://github.com/afrith/crime-stats" target="_blank" rel="noopener">SAPS / Stats SA · Adrian Frith ↗</a></small>`;
@@ -118,6 +124,60 @@ function inside([x, y], ring) {
   }
   return found;
 }
+function seasonal(card, i) {
+  const { history, quarter, series } = card;
+  const periods = Object.keys(history.periods)
+    .filter((q) => q < quarter)
+    .sort();
+  const current = history.periods[quarter][series][i];
+  const means = [1, 2, 3, 4].map((n) => {
+    const values = periods
+      .filter((q) => q.endsWith("Q" + n))
+      .slice(-5)
+      .map((q) => history.periods[q][series][i])
+      .filter((n) => n != null);
+    return {
+      n,
+      observations: values.length,
+      mean:
+        values.length < 2
+          ? null
+          : values.reduce((a, b) => a + b, 0) / values.length,
+    };
+  });
+  const base = means[Number(quarter.at(-1)) - 1];
+  const relative =
+    current == null || !base.mean
+      ? "—"
+      : ((current / base.mean - 1) * 100).toFixed(1) + "%";
+  return `<details class="history-breakdown"><summary>Seasonal comparison · ${quarter.slice(-2)} · Prior mean ${base.mean?.toFixed(1) ?? "—"} · Change ${relative}</summary>
+ <div class="seasons">${means.map((m) => `<div><strong>Q${m.n}</strong> ${m.mean?.toFixed(1) ?? "—"} <small>n = ${m.observations}</small></div>`).join("")}</div>
+ <small>Mean recorded count for up to five previous instances of each calendar quarter. At least two observations required.</small></details>`;
+}
+
+function hotspots(geo, values) {
+  const provinces = new Map();
+  values.forEach((v, i) => {
+    if (v == null) return;
+    const p = geo.features[i].properties.province;
+    if (!provinces.has(p)) provinces.set(p, []);
+    provinces.get(p).push(v);
+  });
+  const cuts = new Map();
+  for (const [p, ns] of provinces) {
+    if (ns.length < 10) continue;
+    ns.sort((a, b) => b - a);
+    cuts.set(p, ns[Math.ceil(ns.length / 10) - 1]);
+  }
+  return values.map((v, i) =>
+    v == null
+      ? "#656d7a"
+      : v > 0 && v >= cuts.get(geo.features[i].properties.province)
+        ? "#db3262"
+        : "#2b617b",
+  );
+}
+
 function trend(card, i, province) {
   const { history, series, quarter, geo } = card;
   const index = Number(quarter.slice(0, 4)) * 4 + Number(quarter.at(-1)) - 1;
@@ -150,13 +210,15 @@ function trend(card, i, province) {
   }
   return `<div class="trend">${points.map(({ q, n }) => `<div title="${q} · ${n ?? "—"}"><span>${n ?? "—"}</span><i style="height:${n ? Math.max(2, Math.round((44 * n) / top)) : 0}px"></i><small>${q.slice(2)}</small></div>`).join("")}</div>
  <div class="source-info"><span>Quarter change · ${delta(points[7].n, points[6].n)}</span><span>Annual change · ${delta(points[7].n, points[3].n)}</span><span>Four quarters · ${recent ?? "—"} · ${delta(recent, previous)}</span></div>
- <small>Selected quarter · Districts reporting · ${esc(province)} · ${aggregate(true)} · ZA · ${aggregate(false)}</small>`;
+ <small>Selected quarter · Districts reporting · ${esc(province)} · ${aggregate(true)} · ZA · ${aggregate(false)}</small>${seasonal(card, i)}`;
 }
 
 export function districts(card, map) {
   if (!card.history) return;
   const { geo, history, quarter, series } = card;
   const values = history.periods[quarter][series];
+  const colours =
+    card.historyShade === "hotspots" ? hotspots(geo, values) : values.map(band);
   const layers = [];
   let selected;
   const display = (i) => {
@@ -189,7 +251,7 @@ export function districts(card, map) {
         weight: 1,
         color: "#e5edf0",
         opacity: 0.72,
-        fillColor: band(values[i]),
+        fillColor: colours[i],
         fillOpacity: 0.57,
         bubblingMouseEvents: false,
       },

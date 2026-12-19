@@ -5,6 +5,7 @@ import hashlib
 import json
 import re
 import socket
+from datetime import date, datetime, timedelta
 from ipaddress import ip_address
 from pathlib import Path
 from uuid import UUID
@@ -13,7 +14,7 @@ import aiohttp
 from yarl import URL
 
 from .connections import parse_feed
-from .model import DAY, check, incident, merge, number
+from .model import DAY, SAST, check, coords, incident, merge, number
 
 FORGE = "FORGE Map"
 WATCH = "Watch HTTPS"
@@ -64,11 +65,15 @@ def public_socket(info):
 JSON_TYPES = ("application/json", "application/geo+json")
 
 
+class ProviderAccessError(ValueError):
+    """An allowlisted access failure, without a URL, request headers or response body."""
+
+
 async def download(url, etag, *, types=JSON_TYPES, params=None, sia=None):
     headers = {
         "Accept": ", ".join(types),
         "Accept-Encoding": "identity",
-        "User-Agent": "CrimeWatchZA/1.4 (+https://github.com/skstussy/ha-crime-watch-za)",
+        "User-Agent": "CrimeWatchZA/1.5 (+https://github.com/skstussy/ha-crime-watch-za)",
     }
     if etag:
         headers["If-None-Match"] = etag
@@ -93,6 +98,12 @@ async def download(url, etag, *, types=JSON_TYPES, params=None, sia=None):
             **kwargs,
         ) as response,
     ):
+        if sia is not None and response.status in (401, 403, 429):
+            raise ProviderAccessError(
+                "Quota or rate limit reached"
+                if response.status == 429
+                else "Check key and plan access"
+            )
         if response.status == 304 and etag:
             return None, etag
         check(response.status == 200 and response.content_type in types)
@@ -110,13 +121,28 @@ def forge_record(row, now):
     """Use only occurred events with real reported places and time precision."""
     check(row["stream"] == "Crime & Security" and row["province"] in PROVINCES)
     check(row["incident_event"] == "occurred" and row["incident_date_basis"] == "incident")
-    check(row["incident_precision"] in ("time", "approx_time"))
     check(row["location_basis"] == "reported" and row["map_precision"] != "precinct")
     check(type(row["fact_conflict_count"]) is int and row["fact_conflict_count"] == 0)
     check(row["approval_id"] and row["source_count"] >= 1)
     uncertainty = number(row["uncertainty_m"], 1, 5000)
-    check(isinstance(row["incident_start"], str) and "T" in row["incident_start"])
     uid = str(UUID(row["signal_id"]))
+    if row["incident_precision"] in ("day", "part_of_day"):
+        # Preserve the source day. No inferred clock time, even internally.
+        value = row["incident_start"]
+        occurrence = date.fromisoformat(value)
+        today = datetime.fromtimestamp(now, SAST).date()
+        check(
+            value == occurrence.isoformat() and today - timedelta(days=364) <= occurrence <= today
+        )
+        return dict(
+            id=hashlib.sha256(f"{FORGE}/{uid}".encode()).hexdigest()[:24],
+            date=value,
+            province=row["province"],
+            uncertainty_m=uncertainty,
+            **coords({"lat": row["latitude"], "lon": row["longitude"]}),
+        )
+    check(row["incident_precision"] in ("time", "approx_time"))
+    check(isinstance(row["incident_start"], str) and "T" in row["incident_start"])
     # The publisher supplies a broad stream, not an offence code or alert level.
     # Never derive a charge or severity from a headline.
     result = incident(
@@ -165,7 +191,7 @@ def community(doc, now):
     return result, 0
 
 
-def decode(body, source, now):
+def decode(body, source, now, dated=None):
     doc = json.loads(body)
     if source == NETWORK:
         return community(doc, now)
@@ -177,7 +203,11 @@ def decode(body, source, now):
     rows = []
     for raw in records:
         try:
-            rows.append(forge_record(raw, now))
+            row = forge_record(raw, now)
+            if "time" in row:
+                rows.append(row)
+            elif dated is not None:
+                dated[row["id"]] = row
         except INVALID:
             continue
     check(
@@ -190,6 +220,16 @@ def decode(body, source, now):
 
 
 def snapshot_data(body, source, now):
+    if source == FORGE:
+        dated = {}
+        rows, skipped = decode(body, source, now, dated)
+        for r in rows:
+            dated.pop(r["id"], None)
+        return (
+            rows,
+            skipped - len(dated),
+            {"dated": sorted(dated.values(), key=lambda r: r["date"], reverse=True)},
+        )
     if source != NETWORK:
         return (*decode(body, source, now), {})
     doc = json.loads(body)
@@ -215,7 +255,8 @@ def local_snapshot(path):
 
 
 async def refresh(source, url, cache, now, local_path=None):
-    token = hashlib.sha256(url.encode()).hexdigest()
+    # A previously cached 304 response cannot supply the newly accepted dated rows.
+    token = hashlib.sha256((url + "#dates-v1" if source == FORGE else url).encode()).hexdigest()
     if cache.get("token") != token:
         cache = {}
     if now < cache.get("next", 0):
@@ -280,6 +321,12 @@ async def update_online(state, settings, now, local_path=None):
             cache = {k: v for k, v in cache.items() if k not in ("rows", "etag")}
         if "rows" in cache:
             cache = {**cache, "rows": [r for r in cache["rows"] if r["time"] >= cutoff]}
+        if name == FORGE and cache.get("meta", {}).get("dated"):
+            start = (datetime.fromtimestamp(now, SAST).date() - timedelta(days=364)).isoformat()
+            cache = {
+                **cache,
+                "meta": {"dated": [r for r in cache["meta"]["dated"] if r["date"] >= start]},
+            }
         state["online"][name] = cache
     for cache in caches:
         if cache.get("checked") == now:
