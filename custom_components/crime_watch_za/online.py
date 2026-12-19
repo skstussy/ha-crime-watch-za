@@ -6,6 +6,7 @@ import json
 import re
 import socket
 from ipaddress import ip_address
+from pathlib import Path
 from uuid import UUID
 
 import aiohttp
@@ -16,6 +17,8 @@ from .model import DAY, check, incident, merge, number
 
 FORGE = "FORGE Map"
 WATCH = "Watch HTTPS"
+NETWORK = "Community network"
+NETWORK_TTL = 30 * DAY
 EXPORT = "https://forgemap.co.za/records.json"
 MAX_BYTES = 4 * 1024 * 1024
 PROVINCES = {
@@ -33,6 +36,11 @@ INVALID = (ValueError, KeyError, TypeError, AttributeError, OverflowError, Recur
 
 
 FEED_PATTERN = r"^(?:https://(?![^/]*\.(?:local|internal|localhost|home|lan)/)(?:[a-zA-Z0-9-]{1,63}\.)+[a-zA-Z]{2,63}/[a-zA-Z0-9._~/-]+)?\Z"
+
+
+NETWORK_PATTERN = FEED_PATTERN.replace("^(?:", "^(?:local|").replace(
+    r"/[a-zA-Z0-9._~/-]+", r"/v1/reports\.json"
+)
 
 
 def endpoint(value):
@@ -57,7 +65,7 @@ async def download(url, etag):
     headers = {
         "Accept": "application/json, application/geo+json",
         "Accept-Encoding": "identity",
-        "User-Agent": "CrimeWatchZA/1.2 (+https://github.com/skstussy/ha-crime-watch-za)",
+        "User-Agent": "CrimeWatchZA/1.3 (+https://github.com/skstussy/ha-crime-watch-za)",
     }
     if etag:
         headers["If-None-Match"] = etag
@@ -121,8 +129,36 @@ def forge_record(row, now):
     return result
 
 
+def community(doc, now):
+    """Only accept the public moderated snapshot schema. Never render provider text."""
+    check(doc["schema"] == "cwza.community.v1")
+    number(doc["generated"], now - 900, now + 120)
+    rows = doc["reports"]
+    check(isinstance(rows, list) and len(rows) <= 5000)
+    result = []
+    for raw in rows:
+        check(raw["province"] in PROVINCES and raw["origin"] in ("Resident", "Partner"))
+        check(raw["uncertainty_m"] in (1000, 2000))
+        check(isinstance(raw["id"], str) and re.fullmatch("[0-9a-f]{32}", raw["id"]))
+        stamp = number(raw["time"], doc["generated"] - NETWORK_TTL, now)
+        if stamp < now - NETWORK_TTL:
+            continue
+        check(stamp % 900 == 0)
+        row = incident(raw, now, NETWORK)
+        row.update(
+            approx_time=True,
+            province=raw["province"],
+            origin=raw["origin"],
+            uncertainty_m=raw["uncertainty_m"],
+        )
+        result.append(row)
+    return result, 0
+
+
 def decode(body, source, now):
     doc = json.loads(body)
+    if source == NETWORK:
+        return community(doc, now)
     if source == WATCH:
         return parse_feed(doc, now, WATCH), 0
     check(doc["schema"] == "za-divergent.records" and doc["version"] == 2)
@@ -143,19 +179,47 @@ def decode(body, source, now):
     return rows, len(records) - len(rows)
 
 
-async def refresh(source, url, cache, now):
+def snapshot_data(body, source, now):
+    if source != NETWORK:
+        return (*decode(body, source, now), {})
+    doc = json.loads(body)
+    providers = doc.get("providers", 0)
+    unavailable = doc.get("unavailable", 0)
+    check(
+        type(providers) is int and type(unavailable) is int and 0 <= unavailable <= providers <= 18
+    )
+    return (*community(doc, now), dict(providers=providers, unavailable=unavailable))
+
+
+LOCAL_NAME = "crime_watch_za_community.json"
+
+
+def local_snapshot(path):
+    check(path is not None)
+    file = Path(path)
+    check(file.name == LOCAL_NAME and not file.is_symlink() and file.is_file())
+    with file.open("rb") as stream:
+        body = stream.read(MAX_BYTES + 1)
+    check(len(body) <= MAX_BYTES)
+    return body, ""
+
+
+async def refresh(source, url, cache, now, local_path=None):
     token = hashlib.sha256(url.encode()).hexdigest()
     if cache.get("token") != token:
         cache = {}
     if now < cache.get("next", 0):
         return cache
-    interval = 6 * 3600 if source == FORGE else 900
+    interval = 6 * 3600 if source == FORGE else 300 if source == NETWORK else 900
     try:
-        body, etag = await download(url, cache.get("etag"))
-        if body is None:
-            rows, skipped = cache["rows"], cache["skipped"]
+        if source == NETWORK and url == "local":
+            body, etag = await asyncio.to_thread(local_snapshot, local_path)
         else:
-            rows, skipped = await asyncio.to_thread(decode, body, source, now)
+            body, etag = await download(url, cache.get("etag"))
+        if body is None:
+            rows, skipped, meta = cache["rows"], cache["skipped"], cache.get("meta", {})
+        else:
+            rows, skipped, meta = await asyncio.to_thread(snapshot_data, body, source, now)
             snapshot = {"reports": []}
             merge(snapshot, rows, now)
             skipped += len(rows) - len(snapshot["reports"])
@@ -166,6 +230,7 @@ async def refresh(source, url, cache, now):
                 if old and old == {**r, "received": old["received"]}:
                     r["received"] = old["received"]
         return dict(
+            meta=meta,
             token=token,
             etag=etag,
             rows=rows,
@@ -185,23 +250,27 @@ async def refresh(source, url, cache, now):
         }
 
 
-async def update_online(state, settings, now):
+async def update_online(state, settings, now, local_path=None):
     enabled = {}
     if settings["forge"]:
         enabled[FORGE] = EXPORT
     if settings["watch_url"]:
         enabled[WATCH] = settings["watch_url"]
+    if settings.get("network_url"):
+        check(re.fullmatch(NETWORK_PATTERN, settings["network_url"]))
+        enabled[NETWORK] = settings["network_url"]
     old = state.get("online", {})
     caches = await asyncio.gather(
-        *(refresh(k, url, old.get(k, {}), now) for k, url in enabled.items())
+        *(refresh(k, url, old.get(k, {}), now, local_path) for k, url in enabled.items())
     )
-    caches = [
-        {**cache, "rows": [r for r in cache["rows"] if r["time"] >= now - 365 * DAY]}
-        if "rows" in cache
-        else cache
-        for cache in caches
-    ]
-    state["online"] = dict(zip(enabled, caches, strict=True))
+    state["online"] = {}
+    for name, cache in zip(enabled, caches, strict=True):
+        cutoff = now - (NETWORK_TTL if name == NETWORK else 365 * DAY)
+        if name == NETWORK and now - cache.get("checked", 0) > DAY:
+            cache = {k: v for k, v in cache.items() if k not in ("rows", "etag")}
+        if "rows" in cache:
+            cache = {**cache, "rows": [r for r in cache["rows"] if r["time"] >= cutoff]}
+        state["online"][name] = cache
     for cache in caches:
         if cache.get("checked") == now:
             state["updated"] = now
@@ -220,7 +289,7 @@ def add_online(data, state, now):
         newest = max((r["time"] for r in rows), default=None)
         status = (
             "Unavailable"
-            if cache.get("failures")
+            if cache.get("failures") or cache.get("meta", {}).get("unavailable")
             else "Waiting"
             if not newest
             else "Delayed"
@@ -235,8 +304,9 @@ def add_online(data, state, now):
             count=len(rows),
             skipped=cache.get("skipped", 0),
             next=cache["next"],
+            **cache.get("meta", {}),
         )
-        if name == FORGE and cache.get("checked"):
+        if name in (FORGE, NETWORK) and cache.get("checked"):
             provinces = {p: dict(count=0, latest=None) for p in sorted(PROVINCES)}
             for r in rows:
                 item = provinces[r["province"]]

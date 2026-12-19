@@ -841,3 +841,32 @@ header .only {
 .provinces div span:last-child {
   text-align: right;
 }
+
+.pilot {
+  display: flex;
+  align-items: baseline;
+  gap: 6px 18px;
+  flex-wrap: wrap;
+  border-left: 3px solid var(--accent);
+}
+.online a,
+.coverage a,
+.pilot a {
+  color: var(--accent);
+  font-size: 14px;
+}
+.coverage details + a {
+  display: inline-block;
+  margin-top: 8px;
+}
+.pilot details {
+  width: 100%;
+  font-size: 14px;
+}
+.pilot summary {
+  cursor: pointer;
+  color: var(--accent);
+}
+.pilot small {
+  display: block;
+}

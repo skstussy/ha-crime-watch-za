@@ -37,6 +37,7 @@ DEFAULTS = dict(
     auto_history=False,
     forge=False,
     watch_url="",
+    network_url="",
 )
 SENSORS = dict(
     recent="Recent reported incidents",

@@ -236,6 +236,33 @@ with sync_playwright() as pw:
     }""")
     assert area.input_value() == "home"
     assert not page.locator(".phone").count()
+    area.select_option("parklands")
+    check_map()
+    assert not page.locator("[data-a=quick]").count()
+    assert "disconnected" in page.locator(".pilot").inner_text()
+    page.locator(".pilot summary").click()
+    assert "414" in page.locator(".pilot").inner_text()
+    assert page.locator(".pilot a").count() == 3
+    page.evaluate("""()=>{
+      window.previous=testData.reports;testData.metrics.availability="Available"
+      const t=Math.floor(Date.now()/900000)*900
+      testData.settings.network_url="https://example.org/v1/reports.json"
+      testData.online={"Community network":{count:1,status:"Available",latest:t,checked:t,next:t+300,skipped:0,provinces:{"Western Cape":{count:1,latest:t}}}}
+      testData.reports=[{id:"moderated",origin:"Resident",province:"Western Cape",source:"Community network",severity:"Moderate",category:"housebreaking",lat:-33.81,lon:18.50,uncertainty_m:2000,time:t,received:t,approx_time:true}]
+    }""")
+    click("tab:2")
+    assert page.locator(".coverage a").get_attribute("href") == "https://example.org/"
+    assert page.locator(".report").count() == 1
+    click("detail:moderated")
+    assert "Moderated" in page.locator("dialog").inner_text()
+    click("close")
+    click("tab:0")
+    assert "Nearest to centre" in page.locator(".metrics").inner_text()
+    snap("network")
+    page.evaluate(
+        """()=>{testData.reports=previous;testData.online={};testData.settings.network_url=""}"""
+    )
+    area.select_option("home")
     # Online coverage uses the same radius, source and period as the map.
     page.evaluate("""()=>{
       window.savedReports=testData.reports

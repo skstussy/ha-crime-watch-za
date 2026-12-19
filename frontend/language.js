@@ -59,6 +59,36 @@ FORGE Map by province|FORGE Map per provinsie
 Full snapshot before filters|Volledige bron voor filters
 Accepted reports and latest occurrence|Aanvaarde verslae en jongste voorval
 No reports in feed|Geen verslae in bron nie
+Table View precinct|Table View-polisiestasiegebied
+Historical burglaries|Historiese inbrake
+Residential burglaries|Woninginbrake
+Entire police precinct|Hele polisiestasiegebied
+Includes other suburbs|Sluit ander voorstede in
+Fixed references|Vaste verwysings
+Independent of map filters|Onafhanklik van kaartfilters
+Nearest to centre|Naaste aan sentrum
+distance from centre|afstand van sentrum
+Partner exports|Vennootbronne
+Unavailable exports|Onbeskikbare bronne
+Enter local for /config/crime_watch_za_community.json or an approved HTTPS URL ending in /v1/reports.json.|Tik local vir /config/crime_watch_za_community.json of ’n goedgekeurde HTTPS-adres wat eindig op /v1/reports.json.
+Community network|Gemeenskapsnetwerk
+Community network disconnected|Gemeenskapsnetwerk nie gekoppel nie
+Approved network feed|Goedgekeurde netwerkvoer
+Optional|Opsioneel
+Checks every five minutes. Display only. No automatic uploads. Use the separate portal to submit or moderate.|Kontroleer elke vyf minute. Slegs vertoon. Geen outomatiese oplaaie nie. Gebruik die aparte portaal vir aanmelding of moderering.
+Community reports by province|Gemeenskapsverslae per provinsie
+Open reporting portal ↗|Maak aanmeldingsportaal oop ↗
+Parklands pilot|Parklands-proefprojek
+No automatic access to the local watch.|Geen outomatiese toegang tot die plaaslike wag nie.
+Parklands watch reporting form ↗|Parklands-wag se aanmeldingsvorm ↗
+Moderated|Gemodereer
+Resident|Inwoner
+Partner|Vennoot
+Location uncertainty|Liggingonsekerheid
+Community reports are unverified. The marker represents an approximate area.|Gemeenskapsverslae is onbevestig. Die merker wys ’n benaderde gebied.
+Public suburb centre|Openbare voorstadsentrum
+View only|Slegs vertoon
+No watch alerts|Geen wagwaarskuwings nie
 Feed total|Brontotaal
 Matching filters|Pas by filters
 Latest in feed|Jongste in bron
@@ -284,6 +314,7 @@ const translate = (s) =>
           " selected. Empty periods can reflect missing coverage. Counts are not risk estimates.",
           " gekies. Leë tydperke kan onvolledige dekking aandui. Getalle is nie risikoskattings nie.",
         )
+        .replace(" from centre", " vanaf die sentrum")
         .replace(" from phone", " vanaf die foon")
         .replace("Prior year", "Vorige jaar")
         .replace("Updated ", "Opgedateer ")

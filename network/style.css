@@ -1,0 +1,153 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: #071323;
+  color: #edf6fe;
+  font:
+    16px/1.5 system-ui,
+    sans-serif;
+  color-scheme: dark;
+}
+main {
+  max-width: 700px;
+  margin: auto;
+  padding: 24px 16px;
+}
+header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  line-height: 1.35;
+}
+header strong {
+  font-size: 21px;
+}
+b {
+  color: #51ebc6;
+}
+nav {
+  display: flex;
+  gap: 8px;
+  margin: 24px 0 14px;
+}
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+  border: 1px solid #345068;
+  border-radius: 10px;
+  min-height: 46px;
+  padding: 9px 12px;
+  background: #0b1a2e;
+  min-width: 0;
+}
+input,
+select {
+  display: block;
+  width: 100%;
+  margin-top: 5px;
+}
+button {
+  cursor: pointer;
+  font-weight: 650;
+  font-size: 14px;
+}
+button:hover,
+button[aria-pressed="true"] {
+  border-color: #51ebc6;
+  color: #51ebc6;
+  background: #123436;
+}
+button:disabled {
+  opacity: 0.5;
+}
+nav button {
+  flex: 1;
+}
+header small,
+.hint,
+footer,
+p,
+article span {
+  display: block;
+  font-size: 14px;
+  color: #b4c9de;
+}
+section {
+  background: #102239;
+  border-radius: 20px;
+  padding: clamp(16px, 4vw, 28px);
+  border: 1px solid #223d58;
+}
+h1 {
+  font-size: 22px;
+  margin: 0;
+}
+p {
+  margin: 5px 0 20px;
+}
+label {
+  display: block;
+  font-size: 14px;
+  margin: 12px 0;
+  min-width: 0;
+}
+.grid {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: 1fr 1fr;
+}
+.note {
+  font-size: 14px;
+  color: #bbd5e9;
+  background: #0b1b2e;
+  padding: 14px;
+  border-left: 3px solid #50e5c2;
+  border-radius: 6px;
+  margin: 20px 0;
+}
+.check {
+  display: flex;
+  gap: 12px;
+  align-items: start;
+}
+.check input {
+  width: 18px;
+  min-width: 18px;
+  min-height: 18px;
+  accent-color: #50e5c2;
+}
+.action {
+  width: 100%;
+  background: #51ebc6;
+  color: #071323;
+  margin-top: 10px;
+}
+output {
+  display: block;
+  color: #ffc674;
+  margin-top: 12px;
+}
+footer {
+  padding-top: 16px;
+  text-align: center;
+}
+article {
+  margin-top: 18px;
+  border-top: 1px solid #345068;
+  padding: 14px 0;
+}
+article button {
+  margin: 10px 8px 0 0;
+}
+@media (max-width: 540px) {
+  .grid {
+    display: block;
+  }
+  main {
+    padding: 14px 10px;
+  }
+}

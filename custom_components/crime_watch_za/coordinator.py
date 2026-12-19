@@ -14,7 +14,7 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 from .config_flow import form
 from .connections import notification_data, sensor_feed, sync_zones, zone_point
 from .model import DEFAULTS, DOMAIN, check, evaluate, initial, merge, snapshot, watch
-from .online import add_online, update_online
+from .online import LOCAL_NAME, add_online, update_online
 from .providers import Household, WatchFile
 
 _LOGGER = logging.getLogger(__name__)
@@ -108,7 +108,7 @@ class CrimeCoordinator(DataUpdateCoordinator):
             settings = form(self.hass, settings)({**settings, **payload})
         if settings != dict(self.entry.options):
             self.hass.config_entries.async_update_entry(self.entry, options=settings)
-        await update_online(state, settings, now)
+        await update_online(state, settings, now, self.hass.config.path(LOCAL_NAME))
         cache = state["feed"]
         if settings["import_feed"] and now - cache.get("attempt", 0) >= 300:
             try:

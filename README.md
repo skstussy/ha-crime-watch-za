@@ -14,6 +14,18 @@
 
 These screenshots show the actual card in a browser test harness. **Synthetic test reports are excluded from the installation.**
 
+## New in 1.3.0
+
+**Parklands pilot** — Select **Watch → Parklands · 5 km** for a view around the public suburb centre. Review Table View precinct burglary totals and open the independent Parklands watch reporting form. The preset never changes your Home location.
+
+**Community reporting network** — The [optional operator portal](docs/network.md) supports all nine provinces, invited contributors, moderation, withdrawals and automated polling of up to 18 authorised JSON or GeoJSON exports. Home Assistant can read a [private local mirror](docs/network.md#private-home-assistant-connection) or an approved HTTPS feed every five minutes. No reports, coordinates or credentials are uploaded by the integration.
+
+There is no hosted national inbox or connected Parklands operator in this release. The portal starts empty on loopback. Only an operator with permission can enable a partner feed. Community reports are unverified and display only. A blank map may indicate missing coverage.
+
+Install **crime-watch-za-v1.3.0.zip** in Home Assistant or update with HACS, restart Core and refresh the dashboard. The [separate operator ZIP](https://github.com/skstussy/ha-crime-watch-za/releases/download/v1.3.0/cwza-network-v1.3.0.zip) runs independently on a computer with Python 3.14. Keep it outside Home Assistant.
+
+[Parklands pilot screenshot with synthetic test reports](docs/network.png) · [Portal screenshot with a synthetic test entry](docs/portal.png)
+
 ## New in 1.2.0
 
 * **Settings → Automatic incident feeds** adds optional [FORGE Map](https://forgemap.co.za/records) news reports and one authorised HTTPS JSON or GeoJSON export. Both start off. Home Assistant checks enabled sources in the background.
@@ -62,7 +74,7 @@ The map covers Eastern Cape, Free State, Gauteng, KwaZulu-Natal, Limpopo, Mpumal
 
 Use Home Assistant Core 2026.12 or later. Tested with 2026.12.2. Back up your configuration before upgrading.
 
-1. Download and extract [crime-watch-za-v1.2.0.zip](https://github.com/skstussy/ha-crime-watch-za/releases/download/v1.2.0/crime-watch-za-v1.2.0.zip) into your Home Assistant configuration directory. Check that the resulting path is `/config/custom_components/crime_watch_za/manifest.json`. The source ZIP is for development.
+1. Download and extract [crime-watch-za-v1.3.0.zip](https://github.com/skstussy/ha-crime-watch-za/releases/download/v1.3.0/crime-watch-za-v1.3.0.zip) into your Home Assistant configuration directory. Check that the resulting path is `/config/custom_components/crime_watch_za/manifest.json`. The source ZIP is for development.
 2. Restart Home Assistant. Under **Settings → Devices & services → Add integration**, search for **Crime Watch ZA**. Set your Home radius and notification preferences. Leave file import off unless you have an authorised file.
 3. Refresh the browser or Companion App. Edit a dashboard, choose **Add card → Crime Watch ZA**, then select a theme, starting tab, default period and home marker preference. A wide section or panel view gives the map more space.
 4. Open **My Watch Areas**. Check Home against the location configured in Home Assistant. Choose categories, severity and quiet hours. No manual resource entry is needed.

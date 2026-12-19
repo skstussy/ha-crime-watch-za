@@ -4,7 +4,7 @@ from homeassistant import config_entries
 from homeassistant.core import callback
 
 from .model import DEFAULTS, DOMAIN
-from .online import FEED_PATTERN
+from .online import FEED_PATTERN, NETWORK_PATTERN
 
 try:
     import probatio as vol
@@ -38,8 +38,12 @@ def form(hass, options):
     feeds.setdefault(values["feed_entity"], values["feed_entity"])
     return vol.Schema(
         {
-            (vol.Optional if key == "watch_url" else vol.Required)(key, default=value): (
-                vol.All(str, vol.Match(FEED_PATTERN), vol.Length(max=512))
+            (vol.Optional if key in ("watch_url", "network_url") else vol.Required)(
+                key, default=value
+            ): (
+                vol.All(str, vol.Match(NETWORK_PATTERN), vol.Length(max=512))
+                if key == "network_url"
+                else vol.All(str, vol.Match(FEED_PATTERN), vol.Length(max=512))
                 if key == "watch_url"
                 else vol.In(feeds)
                 if key == "feed_entity"

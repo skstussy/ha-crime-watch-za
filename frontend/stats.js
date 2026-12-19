@@ -101,7 +101,7 @@ export function statistics(card, rows, all) {
  ${section("Watch areas · all matching watches", comparisons.length > 1 ? bars(Object.fromEntries(comparisons)) + "<p>Overlapping watches can share reports. Radius and category coverage vary.</p>" : "Requires 20 reports in each of at least two watches.")}
  </div>
  <section><h3>South African crime statistics</h3>
- <a href="https://crimehub.org/topics/crime-statistics" target="_blank" rel="noopener noreferrer">ISS Crime Hub ↗</a> · <a href="https://www.crimestatssa.com/" target="_blank" rel="noopener noreferrer">Crime Stats SA ↗</a>
+ <a href="https://crimehub.org/topics/crime-statistics" target="_blank" rel="noopener noreferrer">ISS Crime Hub ↗</a> · <a href="https://www.crimestatssa.com/" target="_blank" rel="noopener noreferrer">Crime Stats SA ↗</a> · <a href="https://safesuburb.co.za/" target="_blank" rel="noopener noreferrer">SafeSuburb ↗</a>
  <small>Historical comparisons only · No incident pins</small></section>
  <section class="saps"><small>Historical police statistics · fixed reference</small><h3>SAPS recorded murder rate per 100,000</h3>
  ${select("compare", "Period", { jul: "Jul–Sep", jan: "Jan–Mar" }, card.compare || "jul")}

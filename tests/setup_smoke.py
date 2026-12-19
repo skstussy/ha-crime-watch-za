@@ -152,6 +152,39 @@ async def run(path):
         assert len(pushes) == 1
         disabled = await entry.runtime_data.change("settings", {"watch_url": ""})
         assert not disabled["online"] and len(disabled["reports"]) == 2
+    url = "https://example.org/v1/reports.json"
+    now = int(time.time())
+    record = {
+        **remote,
+        "time": now // 900 * 900,
+        "origin": "Resident",
+        "province": "Western Cape",
+        "uncertainty_m": 2000,
+        "id": "f" * 32,
+    }
+    snapshot = {"schema": "cwza.community.v1", "generated": now, "reports": [record]}
+    fetch = AsyncMock(return_value=(json.dumps(snapshot).encode(), ""))
+    with patch("custom_components.crime_watch_za.online.download", new=fetch):
+        online = await entry.runtime_data.change("settings", {"network_url": url})
+        await hass.async_block_till_done()
+        assert len(online["reports"]) == 3 and online["metrics"]["within"] == 2
+        assert len(pushes) == 1
+        await dashboard.__wrapped__(hass, connection, {"id": 3, "op": "get", "payload": {}})
+        shared = connection.send_result.call_args.args[1]
+        assert (
+            url not in str(shared) and len(shared["online"]["Community network"]["provinces"]) == 9
+        )
+        fetch.assert_awaited_once_with(url, None)
+        disabled = await entry.runtime_data.change("settings", {"network_url": ""})
+        assert not disabled["online"] and len(disabled["reports"]) == 2
+    await asyncio.to_thread(
+        Path(path, "crime_watch_za_community.json").write_text, json.dumps(snapshot)
+    )
+    with patch("custom_components.crime_watch_za.online.download", new=AsyncMock()) as blocked:
+        local = await entry.runtime_data.change("settings", {"network_url": "local"})
+        assert local["online"]["Community network"]["count"] == 1
+        blocked.assert_not_awaited()
+        assert len(pushes) == 1
     assert await hass.config_entries.async_unload(entry.entry_id)
     await hass.async_stop(force=True)
     print("Setup, sensors, device triggers, settings and unload passed")

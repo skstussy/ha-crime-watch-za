@@ -18,7 +18,8 @@
           "dashboard_path": "Dashboard path for mobile actions",
           "auto_history": "Check for district statistics updates on GitHub",
           "forge": "FORGE Map news reports",
-          "watch_url": "Authorised HTTPS watch feed URL"
+          "watch_url": "Authorised HTTPS watch feed URL",
+          "network_url": "Community network feed"
         },
         "data_description": {
           "import_feed": "Reads crime_watch_za.json in the configuration directory every five minutes. See the user manual for the format.",
@@ -26,7 +27,8 @@
           "auto_history": "When the historical map opens, check GitHub for new quarterly totals. No location or report is sent.",
           "feed_entity": "Only connect a feed you have permission to process. Unverified reports can trigger alerts.",
           "forge": "Check the public JSON export every six hours. Approximate, potentially delayed news reports for display only.",
-          "watch_url": "Optional public HTTPS JSON or GeoJSON file, checked every 15 minutes. Use only with permission. No credentials or queries. Display only."
+          "watch_url": "Optional public HTTPS JSON or GeoJSON file, checked every 15 minutes. Use only with permission. No credentials or queries. Display only.",
+          "network_url": "Optional. Enter local for crime_watch_za_community.json or use an approved HTTPS address ending in /v1/reports.json. Display only."
         }
       }
     },
@@ -53,7 +55,8 @@
           "dashboard_path": "Dashboard path for mobile actions",
           "auto_history": "Check for district statistics updates on GitHub",
           "forge": "FORGE Map news reports",
-          "watch_url": "Authorised HTTPS watch feed URL"
+          "watch_url": "Authorised HTTPS watch feed URL",
+          "network_url": "Community network feed"
         },
         "data_description": {
           "import_feed": "Reads crime_watch_za.json in the configuration directory every five minutes. See the user manual for the format.",
@@ -61,7 +64,8 @@
           "auto_history": "When the historical map opens, check GitHub for new quarterly totals. No location or report is sent.",
           "feed_entity": "Only connect a feed you have permission to process. Unverified reports can trigger alerts.",
           "forge": "Check the public JSON export every six hours. Approximate, potentially delayed news reports for display only.",
-          "watch_url": "Optional public HTTPS JSON or GeoJSON file, checked every 15 minutes. Use only with permission. No credentials or queries. Display only."
+          "watch_url": "Optional public HTTPS JSON or GeoJSON file, checked every 15 minutes. Use only with permission. No credentials or queries. Display only.",
+          "network_url": "Optional. Enter local for crime_watch_za_community.json or use an approved HTTPS address ending in /v1/reports.json. Display only."
         }
       }
     }

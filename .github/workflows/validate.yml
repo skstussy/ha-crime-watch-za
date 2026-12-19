@@ -25,6 +25,7 @@ jobs:
       - run: python -m playwright install --with-deps chromium --only-shell
       - run: python tools/package.py
       - run: python tests/browser.py
+      - run: python tests/portal.py
       - uses: actions/upload-artifact@v7
         with:
           name: crime-watch-za

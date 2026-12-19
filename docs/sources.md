@@ -21,6 +21,13 @@ FORGE Map version 2 records must be approved, sourced, conflict-free Crime & Sec
 
 A check on 19 December 2026 retained 29 of 103 rows in seven provinces. The latest accepted occurrence was 23 November. A successful download cannot establish that local incidents have been reported. No feed snapshot is bundled with the release.
 
+## Parklands and national reporting in 1.3.0
+
+* [SAPS methodology, page 3](https://www.saps.gov.za/services/downloads/2026/2026-2027_-_2nd_Quarter_WEB.pdf#page=3) describes operational access to live data and public statistical aggregation. No public interface for pulling individual police case locations was verified.
+* [SafeSuburb Parklands](https://safesuburb.co.za/western-cape/city-of-cape-town/table-view/parklands/) reports Table View precinct totals covering 14 suburbs. It lists 414 residential burglaries for April 2025 through March 2026. [SafeSuburb licensing](https://safesuburb.co.za/data/) allows references and links. Its compiled data is separately licensed and it describes the self-service API as in development. [IncidentWatch Table View](https://www.incidentwatch.co.za/police-stats/table-view) reported 66 residential burglaries for July through September 2026. The dashboard cites these as dated precinct facts, independent of the offline map. Period lengths differ. No website dataset is scraped or distributed.
+* The independent [Parklands reporting form](https://pnw.sentinel-command.co.za/saysomething) accepts submissions, with separate privacy and access rules. No permission to read, mirror or submit to the watch automatically has been assumed.
+* The [operator service](network.md) is self-hosted. Hosting costs and feed permissions depend on the operator. No paid contract, local watch feed, public host or API key is supplied. No FORGE data is republished through the service. Partners must supply an authorised structured export before automated checks can begin.
+
 ## Geography
 
 Local search uses [GeoNames South Africa](https://download.geonames.org/export/dump/ZA.zip), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), filtered and rounded to populated places and provinces. Search includes named suburbs where present, plus the [public Parklands suburb centre](https://en.wikipedia.org/wiki/Parklands,_Western_Cape). Names and centroids may be incomplete. Map labels are approximate. Street tiles are optional, fetched interactively under the [OSM tile policy](https://operations.osmfoundation.org/policies/tiles/) with [OpenStreetMap attribution and ODbL](https://www.openstreetmap.org/copyright). Enabling streets discloses viewed tile regions, IP and browser origin to the tile service. No prefetch, offline tile download or guaranteed uptime.

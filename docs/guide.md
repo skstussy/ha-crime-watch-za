@@ -8,6 +8,14 @@ Confirm your Home Assistant location in **Settings → System → General**. The
 
 Seeing **Local only** and **No matching reports** is normal after installation. The historical SAPS panel works immediately. A blank map cannot establish safety. This tool has no connection to emergency dispatch.
 
+## Community network and Parklands
+
+Choose **Watch → Parklands · 5 km** to explore a fixed radius around the public centre. Distance and bearing in this view use that centre. This is a view-only preset. Sign in as an administrator to add a separate saved watch with your preferred settings. The historical figures are for the full Table View precinct. The independent Parklands reporting link opens another organisation’s site and sends no HA data.
+
+The [operator portal](network.md) works separately. It accepts invited reports for all nine provinces. In **Settings → Approved network feed** enter `local` for the private file option or the operator's public HTTPS URL ending in `/v1/reports.json`. Save. Leave the field empty to disable community imports. No automatic upload or report forwarding takes place. The portal requires a separate invitation.
+
+After a successful import choose **Report source → Community network**. Review counts by province, the latest time and the number of unavailable partner exports. Resident reports use approximate public place centres and are hidden for radii below 2 km. Partner entries use approximate coordinates with a 1 km uncertainty label. Review dates and local coverage before interpreting any result. Community snapshots remain separate from alerts and historical statistics.
+
 ## Automatic incident feeds
 
 1. As administrator open **Settings → Automatic incident feeds**. Enable **FORGE Map news reports** to check the public export every six hours. Optionally enter one [authorised watch URL](watch-feed.md) to check every 15 minutes. Save settings. Checks run on the HA host even when the browser is closed. Both are optional.
@@ -137,4 +145,4 @@ Alternatively, connect an existing, authorised HA sensor through **Settings → 
 
 ## Retention and removal
 
-The private HA store holds up to 5,000 newest reports for up to 365 days, plus watches, source metadata, deduplication keys and separate online snapshots (up to 3,000 news and 1,000 watch records, also limited to 365 days). The merged dashboard shows at most 5,000 reports. Keys expire after 366 days. The file is not encrypted by this integration. Secure the HA host, backups and import directory. Limit dashboard sharing. Removing the config entry clears its local store. Remove the operator file and any retained backups separately if appropriate. Uninstall the integration through HACS or remove its directory and restart HA.
+The private HA store holds up to 5,000 newest reports for up to 365 days, plus watches, source metadata, deduplication keys and separate online snapshots (up to 3,000 news and 1,000 watch records for up to 365 days, plus up to 5,000 community records for up to 30 days). The merged dashboard shows at most 5,000 reports. Keys expire after 366 days. The file is not encrypted by this integration. Secure the HA host, backups and import directory. Limit dashboard sharing. Removing the config entry clears its local store. Remove the operator file and any retained backups separately if appropriate. Uninstall the integration through HACS or remove its directory and restart HA.

@@ -311,12 +311,22 @@ class CrimeCard extends HTMLElement {
     clearTimeout(this.locationExpiry);
   }
   get origin() {
+    if (this.area === "parklands") return this.active;
     return this.nearby && !this.location?.paused
       ? this.location
       : this.data.areas[0];
   }
   get active() {
     if (this.nearby) return this.location;
+    if (this.area === "parklands")
+      return {
+        id: "parklands",
+        name: "Parklands",
+        lat: -33.8144,
+        lon: 18.5025,
+        radius: 5,
+        categories: Object.keys(this.data.categories),
+      };
     return this.data.areas.find((a) => a.id === this.area);
   }
   get sources() {
@@ -390,7 +400,11 @@ class CrimeCard extends HTMLElement {
       ["ShieldAlert", "High priority", count, "red"],
       [
         "Navigation",
-        this.nearby ? "Nearest to phone" : "Nearest to home",
+        this.area === "parklands"
+          ? "Nearest to centre"
+          : this.nearby
+            ? "Nearest to phone"
+            : "Nearest to home",
         near,
         "amber",
       ],
@@ -401,7 +415,7 @@ class CrimeCard extends HTMLElement {
           `<section><span class="tile ${c}">${icon(ic, 22)}</span><div><small>${label}</small><b>${n}</b></div></section>`,
       )
       .join("")}</div>
-  <div class="main">${this.mapPanel(false)}<section>${title("Recent incidents", btn("tab:2", "View all", "ChevronRight", "link"))}<small>Unverified · ${this.nearby ? "distance from phone" : "distance from home"}</small>${this.list(rows, 5)}</section></div>`;
+  <div class="main">${this.mapPanel(false)}<section>${title("Recent incidents", btn("tab:2", "View all", "ChevronRight", "link"))}<small>Unverified · ${this.area === "parklands" ? "distance from centre" : this.nearby ? "distance from phone" : "distance from home"}</small>${this.list(rows, 5)}</section></div>`;
   }
   watches() {
     const { admin, areas } = this.data;
@@ -480,7 +494,11 @@ class CrimeCard extends HTMLElement {
       this.end = now();
       this.rows = rows;
       const quick =
-        d.admin && !this.nearby && this.config.one_tap && !this.active?.paused
+        d.admin &&
+        !this.nearby &&
+        this.area !== "parklands" &&
+        this.config.one_tap &&
+        !this.active?.paused
           ? btn(
               "quickSave:suspicious",
               this.af
@@ -498,12 +516,13 @@ class CrimeCard extends HTMLElement {
         Object.fromEntries([
           ...d.areas.map((a) => [a.id, a.name + " · " + a.radius + " km"]),
           ["nearby", "Near me"],
+          ["parklands", "Parklands · 5 km"],
           ["all", "All reports"],
         ]),
         this.area,
       );
       content = `<header><div class="brand">${logo}<div><h2>Crime Watch <span>ZA</span></h2><small>Neighbourhood monitoring</small></div></div><div class="status ${["Available", "Local only"].includes(status) ? "mint" : "amber"}"><i></i>${status}</div>
-   ${d.admin && !this.nearby ? btn("quick", "Quick report", "Siren") : ""}${d.admin && !this.nearby ? btn("report", "Add report", "Plus", "primary") : ""}</header>
+   ${d.admin && !this.nearby && this.area !== "parklands" ? btn("quick", "Quick report", "Siren") : ""}${d.admin && !this.nearby && this.area !== "parklands" ? btn("report", "Add report", "Plus", "primary") : ""}</header>
    ${quick}<output role="status"></output><nav>${tabs.map((t, i) => btn("tab:" + i, t, tabIcons[i], this.tab === i ? "chosen" : "")).join("")}</nav>
    ${
      this.tab < 4 && !district
@@ -513,8 +532,20 @@ class CrimeCard extends HTMLElement {
        : ""
    }
    ${this.tab < 4 && !district && !this.location?.paused ? coverage(this, all, rows) : ""}
+   ${
+     this.area === "parklands" && this.tab < 4 && !district
+       ? `<section class="pilot"><strong>Parklands · Western Cape</strong><small>Public suburb centre · View only · No watch alerts</small>
+   ${!d.online?.["Community network"] ? "<small>Community network disconnected</small>" : ""}
+   <a href="https://pnw.sentinel-command.co.za/saysomething" target="_blank" rel="noopener noreferrer">Parklands watch reporting form ↗</a>
+    <details><summary>Table View precinct · Historical burglaries</summary>
+    <p>Residential burglaries · Entire police precinct · Includes other suburbs</p>
+    <a href="https://safesuburb.co.za/western-cape/city-of-cape-town/table-view/parklands/" target="_blank" rel="noopener noreferrer">Apr 2025 – Mar 2026 · 414 · SafeSuburb ↗</a>
+    <br><a href="https://www.incidentwatch.co.za/police-stats/table-view" target="_blank" rel="noopener noreferrer">Jul – Sep 2026 · 66 · IncidentWatch ↗</a>
+    <small>Fixed references · Independent of map filters</small></details></section>`
+       : ""
+   }
    ${this.nearby ? (district ? watch : "") + locationControls(this) : ""}
-   ${this.location?.paused ? "" : [() => this.overview(rows), () => this.mapPanel(true), () => `<section>${title("Incidents · " + rows.length)}<small>Unverified · ${this.nearby ? "distance from phone" : "distance from home"}</small>${this.list(rows, this.limit)}${rows.length > this.limit ? btn("more", "Show more") : ""}</section>`, () => statistics(this, rows, all), () => this.watches(), () => this.settings()][this.tab]()}
+   ${this.location?.paused ? "" : [() => this.overview(rows), () => this.mapPanel(true), () => `<section>${title("Incidents · " + rows.length)}<small>Unverified · ${this.area === "parklands" ? "distance from centre" : this.nearby ? "distance from phone" : "distance from home"}</small>${this.list(rows, this.limit)}${rows.length > this.limit ? btn("more", "Show more") : ""}</section>`, () => statistics(this, rows, all), () => this.watches(), () => this.settings()][this.tab]()}
    <dialog></dialog>`;
       if (this.config.compact && !this.expanded)
         content = `<header><div class="brand">${logo}<h3>Crime Watch ZA</h3></div>${btn("expand", "Open", "Expand", "only")}</header>${quick}<output role="status"></output>${activity(this)}<small>${esc(status)} · Unverified · ${this.days} d</small>${this.list(rows, 2)}<dialog></dialog>`;
@@ -574,7 +605,7 @@ class CrimeCard extends HTMLElement {
     const [km, dir] = distance(this.origin, r);
     this.modal(
       this.data.categories[r.category],
-      `${r.ack ? `<p>Acknowledged · ${stamp(r.ack)} SAST</p>` : ""}<p>${r.severity} · ${r.source} · Unverified</p>${recordNote(r)}<p>Occurred ${r.approx_time ? "≈ " : ""}${stamp(r.time)} SAST<br>Received ${stamp(r.received)} SAST ${r.received - r.time > 3600 ? "· delayed" : ""}</p><p>Approx. ${km.toFixed(1)} km ${dir} ${this.nearby && !this.location?.paused ? "from phone" : "from home"}<br>${r.lat.toFixed(2)}, ${r.lon.toFixed(2)}</p>${btn("show:" + r.id, "Show on map", "MapPin")} ${this.data.admin && r.source === "Local" ? btn("remove_report:" + r.id, "Remove", "Trash2") : ""}`,
+      `${r.ack ? `<p>Acknowledged · ${stamp(r.ack)} SAST</p>` : ""}<p>${r.severity} · ${r.source} · Unverified</p>${recordNote(r)}<p>Occurred ${r.approx_time ? "≈ " : ""}${stamp(r.time)} SAST<br>Received ${stamp(r.received)} SAST ${r.received - r.time > 3600 ? "· delayed" : ""}</p><p>Approx. ${km.toFixed(1)} km ${dir} ${this.area === "parklands" ? "from centre" : this.nearby && !this.location?.paused ? "from phone" : "from home"}<br>${r.lat.toFixed(2)}, ${r.lon.toFixed(2)}</p>${btn("show:" + r.id, "Show on map", "MapPin")} ${this.data.admin && r.source === "Local" ? btn("remove_report:" + r.id, "Remove", "Trash2") : ""}`,
     );
   }
   pin(p) {

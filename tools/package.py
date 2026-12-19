@@ -31,7 +31,10 @@ def build(name, entries):
             archive.writestr(info, p.read_bytes(), compress_type=zipfile.ZIP_DEFLATED)
     with zipfile.ZipFile(path) as archive:
         assert archive.testzip() is None
-        assert str(root.as_posix()) + "/manifest.json" in archive.namelist()
+        if name == "cwza-network":
+            assert "network/__main__.py" in archive.namelist()
+        else:
+            assert str(root.as_posix()) + "/manifest.json" in archive.namelist()
         if name == "crime-watch-za":
             assert all(
                 n.startswith("custom_components/crime_watch_za/") for n in archive.namelist()
@@ -60,6 +63,33 @@ source.extend(
         ".gitignore",
     ]
 )
+# Explicit allowlist so operator settings and the private queue cannot enter either ZIP.
+hub = [
+    Path("network") / n
+    for n in (
+        "__init__.py",
+        "__main__.py",
+        "store.py",
+        "requirements.txt",
+        "index.html",
+        "style.css",
+        "app.js",
+    )
+]
+source.extend(hub)
+hub.extend(
+    [
+        Path("LICENSE"),
+        Path("docs/network.md"),
+        root / "model.py",
+        root / "online.py",
+        root / "connections.py",
+        root / "www/places.json",
+    ]
+)
 (dist / "SHA256SUMS").write_text(
-    build("crime-watch-za", release) + build("ha-crime-watch-za-source", source), encoding="ascii"
+    build("crime-watch-za", release)
+    + build("ha-crime-watch-za-source", source)
+    + build("cwza-network", hub),
+    encoding="ascii",
 )

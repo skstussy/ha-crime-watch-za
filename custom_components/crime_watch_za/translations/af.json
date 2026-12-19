@@ -18,7 +18,8 @@
           "dashboard_path": "Paneelpad vir mobiele aksies",
           "auto_history": "Soek distrikopdaterings op GitHub",
           "forge": "FORGE Map-nuusverslae",
-          "watch_url": "Gemagtigde HTTPS-wagvoer"
+          "watch_url": "Gemagtigde HTTPS-wagvoer",
+          "network_url": "Gemeenskapsnetwerk"
         },
         "data_description": {
           "import_feed": "Lees crime_watch_za.json elke vyf minute.",
@@ -26,7 +27,8 @@
           "auto_history": "Gaan die argief na wanneer die kaart oopmaak. Geen liggings of verslae word gestuur nie.",
           "feed_entity": "Gebruik slegs met toestemming. Onbevestigde verslae kan waarskuwings aktiveer.",
           "forge": "Openbare, benaderde nuusverslae elke ses uur. Slegs vir vertoon.",
-          "watch_url": "Opsioneel. Openbare JSON of GeoJSON elke 15 minute. Geen sleutels nie. Slegs vir vertoon."
+          "watch_url": "Opsioneel. Openbare JSON of GeoJSON elke 15 minute. Geen sleutels nie. Slegs vir vertoon.",
+          "network_url": "Gebruik local vir die plaaslike lêer of ’n goedgekeurde HTTPS-adres wat eindig op /v1/reports.json. Slegs vertoon."
         }
       }
     },
@@ -53,7 +55,8 @@
           "dashboard_path": "Paneelpad vir mobiele aksies",
           "auto_history": "Soek distrikopdaterings op GitHub",
           "forge": "FORGE Map-nuusverslae",
-          "watch_url": "Gemagtigde HTTPS-wagvoer"
+          "watch_url": "Gemagtigde HTTPS-wagvoer",
+          "network_url": "Gemeenskapsnetwerk"
         },
         "data_description": {
           "import_feed": "Lees crime_watch_za.json elke vyf minute.",
@@ -61,7 +64,8 @@
           "auto_history": "Gaan die argief na wanneer die kaart oopmaak. Geen liggings of verslae word gestuur nie.",
           "feed_entity": "Gebruik slegs met toestemming. Onbevestigde verslae kan waarskuwings aktiveer.",
           "forge": "Openbare, benaderde nuusverslae elke ses uur. Slegs vir vertoon.",
-          "watch_url": "Opsioneel. Openbare JSON of GeoJSON elke 15 minute. Geen sleutels nie. Slegs vir vertoon."
+          "watch_url": "Opsioneel. Openbare JSON of GeoJSON elke 15 minute. Geen sleutels nie. Slegs vir vertoon.",
+          "network_url": "Gebruik local vir die plaaslike lêer of ’n goedgekeurde HTTPS-adres wat eindig op /v1/reports.json. Slegs vertoon."
         }
       }
     }
