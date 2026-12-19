@@ -1,0 +1,514 @@
+import { draw } from "./map.js";
+import css from "./style.css";
+import logo from "./shield.svg";
+import { statistics } from "./stats.js";
+import {
+  tabs,
+  tabIcons,
+  icon,
+  esc,
+  button as btn,
+  pairs,
+  input,
+  select,
+  toggle,
+  now,
+  stamp,
+  distance,
+  matches,
+  dot,
+  geography,
+  day,
+} from "./ui.js";
+const themes = { dark: "Deep navy", light: "Light", auto: "Home Assistant" };
+const range = {
+  1: "24 hours",
+  7: "7 days",
+  30: "30 days",
+  90: "90 days",
+  365: "365 days",
+};
+const title = (name, action = "") =>
+  `<div class="line"><h3>${name}</h3>${action}</div>`;
+const field = (s, min, max, v) =>
+  input(
+    s,
+    s === "lat" ? "Latitude" : "Longitude",
+    "number",
+    v.toFixed(2),
+    `min="${min}" max="${max}" step="0.01"`,
+  );
+const coords = (p) =>
+  `<div class="split">${field("lat", -35, -22, p.lat)}${field("lon", 16, 33.1, p.lon)}</div><p>Approximate coordinates only. Tap the Crime Map to choose another point.</p>`;
+class CrimeCard extends HTMLElement {
+  static getConfigElement() {
+    return document.createElement("crime-watch-za-editor");
+  }
+  static getStubConfig() {
+    return { theme: "dark", start: "Overview", home: false, days: 7 };
+  }
+  getCardSize() {
+    return 12;
+  }
+  getGridOptions() {
+    return { columns: 12, rows: "auto", min_columns: 6 };
+  }
+  constructor() {
+    super();
+    this.root = this.attachShadow({ mode: "open" });
+    this.addEventListener("fullscreenchange", () => {
+      if (!document.fullscreenElement && this.full) {
+        this.full = false;
+        this.render();
+      }
+    });
+    Object.assign(this, {
+      area: "home",
+      cat: "all",
+      level: "all",
+      period: "day",
+      limit: 40,
+      layers: { radius: true, markers: true, heat: false, streets: false },
+    });
+    this.root.addEventListener("click", (e) => {
+      const a = e.target.closest?.("[data-a]")?.dataset.a;
+      if (a) this.action(a);
+    });
+    this.root.addEventListener("submit", (e) => {
+      e.preventDefault();
+      this.save(e.target);
+    });
+    this.root.addEventListener("change", (e) => {
+      const { name, value, checked } = e.target;
+      if (e.target.closest("form,dialog")) return;
+      if (Object.hasOwn(this.layers, name)) this.layers[name] = checked;
+      else if (["area", "level", "cat", "period", "days"].includes(name)) {
+        this[name] = name === "days" ? Number(value) : value;
+        if (name === "area") this.view = null;
+        this.limit = 40;
+      } else return;
+      this.render();
+    });
+    this.root.addEventListener("input", (e) => {
+      if (e.target.name === "search") this.search(e.target.value);
+    });
+  }
+  setConfig(c) {
+    this.config = { ...CrimeCard.getStubConfig(), ...c };
+    this.tab = Math.max(0, tabs.indexOf(this.config.start));
+    this.layers.home = !!this.config.home;
+    this.days = Object.hasOwn(range, c.days) ? Number(c.days) : 7;
+    if (this.data) this.render();
+  }
+  set hass(h) {
+    const changed =
+      this.h?.connection !== h.connection || this.h?.user?.id !== h.user?.id;
+    const theme = this.h?.themes?.darkMode !== h.themes?.darkMode;
+    if (changed) {
+      this.data = null;
+      this.dirty = false;
+      this.render();
+    }
+    this.h = h;
+    if (changed || !this.loaded) this.refresh();
+    else if (theme && this.config.theme === "auto") this.render();
+  }
+  connectedCallback() {
+    this.timer = setInterval(() => this.refresh(), 30000);
+    if (this.h) this.refresh();
+    if (this.data) this.render();
+  }
+  disconnectedCallback() {
+    clearInterval(this.timer);
+    const old = this.map;
+    this.map = null;
+    old?.off("moveend");
+    old?.remove();
+  }
+  async refresh() {
+    if (!this.h || !this.isConnected || this.loading || this.busy) return;
+    this.loading = true;
+    this.loaded = true;
+    try {
+      const conn = this.h.connection;
+      const result = await this.call(
+        "get",
+        this.tab === 5 || !this.data?.revision
+          ? {}
+          : { revision: this.data.revision },
+      );
+      if (conn !== this.h.connection) return;
+      const data = result.unchanged ? this.data : result;
+      if (this.busy) return;
+      if (
+        (!result.unchanged &&
+          JSON.stringify(data) !== JSON.stringify(this.data)) ||
+        this.error ||
+        this.expiry <= now()
+      ) {
+        if (
+          this.root.querySelector("dialog[open]") ||
+          this.root.activeElement?.closest("form") ||
+          this.root.activeElement?.name === "search" ||
+          this.dirty
+        )
+          return;
+        this.data = data;
+        this.error = "";
+        this.render();
+      }
+    } catch (e) {
+      this.dirty = false;
+      this.full = false;
+      this.error = e.message || "Connection lost";
+      this.data = null;
+      this.render();
+    } finally {
+      this.loading = false;
+    }
+  }
+  call(op, payload = {}) {
+    return this.h.callWS({ type: "crime_watch_za/dashboard", op, payload });
+  }
+  async commit(op, payload) {
+    if (this.busy) return;
+    this.busy = true;
+    try {
+      this.data = await this.call(op, payload);
+      this.dirty = false;
+      this.error = "";
+      this.render();
+    } catch (e) {
+      const out =
+        this.root.querySelector("dialog[open] output") ||
+        this.root.querySelector("output");
+      if (out)
+        out.textContent = e.message || "Unable to save. Check connection.";
+    } finally {
+      this.busy = false;
+    }
+  }
+  get active() {
+    return this.data.areas.find((a) => a.id === this.area);
+  }
+  get filtered() {
+    return this.data.reports.filter(
+      (r) =>
+        matches(this.active, r) &&
+        (this.cat === "all" || this.cat === r.category) &&
+        (this.level === "all" || this.level === r.severity),
+    );
+  }
+  row(r) {
+    const [km, dir] = distance(this.data.areas[0], r);
+    return `<button class="report" data-a="detail:${r.id}">${dot(r, this.data.levels)}<span><strong>${this.data.categories[r.category]}</strong><small>${stamp(r.time)} · ${r.source}</small></span><span class="right"><strong class="l${this.data.levels.indexOf(r.severity)}">${r.severity}</strong><small>${km.toFixed(1)} km ${dir}</small></span></button>`;
+  }
+  list(rows, n) {
+    return rows.length
+      ? rows
+          .slice(0, n)
+          .map((r) => this.row(r))
+          .join("")
+      : `<div class="empty">${icon("ClipboardList", 32)}<strong>No matching reports</strong><span>Check the filters or add a local report.</span></div>`;
+  }
+  mapPanel(full) {
+    const l = this.layers;
+    return `<section class="mapbox">${title("Crime map", full ? btn("locate", "Reset view", "LocateFixed") : btn("tab:1", "Explore", "ArrowUpRight", "link"))}
+  ${
+    full
+      ? `<div class="search">${icon("Search")}<input name="search" aria-label="Search places" placeholder="Find suburb, town or province" autocomplete="off"><div id="results"></div></div>
+  <div class="tools">${Object.entries({
+    markers: "Reports",
+    heat: "Heatmap",
+    radius: "Radius",
+    home: "Home pin",
+    streets: "Online streets",
+  })
+    .map(([k, v]) => toggle(k, v, l[k]))
+    .join("")}</div>
+  <small>Online streets share the viewed region with OpenStreetMap. ${this.data.admin ? "Tap the map to report or add a watch." : ""}</small>`
+      : ""
+  }
+  <div class="canvas"><div id="map"></div>${btn("full", this.full ? "Exit fullscreen" : "Fullscreen", this.full ? "Shrink" : "Expand", "only float")}<div class="mapnote"></div></div>
+  <div class="legend">${this.data.levels.map((level, i) => `<span><i class="l${i}"></i>${level}</span>`).join("")}<span>Approximate</span></div></section>`;
+  }
+  overview(rows) {
+    const count = rows.filter(
+      (r) => this.data.levels.indexOf(r.severity) > 1,
+    ).length;
+    const near = rows.length
+      ? Math.min(
+          ...rows.map((r) => distance(this.data.areas[0], r)[0]),
+        ).toFixed(1) + " km"
+      : "—";
+    return `<div class="metrics">${[
+      ["Radio", "Reports", rows.length, "mint"],
+      ["ShieldAlert", "High priority", count, "red"],
+      ["Navigation", "Nearest to home", near, "amber"],
+      ["Target", "Watch areas", this.data.areas.length, "blue"],
+    ]
+      .map(
+        ([ic, label, n, c]) =>
+          `<section><span class="tile ${c}">${icon(ic, 22)}</span><div><small>${label}</small><b>${n}</b></div></section>`,
+      )
+      .join("")}</div>
+  <div class="main">${this.mapPanel(false)}<section>${title("Recent incidents", btn("tab:2", "View all", "ChevronRight", "link"))}<small>Unverified · distance from home</small>${this.list(rows, 5)}</section></div>`;
+  }
+  watches() {
+    const { admin, areas } = this.data;
+    return `${title("My Watch Areas", admin ? btn("add", "New area", "Plus", "primary") : "")}<div class="split">${areas
+      .map(
+        (
+          a,
+        ) => `<section>${title(esc(a.name), btn("focus:" + a.id, "Show on map", "MapPin", "only"))}
+  <p>${a.kind} · ${a.radius} km · ${a.categories.length} categories</p>
+  <p>${a.alerts ? "Alerts from " + a.severity : "Alerts disabled"} · ${a.start === a.end ? "No quiet hours" : "Quiet " + a.start + " – " + a.end}</p>
+  ${admin ? btn("edit:" + a.id, "Edit watch", "Settings") : ""}</section>`,
+      )
+      .join("")}</div>`;
+  }
+  settings() {
+    const { admin, settings: s, targets, feed } = this.data;
+    if (!admin)
+      return "<section>Only administrators can configure Crime Watch ZA.</section>";
+    return `<form id="settings"><div class="split"><section><h3>Notifications</h3>
+  ${toggle("alerts", "Send notifications", s.alerts)}
+  ${select("companion", "Delivery target", Object.hasOwn(targets, s.companion) ? targets : { ...targets, [s.companion]: "Unavailable device" }, s.companion)}
+  ${toggle("daily", "Daily summary", s.daily)}${toggle("weekly", "Weekly summary on Mondays", s.weekly)}
+  ${input("summary_hour", "Summary hour · SAST", "number", s.summary_hour, 'min="0" max="23"')}
+  <p>Watch thresholds and quiet hours are set under My Watch Areas. Automation triggers remain enabled when delivery is off.</p></section>
+  <section><h3>Sources & privacy</h3>${toggle("import_feed", "Read authorised watch file", s.import_feed)}
+  <p>Local reports are always available. Only enable imports with permission. Reads /config/crime_watch_za.json every 5 minutes.</p>
+  ${feed.attempt ? `<p>Last attempt · ${stamp(feed.attempt)}<br>File modified · ${stamp(feed.modified)}</p>` : ""}
+  ${toggle("shared", "Share dashboard with all HA users", s.shared)}
+  <p>Includes watch names, coordinates and home location. Sensor access follows Home Assistant permissions.</p>
+  <p>Never enter personal details. Reports are retained for up to 365 days or 5,000 records.</p></section></div>
+  <output role="alert"></output><button class="primary">Save settings</button></form>`;
+  }
+  render() {
+    const old = this.map;
+    this.map = null;
+    old?.off("moveend");
+    old?.remove();
+    const d = this.data;
+    const light =
+      this.config.theme === "light" ||
+      (this.config.theme === "auto" && !this.h?.themes?.darkMode);
+    let content = "",
+      rows = [];
+    if (d) {
+      if (!this.active && this.area !== "all") this.area = "home";
+      const all = this.filtered;
+      rows = all.filter((r) => r.time > now() - this.days * day);
+      const status = d.metrics.availability;
+      content = `<header><div class="brand">${logo}<div><h2>Crime Watch <span>ZA</span></h2><small>Neighbourhood monitoring</small></div></div><div class="status ${["Available", "Local only"].includes(status) ? "mint" : "amber"}"><i></i>${status}</div>
+   ${d.admin ? btn("report", "Add report", "Plus", "primary") : ""}</header>
+   <nav>${tabs.map((t, i) => btn("tab:" + i, t, tabIcons[i], this.tab === i ? "chosen" : "")).join("")}</nav>
+   ${
+     this.tab < 4
+       ? `<div class="filters">${select("area", "Watch", Object.fromEntries([...d.areas.map((a) => [a.id, a.name + " · " + a.radius + " km"]), ["all", "All reports"]]), this.area)}
+   ${select("days", "Period", range, this.days)}${select("cat", "Category", { all: "All categories", ...d.categories }, this.cat)}${select("level", "Severity", { all: "All levels", ...pairs(d.levels) }, this.level)}</div>
+   <div class="notice">${icon("CircleAlert", 16)}<span>${status === "Local only" ? "Local input only. " : status === "Available" ? "Local and watch reports. " : "Watch feed " + status.toLowerCase() + ". Showing saved reports. "}Unverified · no live police feed.</span><span>${d.metrics.updated ? "Updated " : ""}${stamp(d.metrics.updated)} · SAST</span></div>`
+       : ""
+   }
+   ${[() => this.overview(rows), () => this.mapPanel(true), () => `<section>${title("Incidents · " + rows.length)}<small>Unverified · distance from home</small>${this.list(rows, this.limit)}${rows.length > this.limit ? btn("more", "Show more") : ""}</section>`, () => statistics(this, rows, all), () => this.watches(), () => this.settings()][this.tab]()}
+   <dialog></dialog>`;
+    } else
+      content = `<section>${esc(this.error || "Loading Crime Watch ZA…")} ${btn("retry", "Retry", "RefreshCw")}</section>`;
+    this.root.innerHTML = `<style>${LEAF_CSS}${css}</style><ha-card class="${light ? "light" : ""} ${this.full ? "full" : ""}"><main>${content}</main></ha-card>`;
+    this.expiry =
+      this.tab === 3
+        ? now() + 60
+        : Math.min(...rows.map((r) => r.time + this.days * day), Infinity);
+    const el = this.root.querySelector("#map");
+    if (el && this.isConnected)
+      draw(this, el, rows, this.active, this.tab === 0);
+    this.root
+      .querySelector("#settings")
+      ?.addEventListener("input", () => (this.dirty = true));
+  }
+  modal(name, body) {
+    const dlg = this.root.querySelector("dialog");
+    dlg.innerHTML =
+      title(esc(name), btn("close", "Close", "X", "only")) +
+      body +
+      '<output role="alert"></output>';
+    if (!dlg.open) dlg.showModal();
+  }
+  detail(r) {
+    const [km, dir] = distance(this.data.areas[0], r);
+    this.modal(
+      this.data.categories[r.category],
+      `<p>${r.severity} · ${r.source} · Unverified</p><p>Occurred ${stamp(r.time)} SAST<br>Received ${stamp(r.received)} SAST ${r.received - r.time > 3600 ? "· delayed" : ""}</p><p>Approx. ${km.toFixed(1)} km ${dir} from home<br>${r.lat.toFixed(2)}, ${r.lon.toFixed(2)}</p>${btn("show:" + r.id, "Show on map", "MapPin")} ${this.data.admin && r.source === "Local" ? btn("remove_report:" + r.id, "Remove", "Trash2") : ""}`,
+    );
+  }
+  pin(p) {
+    this.point = { lat: p.lat, lon: p.lng };
+    this.modal(
+      "Selected map point",
+      `<p>${p.lat.toFixed(2)}, ${p.lng.toFixed(2)}</p>${btn("here", "Add report", "Plus")} ${btn("watchhere", "Add watch", "ShieldCheck")}`,
+    );
+  }
+  report(p) {
+    this.modal(
+      "Add local report",
+      `<form id="report">${select("category", "Category", this.data.categories, "other")}${select("severity", "Severity", pairs(this.data.levels), "Moderate")}${input("time", "Occurred · SAST", "datetime-local", stamp(now()).replace(" ", "T"))}${coords(p)}<p>Unverified. Saving can trigger notifications.</p><button class="primary">Save report</button></form>`,
+    );
+  }
+  edit(a, p) {
+    const home = a?.id === "home";
+    this.modal(
+      a ? "Edit watch" : "New watch",
+      `<form id="watch" data-id="${a?.id || ""}">
+  ${home ? "Home · HA location" : input("name", "Label · avoid private names or addresses", "text", a?.name || "", 'maxlength="32"') + select("kind", "Type", pairs(["Work", "School", "Custom"]), a?.kind || "Custom") + coords(a || p)}
+  ${input("radius", "Radius · km", "number", a?.radius || 5, 'min="1" max="100"')}
+  <fieldset><legend>Categories</legend>${Object.entries(this.data.categories)
+    .map(([k, v]) => toggle("categories", v, !a || a.categories.includes(k), k))
+    .join("")}</fieldset>
+  ${toggle("alerts", "Enable watch alerts", a?.alerts ?? true)}
+  ${select("severity", "Minimum severity", pairs(this.data.levels), a?.severity || "Low")}
+  <div class="split">${input("start", "Quiet from", "time", a?.start || "00:00")}${input("end", "Until · SAST", "time", a?.end || "00:00")}</div>
+  <p>Equal times disable quiet hours.</p><button class="primary">Save watch</button> ${a && !home ? btn("delete:" + a.id, "Remove", "Trash2") : ""}</form>`,
+    );
+  }
+  save(form) {
+    const f = new FormData(form),
+      p = Object.fromEntries(f);
+    for (const k of ["radius", "lat", "lon", "summary_hour"])
+      if (f.has(k)) p[k] = Number(p[k]);
+    for (const el of form.querySelectorAll("input[type=checkbox]"))
+      p[el.name] = el.checked;
+    if (form.id === "report") p.time += ":00+02:00";
+    if (form.id === "watch") {
+      p.categories = f.getAll("categories");
+      p.id = form.dataset.id;
+    }
+    this.commit(form.id, p);
+  }
+  async search(query) {
+    const out = this.root.querySelector("#results");
+    const q = query.toLowerCase().trim();
+    out.innerHTML = "";
+    if (q.length < 2) return;
+    try {
+      const [places] = await geography();
+      if (this.root.querySelector("[name=search]")?.value !== query) return;
+      this.results = places
+        .filter(([n]) => n.toLowerCase().includes(q))
+        .sort(
+          ([a], [b]) =>
+            Number(b.toLowerCase().startsWith(q)) -
+            Number(a.toLowerCase().startsWith(q)),
+        )
+        .slice(0, 10);
+      out.innerHTML =
+        this.results
+          .map(([n, p, , , province], i) =>
+            btn("place:" + i, n + " · " + (province ? "Province" : p)),
+          )
+          .join("") || "No indexed place";
+    } catch {
+      out.textContent = "Search unavailable";
+    }
+  }
+  action(action) {
+    const [a, id] = action.split(":");
+    const home = this.data?.areas[0],
+      r = this.data?.reports.find((i) => i.id === id);
+    switch (a) {
+      case "retry":
+        return this.refresh();
+      case "tab":
+        this.tab = Number(id);
+        this.dirty = false;
+        this.full = false;
+        break;
+      case "more":
+        this.limit += 40;
+        break;
+      case "full":
+        this.full = !this.full;
+        if (this.full) this.requestFullscreen?.().catch(() => {});
+        else if (document.fullscreenElement === this)
+          document.exitFullscreen?.();
+        break;
+      case "close":
+        return this.root.querySelector("dialog").close();
+      case "report":
+        return this.report(this.active || home);
+      case "here":
+        return this.report(this.point);
+      case "add":
+        return this.edit(null, home);
+      case "watchhere":
+        return this.edit(null, this.point);
+      case "edit":
+        return this.edit(this.data.areas.find((x) => x.id === id));
+      case "detail":
+        return this.detail(r);
+      case "delete":
+      case "remove_report":
+        return this.modal(
+          "Confirm removal",
+          btn("confirm:" + id + ":" + a, "Remove permanently", "Trash2"),
+        );
+      case "confirm":
+        return this.commit(action.split(":")[2], { id });
+      case "focus":
+        this.area = id;
+        this.view = null;
+        this.tab = 1;
+        break;
+      case "locate":
+        this.view = null;
+        break;
+      case "show":
+        this.view = { center: [r.lat, r.lon], zoom: 14 };
+        this.tab = 1;
+        this.layers.markers = true;
+        break;
+      case "place": {
+        const [, , lat, lon, prov] = this.results[id];
+        this.view = { center: [lat, lon], zoom: prov ? 7 : 13 };
+        this.area = "all";
+        break;
+      }
+    }
+    this.render();
+  }
+}
+class Editor extends HTMLElement {
+  constructor() {
+    super();
+    this.attachShadow({ mode: "open" });
+    this.shadowRoot.addEventListener("change", (e) => {
+      const { name, value, checked } = e.target;
+      this.config = {
+        ...this.config,
+        [name]:
+          name === "home" ? checked : name === "days" ? Number(value) : value,
+      };
+      this.dispatchEvent(
+        new CustomEvent("config-changed", {
+          detail: { config: this.config },
+          bubbles: true,
+          composed: true,
+        }),
+      );
+    });
+  }
+  setConfig(c) {
+    this.config = { ...CrimeCard.getStubConfig(), ...c };
+    this.shadowRoot.innerHTML = `<style>${css}</style><ha-card><main>${select("theme", "Colour theme", themes, this.config.theme)}${select("start", "Opening tab", pairs(tabs), this.config.start)}${select("days", "Report period", range, this.config.days)}${toggle("home", "Show home marker", this.config.home)}</main></ha-card>`;
+  }
+}
+if (!customElements.get("crime-watch-za")) {
+  customElements.define("crime-watch-za-editor", Editor);
+  customElements.define("crime-watch-za", CrimeCard);
+  (window.customCards ??= []).push({
+    type: "crime-watch-za",
+    name: "Crime Watch ZA",
+    description: "South African neighbourhood reports and watch areas",
+    preview: true,
+  });
+}

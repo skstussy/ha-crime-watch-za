@@ -1,0 +1,5 @@
+homeassistant==2026.12.2
+home-assistant-frontend==20261125.5
+pytest==9.2.0
+playwright==1.59.0
+ruff==0.17.8

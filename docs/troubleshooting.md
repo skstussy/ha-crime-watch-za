@@ -1,0 +1,26 @@
+# Troubleshooting
+
+## Integration or card missing
+
+Confirm Core 2026.12 or later and a single directory named `custom_components/crime_watch_za` directly inside the configuration folder. It must contain manifest.json, the Python files and www. Restart HA after installation. Add the integration before adding its card. A custom integration warning at startup is expected.
+
+Refresh the dashboard after setup. If the card picker is stale, clear the Companion App frontend cache or reload the browser without cache. The integration registers `/crime-watch-za-assets/crime-watch-za.js?v=1.0.0` automatically. Avoid duplicate manual resource entries. Check the browser console and Settings → System → Logs for crime_watch_za errors.
+
+## Empty, delayed or unavailable
+
+* **Local only** means the operator import is off. Installation supplies no live reports. No update yet is normal until a local submission or valid file check.
+* **Waiting** means a file check is pending. **Delayed** means file modification was over 24 hours ago. Confirm that the exporter is still running.
+* **Unavailable** means the file was not read successfully. Check the fixed path, file permissions, modification time, size, JSON syntax, severity and category codes, and occurrence times. A symbolic link, a future occurrence, missing timezone or one malformed row can invalidate the batch. The last good store is retained. See the [format](guide.md#authorised-file-import).
+* When investigating an empty map select All reports, 365 days, All categories and All levels. Enable Reports. Select Home to return from place search. Check the HA location and the watch's configured category list.
+* If streets fail, turn Online streets off. The bundled map shows regional context and approximate major roads. At high zoom it may be sparse. If local geography fails too, confirm base.json and places.json are present under www.
+* If the integration itself is unavailable, check HA storage permissions and free space. Restore a known good backup if HA reports damaged storage. Avoid hand-editing the store.
+
+## Missing or unexpected notifications
+
+Check the alert switches in Settings and My Watch Areas, the watch's minimum severity and categories, radius and quiet hours in SAST. Only new reports up to one hour old are eligible. Check for duplicate IDs and matching cells. A recent report just outside a 1 km watch can be affected by rounding. The dashboard display period does not control alerts.
+
+If a phone is missing, check that its Companion App exposes a notify.mobile_app_* action in HA. Reopen Settings after the service registers. Check persistent notifications if delivery failed. A successful HA service call cannot guarantee receipt on the handset. Built-in delivery and user-created automations can both send alerts. Check automation traces for duplicate subscriptions.
+
+## Access and support
+
+Only administrators can edit. Viewing requires an administrator unless shared viewing is enabled. Sharing includes watch coordinates. Remove sensitive names, location details, credentials, screenshots of home maps and incident information before sharing diagnostics. Include the integration version, HA version, browser and redacted error text.

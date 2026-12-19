@@ -1,0 +1,69 @@
+{
+  "title": "Crime Watch ZA",
+  "config": {
+    "step": {
+      "user": {
+        "title": "Crime Watch ZA",
+        "description": "Home uses your Home Assistant location. Reports come from local entry and an optional authorised JSON file. No live police feed is included.",
+        "data": {
+          "radius": "Home radius (km)",
+          "import_feed": "Import authorised watch file",
+          "alerts": "Send notifications",
+          "daily": "Daily summary",
+          "weekly": "Monday summary",
+          "summary_hour": "Summary hour (SAST, 0–23)",
+          "companion": "Notification destination",
+          "shared": "Share dashboard and locations with all Home Assistant users"
+        },
+        "data_description": {
+          "import_feed": "Reads crime_watch_za.json in the configuration directory every five minutes. See the user manual for the format.",
+          "companion": "Select Home Assistant for persistent notifications or a registered Companion App."
+        }
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "Crime Watch ZA is already set up.",
+      "already_configured": "Crime Watch ZA is already configured."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Crime Watch ZA",
+        "description": "Home uses your Home Assistant location. Reports come from local entry and an optional authorised JSON file. No live police feed is included.",
+        "data": {
+          "radius": "Home radius (km)",
+          "import_feed": "Import authorised watch file",
+          "alerts": "Send notifications",
+          "daily": "Daily summary",
+          "weekly": "Monday summary",
+          "summary_hour": "Summary hour (SAST, 0–23)",
+          "companion": "Notification destination",
+          "shared": "Share dashboard and locations with all Home Assistant users"
+        },
+        "data_description": {
+          "import_feed": "Reads crime_watch_za.json in the configuration directory every five minutes. See the user manual for the format.",
+          "companion": "Select Home Assistant for persistent notifications or a registered Companion App."
+        }
+      }
+    }
+  },
+  "device_automation": {
+    "trigger_type": {
+      "incident": "New incident in a watch area",
+      "urgent": "High-priority incident nearby",
+      "increase": "Unusual increase in reported activity",
+      "daily": "Daily summary",
+      "weekly": "Weekly summary",
+      "recent": "Recent report count changes",
+      "within": "Count within radius changes",
+      "nearest": "Nearest distance changes",
+      "category": "Latest category changes",
+      "time": "Latest time changes",
+      "priority": "High-priority count changes",
+      "areas": "Number of watches changes",
+      "availability": "Source status changes",
+      "updated": "Data updated"
+    }
+  }
+}

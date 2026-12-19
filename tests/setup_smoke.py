@@ -1,0 +1,105 @@
+"""Start a private, disposable Core configuration and exercise the integration lifecycle."""
+
+import asyncio
+import shutil
+import tempfile
+from pathlib import Path
+
+from homeassistant import bootstrap, loader
+from homeassistant.config_entries import ConfigEntryState
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers import device_registry
+
+
+async def run(path):
+    hass = HomeAssistant(path)
+    loader.async_setup(hass)
+    hass.config.skip_pip = True
+    config = {
+        "homeassistant": {
+            "name": "Test",
+            "country": "ZA",
+            "latitude": -33.93,
+            "longitude": 18.42,
+            "time_zone": "Africa/Johannesburg",
+            "elevation": 10,
+            "unit_system": "metric",
+        },
+        "http": {"server_host": "127.0.0.1", "server_port": 18392},
+        "frontend": {},
+    }
+    assert await bootstrap.async_from_config_dict(config, hass)
+    domain = "crime_watch_za"
+    flow = await hass.config_entries.flow.async_init(domain, context={"source": "user"})
+    assert flow["type"] == "form", flow
+    result = await hass.config_entries.flow.async_configure(flow["flow_id"], {})
+    entry = result["result"]
+    await hass.async_block_till_done()
+    assert entry.state == ConfigEntryState.LOADED, entry.state
+    assert len(hass.states.async_entity_ids("sensor")) >= 9
+    device = device_registry.async_get(hass).async_get_device_by_identifier(
+        (domain, domain), entry.entry_id
+    )
+    assert device
+    from custom_components.crime_watch_za.device_trigger import async_get_triggers
+
+    assert len(await async_get_triggers(hass, device.id)) == 14
+    import time
+    from unittest.mock import Mock
+
+    from custom_components.crime_watch_za import dashboard
+
+    received = asyncio.Event()
+
+    async def notify(call):
+        assert "Unverified" in call.data["message"]
+        received.set()
+
+    hass.services.async_register("notify", "mobile_app_test", notify)
+    await entry.runtime_data.change("settings", {"radius": 9, "companion": "mobile_app_test"})
+    connection = Mock()
+    connection.user.is_admin = False
+    msg = dashboard._ws_schema(
+        {
+            "id": 1,
+            "type": domain + "/dashboard",
+            "op": "report",
+            "payload": {
+                "category": "other",
+                "severity": "High",
+                "time": int(time.time()) - 1,
+                "lat": -33.93,
+                "lon": 18.42,
+            },
+        }
+    )
+    await dashboard.__wrapped__(hass, connection, msg)
+    assert connection.send_error.call_args.args[1] == "unauthorized"
+    connection.user.is_admin = True
+    await dashboard.__wrapped__(hass, connection, msg)
+    assert connection.send_result.call_args.args[1]["metrics"]["within"] == 1
+    await asyncio.wait_for(received.wait(), 5)
+    await hass.async_block_till_done()
+    assert entry.options["radius"] == 9
+    options_flow = await hass.config_entries.options.async_init(entry.entry_id)
+    assert options_flow["type"] == "form"
+    await asyncio.to_thread(Path(path, "crime_watch_za.json").write_text, "[]")
+    await hass.config_entries.options.async_configure(
+        options_flow["flow_id"], {**entry.options, "import_feed": True}
+    )
+    await hass.async_block_till_done()
+    await entry.runtime_data.async_refresh()
+    assert entry.runtime_data.data["metrics"]["availability"] == "Available"
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    await hass.async_stop(force=True)
+    print("Setup, sensors, device triggers, settings and unload passed")
+
+
+if __name__ == "__main__":
+    with tempfile.TemporaryDirectory() as path:
+        shutil.copytree(
+            "custom_components",
+            Path(path) / "custom_components",
+            ignore=shutil.ignore_patterns("__pycache__"),
+        )
+        asyncio.run(run(path))

@@ -1,0 +1,169 @@
+import { geography, dot, icon, esc } from "./ui.js";
+const point = (a) => [a.lat, a.lon];
+export function draw(card, el, rows, area, overview) {
+  const home = card.data.areas[0],
+    cfg = card.layers,
+    center = area || home;
+  const map = L.map(el, {
+    minZoom: 5,
+    maxZoom: 18,
+    zoomControl: false,
+    scrollWheelZoom: false,
+    preferCanvas: true,
+    attributionControl: false,
+  });
+  card.map = map;
+  L.control.zoom({ position: "topleft" }).addTo(map);
+  L.control.scale({ imperial: false }).addTo(map);
+  L.control
+    .attribution({ prefix: false })
+    .addAttribution(
+      '<a href="https://www.geonames.org/" target="_blank" rel="noopener">GeoNames</a> · Natural Earth',
+    )
+    .addTo(map);
+  const ring = L.circle(point(center), {
+    radius: center.radius * 1000,
+    color: "#36d6b3",
+    dashArray: "7 6",
+    weight: 2,
+    fillOpacity: 0.06,
+    interactive: false,
+  });
+  if (area && cfg.radius) ring.addTo(map);
+  if (card.view) map.setView(card.view.center, card.view.zoom);
+  else if (!area) map.setView([-28.7, 24.5], 5);
+  else
+    map.fitBounds(L.latLng(point(center)).toBounds(center.radius * 2000), {
+      padding: [10, 10],
+      maxZoom: 14,
+    });
+  map.on("moveend", () => {
+    if (card.map !== map || !map._mapPane) return;
+    card.view = { center: map.getCenter(), zoom: map.getZoom() };
+  });
+  const resize = new ResizeObserver(() => map.invalidateSize({ pan: false }));
+  resize.observe(el);
+  map.on("unload", () => resize.disconnect());
+  const notice = (msg) => {
+    const n = card.root.querySelector(".mapnote");
+    if (n) n.textContent = msg;
+  };
+  const base = L.layerGroup();
+  const labels = L.layerGroup();
+  let streets = cfg.streets;
+  function fallback() {
+    streets = false;
+    base.addTo(map);
+    labels.addTo(map);
+  }
+  if (streets) {
+    const layer = L.tileLayer(
+      "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+      {
+        maxZoom: 18,
+        attribution:
+          '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>',
+      },
+    );
+    layer.once("tileerror", () => {
+      if (card.map !== map) return;
+      layer.remove();
+      fallback();
+      notice("Street tiles unavailable · regional map");
+    });
+    layer.addTo(map);
+  } else fallback();
+  geography()
+    .then(([places, geo]) => {
+      if (card.map !== map) return;
+      const render = L.canvas({ pane: "tilePane", padding: 0.25 });
+      for (const [key, style] of Object.entries({
+        admin: {
+          fillColor: "#192f45",
+          fillOpacity: 1,
+          color: "#4b657a",
+          weight: 1,
+        },
+        urban: { fillColor: "#223f54", fillOpacity: 0.95, stroke: false },
+        roads: { color: "#66839a", weight: 1.65, opacity: 0.62, fill: false },
+      }))
+        L.geoJSON(geo[key], {
+          renderer: render,
+          interactive: false,
+          style,
+        }).addTo(base);
+      function label() {
+        if (card.map !== map || !map._mapPane) return;
+        labels.clearLayers();
+        if (streets) return;
+        const used = [],
+          bounds = map.getBounds();
+        for (const [name, , lat, lon, province] of places) {
+          if (province || !bounds.contains([lat, lon])) continue;
+          const p = map.latLngToContainerPoint([lat, lon]);
+          if (
+            used.some(
+              (q) => Math.abs(p.x - q.x) < 105 && Math.abs(p.y - q.y) < 36,
+            )
+          )
+            continue;
+          used.push(p);
+          L.marker([lat, lon], {
+            pane: "shadowPane",
+            interactive: false,
+            keyboard: false,
+            icon: L.divIcon({
+              className: "place",
+              iconSize: [110, 18],
+              html: esc(name),
+            }),
+          }).addTo(labels);
+          if (used.length > 65) break;
+        }
+      }
+      map.on("moveend", label);
+      label();
+    })
+    .catch(() => notice("Local geography unavailable"));
+  if (cfg.heat && rows.length)
+    L.heatLayer(
+      rows.map((r) => [r.lat, r.lon, 0.7]),
+      { radius: 30, blur: 22, maxZoom: 12, minOpacity: 0.35 },
+    ).addTo(map);
+  if (cfg.markers) {
+    const group = L.markerClusterGroup({
+      showCoverageOnHover: false,
+      maxClusterRadius: 44,
+      iconCreateFunction: (g) =>
+        L.divIcon({
+          className: "cluster",
+          html: String(g.getChildCount()),
+          iconSize: [38, 38],
+        }),
+    });
+    group.addLayers(
+      rows.map((r) =>
+        L.marker(point(r), {
+          title: card.data.categories[r.category] + " · " + r.severity,
+          icon: L.divIcon({
+            className: "marker",
+            html: dot(r, card.data.levels),
+            iconSize: [34, 34],
+          }),
+        }).on("click", () => card.detail(r)),
+      ),
+    );
+    group.addTo(map);
+  }
+  if (cfg.home)
+    L.marker(point(home), {
+      title: "Home",
+      zIndexOffset: 900,
+      icon: L.divIcon({
+        className: "home",
+        html: icon("House", 19),
+        iconSize: [32, 32],
+      }),
+    }).addTo(map);
+  if (!overview && card.data.admin) map.on("click", (e) => card.pin(e.latlng));
+}

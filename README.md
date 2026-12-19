@@ -1,0 +1,76 @@
+<p align="center"><img src="custom_components/crime_watch_za/brand/icon.png" width="100" alt="Shield and map pin"></p>
+
+# Crime Watch ZA
+
+[![Validate](https://github.com/skstussy/ha-crime-watch-za/actions/workflows/validate.yml/badge.svg)](https://github.com/skstussy/ha-crime-watch-za/actions/workflows/validate.yml) · [Latest release](https://github.com/skstussy/ha-crime-watch-za/releases/latest)
+
+**A South African neighbourhood watch dashboard for Home Assistant.** Review reports, monitor Home and other areas, and receive alerts even when the dashboard is closed. No YAML, subscription, API key or cloud account is needed for local operation.
+
+[User manual](docs/guide.md) · [Source assessment](docs/sources.md) · [Troubleshooting](docs/troubleshooting.md) · [MIT licence](LICENSE)
+
+![Desktop overview in Cape Town showing explicitly synthetic test reports](docs/overview.png)
+
+[Phone](docs/mobile.png) · [Heatmap](docs/map.png) · [Tablet statistics](docs/statistics.png) · [Light mode](docs/empty.png)
+
+These screenshots show the actual card in a browser test harness. **Synthetic test reports are excluded from the installation.**
+
+## What data will I see?
+
+The integration opens with an empty incident list. An administrator can add local reports immediately. A watch operator with permission can also supply a [structured local file](docs/guide.md#authorised-file-import). The integration does not join groups, log into services, republish headlines or automatically retrieve national incident reports. Coverage depends entirely on your inputs. Use independent judgement and official reporting channels. This is not an emergency service.
+
+All incident reports are labelled unverified. The separate historical comparison uses selected [SAPS provincial rates](https://www.saps.gov.za/services/downloads/2025/2025-2026_-_4th_Quarter_WEB.pdf#page=19) for January–March 2025 and 2026. These never create alerts or map pins.
+
+The map covers Eastern Cape, Free State, Gauteng, KwaZulu-Natal, Limpopo, Mpumalanga, North West, Northern Cape and Western Cape. Search runs locally with 13,534 place and province entries. Street tiles are optional. The bundled regional map is generalised and unsuitable for navigation.
+
+## Install
+
+Use Home Assistant Core 2026.12 or later. Tested with 2026.12.2. Back up your configuration before upgrading.
+
+1. Download and extract [crime-watch-za-v1.0.0.zip](https://github.com/skstussy/ha-crime-watch-za/releases/download/v1.0.0/crime-watch-za-v1.0.0.zip) into your Home Assistant configuration directory. Check that the resulting path is `/config/custom_components/crime_watch_za/manifest.json`. The source ZIP is for development.
+2. Restart Home Assistant. Under **Settings → Devices & services → Add integration**, search for **Crime Watch ZA**. Set your Home radius and notification preferences. Leave file import off unless you have an authorised file.
+3. Refresh the browser or Companion App. Edit a dashboard, choose **Add card → Crime Watch ZA**, then select a theme, starting tab, default period and home marker preference. A wide section or panel view gives the map more space.
+4. Open **My Watch Areas**. Check Home against the location configured in Home Assistant. Choose categories, severity and quiet hours. No manual resource entry is needed.
+
+### HACS custom repository
+
+Add `https://github.com/skstussy/ha-crime-watch-za` under **HACS → Custom repositories** as type **Integration**. Download Crime Watch ZA, restart, then follow steps 2–4. The repository root must contain `hacs.json` and `custom_components/`. HACS support does not imply inclusion in its default catalogue.
+
+## Features
+
+* Six responsive tabs, a visual editor, deep navy and light themes, and a local map with pan, zoom, fullscreen, clustering, heatmap, approximate pins and filters.
+* Eleven incident categories, four severity levels, a 1–100 km radius per area, and up to 25 areas including Home. Distance and bearing always use Home as the origin.
+* Day, week and month charts, rolling comparisons, day of week, time of day, hotspots, and count comparisons for areas with sufficient reports.
+* Home Assistant persistent notifications or a registered Companion App target, plus daily and Monday summaries and unusual activity alerts.
+* Nine sensors and 14 native device triggers on one Crime Watch ZA device. The [guide](docs/guide.md) explains the different time windows and alert rules.
+
+## Privacy
+
+The dashboard defaults to administrators. Enabling shared viewing gives all signed-in HA users access to reports and watch coordinates including Home. Hiding the pin is visual only. Sensors, service calls, events, notification history, backups and Recorder have their own Home Assistant access and retention rules. Avoid private labels. The report model has no description, name or street address field.
+
+## Development
+
+The asynchronous integration lives in `custom_components/crime_watch_za`. A DataUpdateCoordinator schedules imports and summaries. The model handles minimisation, matching, time windows and duplicate suppression. Providers return validated records and cache metadata. Dashboard requests use the authenticated Home Assistant WebSocket connection. The frontend and all runtime JavaScript dependencies ship together. No build is necessary to install.
+
+Use Python 3.14.2+ and Node 24 from the repository root. In an isolated environment run the following commands. The full Core test uses a temporary configuration directory.
+
+```sh
+python -m pip install -r requirements-test.txt
+python -m playwright install chromium --only-shell
+npm ci
+node frontend/build.mjs
+ruff check .
+ruff format --check .
+python -m pytest -q
+python -m tests.core_smoke
+python tests/setup_smoke.py
+python tests/browser.py
+python tools/package.py
+```
+
+On Windows the browser test uses installed Microsoft Edge. The browser test regenerates the labelled screenshots. To update the gazetteer run `python tools/places.py /path/to/ZA.zip`. To update the regional layer, install pyshp 3 and Shapely 2, then run `python tools/geography.py /path/to/folder` with Natural Earth 1:10m cultural files named `roads.zip`, `urban_areas.zip` and `admin_1_states_provinces.zip`. Run `python tools/brand.py` to regenerate the PNGs from the shield SVG.
+
+The validation workflow checks the bundle, lint, tests, archive, HACS and hassfest. For a release, match the manifest version to the resource URL, rebuild and run the tests, then run the packaging script. The versioned installation and source ZIPs plus SHA-256 checksums appear under `dist/`.
+
+## Licensing
+
+Original code and shield artwork are MIT licensed. [Third-party notices](custom_components/crime_watch_za/www/NOTICE.txt) cover Leaflet, Leaflet.markercluster, Leaflet.heat and Lucide. Modified GeoNames data is CC BY 4.0. Natural Earth geography is public domain. See [source notes](docs/sources.md) for attribution and limitations.

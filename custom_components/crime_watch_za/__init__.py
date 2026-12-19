@@ -1,0 +1,108 @@
+"""Crime Watch ZA entry lifecycle and authenticated dashboard API."""
+
+from pathlib import Path
+
+from homeassistant.components import websocket_api
+from homeassistant.components.frontend import add_extra_js_url
+from homeassistant.components.http import StaticPathConfig
+from homeassistant.helpers.storage import Store
+
+from .config_flow import destinations, vol
+from .coordinator import CrimeCoordinator
+from .model import DOMAIN
+
+PATH = "/crime-watch-za-assets"
+
+
+async def async_setup(hass, config):
+    await hass.http.async_register_static_paths(
+        [StaticPathConfig(PATH, str(Path(__file__).parent / "www"), False)]
+    )
+    add_extra_js_url(hass, PATH + "/crime-watch-za.js?v=1.0.0")
+    websocket_api.async_register_command(hass, dashboard)
+    return True
+
+
+async def async_setup_entry(hass, entry):
+    coordinator = CrimeCoordinator(hass, entry)
+    entry.runtime_data = coordinator
+    await coordinator.async_config_entry_first_refresh()
+    # Keep the scheduler alive even if every entity has been disabled.
+    entry.async_on_unload(coordinator.async_add_listener(lambda: None))
+    entry.async_on_unload(entry.add_update_listener(options_changed))
+    await hass.config_entries.async_forward_entry_setups(entry, ["sensor"])
+    hass.data[DOMAIN] = coordinator
+    return True
+
+
+async def options_changed(hass, entry):
+    await entry.runtime_data.async_request_refresh()
+
+
+async def async_unload_entry(hass, entry):
+    if await hass.config_entries.async_unload_platforms(entry, ["sensor"]):
+        hass.data.pop(DOMAIN, None)
+        return True
+    return False
+
+
+async def async_remove_entry(hass, entry):
+    await Store(hass, 1, DOMAIN).async_remove()
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): DOMAIN + "/dashboard",
+        vol.Required("op"): vol.In(
+            ["get", "report", "watch", "delete", "settings", "remove_report"]
+        ),
+        vol.Optional("payload", default={}): dict,
+    }
+)
+@websocket_api.async_response
+async def dashboard(hass, connection, msg):
+    coordinator = hass.data.get(DOMAIN)
+    if not coordinator or not coordinator.last_update_success:
+        connection.send_error(
+            msg["id"],
+            "unavailable",
+            "Crime Watch ZA is unavailable. Check the integration.",
+        )
+        return
+    admin = connection.user.is_admin
+    if not admin and (msg["op"] != "get" or not coordinator.entry.options.get("shared")):
+        connection.send_error(msg["id"], "unauthorized", "Administrator access required.")
+        return
+    if msg["op"] == "get" and msg["payload"].get("revision") == coordinator.revision:
+        connection.send_result(msg["id"], {"unchanged": True})
+        return
+    try:
+        data = (
+            coordinator.data
+            if msg["op"] == "get"
+            else await coordinator.change(msg["op"], msg["payload"])
+        )
+    except (
+        KeyError,
+        TypeError,
+        ValueError,
+        OverflowError,
+        AttributeError,
+        vol.Invalid,
+    ):
+        connection.send_error(
+            msg["id"],
+            "invalid",
+            "Check fields, duplicate reports, area names and times (SAST).",
+        )
+        return
+    connection.send_result(
+        msg["id"],
+        {
+            **data,
+            "admin": admin,
+            "revision": coordinator.revision,
+            "settings": data["settings"] if admin else {},
+            "targets": destinations(hass) if admin else {},
+        },
+    )
