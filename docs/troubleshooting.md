@@ -4,7 +4,7 @@
 
 Confirm Core 2026.12 or later and a single directory named `custom_components/crime_watch_za` directly inside the configuration folder. It must contain manifest.json, the Python files and www. Restart HA after installation. Add the integration before adding its card. A custom integration warning at startup is expected.
 
-Refresh the dashboard after setup. If the card picker is stale, clear the Companion App frontend cache or reload the browser without cache. The integration registers `/crime-watch-za-assets/crime-watch-za.js?v=1.13.0` automatically. Avoid duplicate manual resource entries. Check the browser console and Settings → System → Logs for crime_watch_za errors.
+Refresh the dashboard after setup. If the card picker is stale, clear the Companion App frontend cache or reload the browser without cache. The integration registers `/crime-watch-za-assets/crime-watch-za.js?v=1.14.0` automatically. Avoid duplicate manual resource entries. Check the browser console and Settings → System → Logs for crime_watch_za errors.
 
 ## Monitoring area and community reporting
 
@@ -33,13 +33,15 @@ If a phone is missing, check that its Companion App exposes a notify.mobile_app_
 
 Only administrators can edit. Viewing requires an administrator unless shared viewing is enabled. Sharing includes watch coordinates. Remove sensitive names, location details, credentials, screenshots of home maps and incident information before sharing diagnostics. Include the integration version, HA version, browser and redacted error text.
 
-## Version 1.13.0 checks
+## Version 1.14.0 checks
+
+If **Serious crime** is missing, check that national news is enabled and the card shows the news widget. On narrow screens, expand **Serious crime** under **News mentions**. A dash means no matches were saved and no RSS outlet was available. A zero means the available data had no matches. Some stories only identify a province and cannot be mapped to a local area.
 
 Open **Filters** beside the period to change category, severity or an available report source. If the list looks unexpectedly short, use **Reset filters** and confirm the selected area. News counts refer to publications over 30 days and can differ from the report count for the selected period.
 
 On a narrow dashboard, choose **Map** for Crime Map or **List** for Incidents. For stronger contrast, open the dashboard card editor and choose **Colour theme → High contrast**.
 
-For **Near me**, check that the Companion App tracker is enabled and visible to your HA user. It needs GPS coordinates and a recent update. Refresh location from the phone if the tracker update is stale. A router tracker or zone-only state cannot supply a position. [Near me](guide.md#near-me) only filters existing reports. If several phones have the same name, use the unique entity suffix at the start of the label. If the map remains blank after upgrading, confirm the integration page shows version 1.13.0, then refresh the cached card and verify the resource URL above.
+For **Near me**, check that the Companion App tracker is enabled and visible to your HA user. It needs GPS coordinates and a recent update. Refresh location from the phone if the tracker update is stale. A router tracker or zone-only state cannot supply a position. [Near me](guide.md#near-me) only filters existing reports. If several phones have the same name, use the unique entity suffix at the start of the label. If the map remains blank after upgrading, confirm the integration page shows version 1.14.0, then refresh the cached card and verify the resource URL above.
 
 If the district panel is empty, check `districts.json` and `history.json` in www. Online history requires browser access to raw.githubusercontent.com. A failed check leaves offline totals usable. The card never invents a newer quarter. The local suburb layer needs matching reports and a nearby place.
 
