@@ -9,7 +9,10 @@ import {
   toggle,
   select,
   pairs,
+  stamp,
+  now,
 } from "./ui.js";
+import { illustration, radar } from "./illustrations.js";
 import { inNewsArea, seriousRows, seriousTopics } from "./coverage.js";
 
 export function navigation(active) {
@@ -50,7 +53,7 @@ function histogram(card, rows) {
     if (idx >= 0 && idx < 12) bins[idx]++;
   }
   const max = Math.max(...bins, 1);
-  return `<span class="mini-bars" aria-hidden="true">${bins.map((n) => `<i style="height:${n ? Math.max(10, (100 * n) / max) : 0}%"></i>`).join("")}</span>`;
+  return `<span class="mini-bars" aria-hidden="true">${bins.map((n, i) => `<i style="--i:${i};height:${n ? Math.max(10, (100 * n) / max) : 0}%"></i>`).join("")}</span>`;
 }
 function dial(percent) {
   return `<svg aria-hidden="true" class="dial" viewBox="0 0 44 44"><circle cx="22" cy="22" r="17" fill="none" stroke="currentColor" stroke-width="4" opacity=".17"/><circle cx="22" cy="22" r="17" pathLength="100" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="${percent ? "round" : "butt"}" stroke-dasharray="${percent} 100" transform="rotate(-90 22 22)" /></svg>`;
@@ -97,15 +100,9 @@ export function metrics(card, rows) {
         ? `<span class="bearing" aria-hidden="true" style="transform:rotate(${bearing - 45}deg)">${icon("Navigation", 23)}</span>`
         : "",
     ],
-    [
-      "Target",
-      "Watch areas",
-      card.data.areas.length,
-      "blue",
-      icon("Radar", 44),
-    ],
+    ["Target", "Watch areas", card.data.areas.length, "blue", radar()],
   ];
-  return `<div class="metrics">${values.map(([glyph, title, n, color, art]) => `<section class="${color}"><div><small>${icon(glyph, 16)}${title}</small><b>${n}</b></div><div class="metric-art">${art}</div></section>`).join("")}</div>`;
+  return `<div class="metrics">${values.map(([glyph, title, n, color, art], i) => `<section class="${color}" style="--i:${i}"><div><small>${icon(glyph, 16)}${title}</small><b>${n}</b></div><div class="metric-art">${art}</div></section>`).join("")}</div>`;
 }
 
 // Count publications separately from timed incidents, using the same radius as the news map.
@@ -118,21 +115,80 @@ export function newsSummary(card) {
   const ok = Object.entries(b.feeds).some(
     ([name, v]) => name !== "alerts.live" && v.status === "Available",
   );
-  const chip = (type, label, count, glyph) =>
-    `<button type="button" data-a="${type}" class="mention-action${count ? " matched" : ""}">${icon(glyph)}<span>${label}</span><b>${count || (ok ? 0 : "—")}</b>${icon("ChevronRight", 16)}</button>`;
-  const topics = Object.entries(seriousTopics).map(([id, [, label, glyph]]) => {
+  const chip = (type, label, count, index) =>
+    `<button type="button" data-a="${type}" style="--i:${index}" class="mention-action topic-${type.split(":").pop()}${count ? " matched" : ""}">${illustration(type.split(":").pop())}<span>${label}</span><b>${count || (ok ? 0 : "—")}</b></button>`;
+  const topics = Object.entries(seriousTopics).map(([id, [, label]], index) => {
     const count = seriousRows(card, id).reduce(
       (sum, row) => sum + row.count,
       0,
     );
-    return { count, html: chip("seriousMap:" + id, label, count, glyph) };
+    return { count, html: chip("seriousMap:" + id, label, count, index + 2) };
   });
   const open = card.seriousOpen ?? topics.some((t) => t.count > 0);
   return `<div class="news-summary"><div class="news-heading"><strong>${icon("RadioTower")}<span>News mentions</span></strong><small>Published within 30 days · Unverified</small></div>
- ${chip("bulletinMap", "Break-in mentions", b.breakins.filter(visible).length, "House")}
- ${chip("robberyMap", "Robbery mentions", b.robberies.filter(visible).length, "ShieldAlert")}
+ ${chip("bulletinMap", "Break-in mentions", b.breakins.filter(visible).length, 0)}
+ ${chip("robberyMap", "Robbery mentions", b.robberies.filter(visible).length, 1)}
  <button type="button" class="serious-toggle" data-a="toggleSerious" aria-controls="seriousTopics" aria-expanded="${open}">${icon("ShieldCheck")}<span>Serious crime</span>${icon("ChevronDown", 16)}</button>
  <div id="seriousTopics" class="serious-topics${open ? "" : " folded"}" role="group" aria-label="Serious crime">
  ${topics.map((t) => t.html).join("")}
  <small>Named places only · Home and armed robberies are included in robbery mentions.</small></div></div>`;
+}
+
+// A news mention is never rendered as an incident pin or added to report totals.
+export function latestNews(card) {
+  const b = card.data.briefing;
+  if (
+    !b?.groups ||
+    !b.breakins ||
+    !b.robberies ||
+    card.config.hide_news ||
+    card.active?.paused
+  )
+    return "";
+  const rows = [];
+  for (const [key, [, title]] of Object.entries(seriousTopics)) {
+    for (const g of seriousRows(card, key))
+      rows.push({
+        topic: key,
+        action: "seriousMap:" + key,
+        title,
+        g,
+        time: g.latest,
+      });
+  }
+  for (const [items, topic, title] of [
+    [b.breakins, "bulletinMap", "Break-in mentions"],
+    [b.robberies, "robberyMap", "Robbery mentions"],
+  ]) {
+    for (const g of items) {
+      if (
+        topic === "robberyMap" &&
+        ["Home robbery", "Armed robbery"].includes(g.topic)
+      )
+        continue;
+      if (
+        g.place &&
+        g.published >= now() - 30 * day &&
+        !g.sources.includes("alerts.live") &&
+        inNewsArea(card, g)
+      )
+        rows.push({ topic, action: topic, title, g, time: g.published });
+    }
+  }
+  if (!rows.length) return "";
+  return `<div class="news-recap"><strong>Latest news by place</strong><small>Unverified · Publication time · SAST</small>
+ ${rows
+   .sort((a, b) => b.time - a.time)
+   .slice(0, 3)
+   .map(
+     ({
+       topic,
+       action,
+       title,
+       g,
+       time,
+     }) => `<button type="button" class="news-story topic-${topic}" data-a="${action}">
+ ${illustration(topic)}<span><strong>${title}</strong> · ${esc(g.place)}<small>${esc(g.sources.join(" + "))}</small><small>${stamp(time)}${now() - time > day ? " · <em>Delayed</em>" : ""}</small></span>${icon("ChevronRight", 16)}</button>`,
+   )
+   .join("")}</div>`;
 }

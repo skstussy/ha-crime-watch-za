@@ -20,9 +20,17 @@ import { loadHistory, historyControls, timeline, activity } from "./history.js";
 import { locationArea, locationControls } from "./nearby.js";
 import { onlineSettings, coverage, recordNote } from "./online.js";
 import { draw } from "./map.js";
-import { navigation, filters, metrics, newsSummary } from "./overview.js";
+import {
+  navigation,
+  filters,
+  metrics,
+  newsSummary,
+  latestNews,
+} from "./overview.js";
 import css from "./style.css";
 import layout from "./layout.css";
+import motion from "./motion.css";
+import { skyline } from "./illustrations.js";
 import logo from "./shield.svg";
 import { statistics } from "./stats.js";
 import {
@@ -503,7 +511,7 @@ class CrimeCard extends HTMLElement {
   }
   overview(rows) {
     return `${metrics(this, rows)}${newsSummary(this)}
-  <div class="main ${this.config.layout === "stack" ? "stack" : this.config.layout === "list" ? "list-first" : ""} ${this.config.hide_map ? "no-map" : ""}">${this.config.hide_map ? "" : this.mapPanel(false)}<section class="recent">${title("Recent incidents", btn("tab:2", "View all", "ChevronRight", "link"))}<small>Unverified · ${this.area === "monitoring" ? "distance from centre" : this.nearby ? "distance from phone" : "distance from home"}</small>${this.list(rows, this.config.dense ? 3 : 5)}</section></div>`;
+  <div class="main ${this.config.layout === "stack" ? "stack" : this.config.layout === "list" ? "list-first" : ""} ${this.config.hide_map ? "no-map" : ""}">${this.config.hide_map ? "" : this.mapPanel(false)}<section class="recent">${title("Recent incidents", btn("tab:2", "View all", "ChevronRight", "link"))}<small>Unverified · ${this.area === "monitoring" ? "distance from centre" : this.nearby ? "distance from phone" : "distance from home"}</small>${this.list(rows, this.config.dense ? 3 : 5)}${!rows.length ? latestNews(this) : ""}</section></div>`;
   }
   watches() {
     const { admin, areas } = this.data;
@@ -661,7 +669,7 @@ class CrimeCard extends HTMLElement {
       );
       const timed = this.tab < 4 && !district;
       const reporting = d.admin && !this.nearby && this.area !== "monitoring";
-      content = `<header><div class="brand">${logo}<div><h2>Crime Watch <span>ZA</span></h2><small>Neighbourhood monitoring</small></div></div>
+      content = `<header>${skyline()}<div class="brand">${logo}<div><h2>Crime Watch <span>ZA</span></h2><small>Neighbourhood monitoring</small></div></div>
        <div class="status ${["Available", "Local only"].includes(status) ? "mint" : "amber"}"><i></i>${d.briefing || d.wolf ? "Reports · " : ""}${esc(status)}</div>
        ${reporting ? `<div class="actions">${btn("quick", "Quick report", "Siren")}${btn("report", "Add report", "Plus", "primary")}</div>` : ""}</header>
        ${quick}<output role="status"></output>${navigation(this.tab)}
@@ -709,12 +717,26 @@ class CrimeCard extends HTMLElement {
    ${this.tab === 0 && !this.location?.paused ? breakins(this) + (this.config.hide_news ? "" : briefing(this)) : ""}
    <dialog></dialog>`;
       if (this.config.compact && !this.expanded)
-        content = `<header><div class="brand">${logo}<h3>Crime Watch ZA</h3></div>${btn("expand", "Open", "Expand", "only")}</header>${quick}<output role="status"></output>${activity(this)}<small>${esc(status)} · Unverified · ${this.days} d</small>${this.list(rows, 2)}<dialog></dialog>`;
+        content = `<header>${skyline()}<div class="brand">${logo}<h3>Crime Watch ZA</h3></div>${btn("expand", "Open", "Expand", "only")}</header>${quick}<output role="status"></output>${activity(this)}<small>${esc(status)} · Unverified · ${this.days} d</small>${this.list(rows, 2)}<dialog></dialog>`;
       else if (this.config.compact)
         content = btn("expand", "Collapse", "Shrink") + content;
     } else
       content = `<section>${esc(this.error || "Loading Crime Watch ZA…")} ${btn("retry", "Retry", "RefreshCw")}</section>`;
-    this.root.innerHTML = `<style>${LEAF_CSS}${css}${layout}</style><ha-card class="${this.config.dense ? "dense" : ""} ${this.config.compact && !this.expanded ? "compact" : ""} ${light ? "light" : ""} ${Object.hasOwn(themes, this.config.theme) ? this.config.theme : "auto"} ${this.full ? "full" : ""}" style="${palette(this.config)}"><main>${content}</main></ha-card>`;
+    // Only introduce a new scene on navigation. Polling must not replay entrances.
+    const scene = d
+      ? [
+          this.tab,
+          this.mode,
+          this.area,
+          this.tracker,
+          this.nearRadius,
+          this.full,
+          this.expanded,
+        ].join("|")
+      : "";
+    const entering = scene && scene !== this.visualScene;
+    this.visualScene = scene;
+    this.root.innerHTML = `<style>${LEAF_CSS}${css}${layout}${motion}</style><ha-card class="${entering ? "enter" : ""} ${this.config.dense ? "dense" : ""} ${this.config.compact && !this.expanded ? "compact" : ""} ${light ? "light" : ""} ${Object.hasOwn(themes, this.config.theme) ? this.config.theme : "auto"} ${this.full ? "full" : ""}" style="${palette(this.config)}"><main>${content}</main></ha-card>`;
     localise(this.root, this.af);
     for (const summary of this.root.querySelectorAll("details > summary")) {
       if (openDetails.has(summary.textContent))

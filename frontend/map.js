@@ -33,6 +33,8 @@ export function draw(card, el, rows, area, overview) {
     color: el.closest("ha-card").classList.contains("light")
       ? "#006758"
       : "#52ecbf",
+    renderer: L.svg({ padding: 0.25 }),
+    className: "watch-ring",
     dashArray: "7 6",
     weight: 2,
     fillOpacity: 0.06,
@@ -96,13 +98,13 @@ export function draw(card, el, rows, area, overview) {
       const render = L.canvas({ pane: "tilePane", padding: 0.25 });
       for (const [key, style] of Object.entries({
         admin: {
-          fillColor: light ? "#e8edf3" : "#152c40",
+          fillColor: light ? "#e8edf3" : "#112c42",
           fillOpacity: 1,
           color: "#4b657a",
           weight: 1,
         },
         urban: {
-          fillColor: light ? "#cedbe5" : "#203b4f",
+          fillColor: light ? "#cedbe5" : "#213e55",
           fillOpacity: 0.95,
           stroke: false,
         },
@@ -225,19 +227,43 @@ export function draw(card, el, rows, area, overview) {
             iconSize: [38, 38],
           }),
       });
-      group.addLayers(
-        rows.map((r) =>
-          L.marker(point(r), {
-            title: card.data.categories[r.category] + " · " + r.severity,
-            icon: L.divIcon({
-              className: "marker",
-              html: dot(r, card.data.levels),
-              iconSize: [34, 34],
-            }),
-          }).on("click", () => card.detail(r)),
-        ),
+      const markers = rows.map((r) =>
+        L.marker(point(r), {
+          title: card.data.categories[r.category] + " · " + r.severity,
+          icon: L.divIcon({
+            className: "marker",
+            html: dot(r, card.data.levels),
+            iconSize: [34, 34],
+          }),
+        }).on("click", () => card.detail(r)),
       );
+      group.addLayers(markers);
       group.addTo(events);
+      // A cluster can stand in for several reports. Highlight its visible parent.
+      if (overview) {
+        let activePin;
+        for (const [index, row] of card.root
+          .querySelectorAll(".recent .report")
+          .entries()) {
+          const pin = markers[index];
+          if (!pin) continue;
+          const reset = () => {
+            if (activePin?.row !== row) return;
+            activePin.element.classList.remove("linked-pin");
+            activePin = null;
+          };
+          const locate = () => {
+            activePin?.element.classList.remove("linked-pin");
+            const element = group.getVisibleParent(pin)?.getElement();
+            activePin = element ? { row, element } : null;
+            element?.classList.add("linked-pin");
+          };
+          row.addEventListener("pointerenter", locate);
+          row.addEventListener("focus", locate);
+          row.addEventListener("pointerleave", reset);
+          row.addEventListener("blur", reset);
+        }
+      }
     }
     map.fire("reportschanged");
   };

@@ -1,0 +1,566 @@
+/* The illustration never encodes a map position or the availability of a feed. */
+header {
+  position: relative;
+  isolation: isolate;
+}
+.skyline {
+  position: absolute;
+  inset: -14px 0 -8px;
+  z-index: -1;
+  pointer-events: none;
+  display: flex;
+  justify-content: center;
+  overflow: hidden;
+  color: var(--ink);
+  opacity: 0.86;
+}
+.skyline svg {
+  width: 51%;
+  height: 100%;
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    black 26%,
+    black 70%,
+    transparent
+  );
+}
+header .status {
+  background: var(--panel);
+}
+.brand h2 {
+  letter-spacing: -0.045em;
+}
+.brand small {
+  color: var(--muted);
+}
+nav .chosen {
+  box-shadow: inset 0 -2px var(--ink);
+}
+.metrics section {
+  border-radius: 15px;
+  overflow: hidden;
+  background:
+    radial-gradient(
+      ellipse at top right,
+      color-mix(in srgb, var(--tone) 15%, transparent),
+      transparent 82%
+    ),
+    var(--panel);
+}
+.metrics .metric-art {
+  color: var(--tone);
+}
+.metrics .metric-art svg {
+  opacity: 1;
+}
+.metrics .metric-art .dial {
+  width: 52px;
+  height: 52px;
+}
+.metrics .mini-bars {
+  gap: 3px;
+  border: 0;
+  background: repeating-linear-gradient(
+    90deg,
+    var(--subtle) 0 4px,
+    transparent 4px 7px
+  );
+}
+.metrics .mini-bars i {
+  border-radius: 3px;
+}
+.metrics .bearing {
+  outline: 4px solid color-mix(in srgb, currentColor 11%, transparent);
+  border: 1px solid;
+}
+.metrics .bearing svg {
+  fill: currentColor;
+}
+.recent .report {
+  border-bottom: 1px solid var(--edge);
+  border-radius: 9px;
+  padding-inline: 7px;
+}
+.recent .report:last-child {
+  border-bottom: none;
+}
+.report .badge {
+  flex-shrink: 0;
+}
+#map .leaflet-marker-icon.linked-pin {
+  z-index: 1100 !important;
+  filter: drop-shadow(0 1px 7px #06111e);
+  outline: 3px solid var(--ink);
+  outline-offset: 4px;
+  border-radius: 50%;
+}
+#map .cluster {
+  background: #113653;
+  box-shadow:
+    0 0 0 5px #51e2ba32,
+    0 5px 12px #00122265;
+}
+#map .home {
+  box-shadow:
+    0 0 0 5px #61edc229,
+    0 2px 9px #0004;
+}
+#map .leaflet-tooltip {
+  background: var(--panel);
+  color: var(--txt);
+  border-color: var(--control);
+  box-shadow: 0 3px 12px #0003;
+  border-radius: 9px;
+}
+#map .leaflet-tooltip-top::before {
+  border-top-color: var(--control);
+}
+#map .leaflet-popup-content-wrapper,
+#map .leaflet-popup-tip {
+  background: var(--panel);
+  color: var(--txt);
+}
+#map .leaflet-popup-close-button {
+  color: var(--txt);
+}
+.topic-bulletinMap {
+  --signal: #53dfc4;
+}
+.topic-robberyMap {
+  --signal: #ffc461;
+}
+.topic-murder {
+  --signal: #ff8296;
+}
+.topic-homeRobbery {
+  --signal: #ffab72;
+}
+.topic-kidnapping {
+  --signal: #bc9bff;
+}
+.topic-shooting {
+  --signal: #ff89ca;
+}
+.topic-hijacking {
+  --signal: #75c4ff;
+}
+.topic-armedRobbery {
+  --signal: #ffa178;
+}
+.news-summary {
+  gap: 10px;
+  border-radius: 16px;
+}
+.news-summary .mention-action,
+.news-story {
+  --hue: color-mix(in srgb, var(--signal) 79%, var(--txt));
+  border: 1px solid var(--edge);
+  padding: 9px 12px;
+  position: relative;
+  text-align: left;
+  line-height: 1.2;
+  gap: 9px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--hue) 4%, var(--panel));
+  color: var(--txt);
+}
+.news-summary .mention-action:is(.matched, :hover, :focus-visible) {
+  background: linear-gradient(
+    110deg,
+    color-mix(in srgb, var(--hue) 15%, var(--panel)),
+    color-mix(in srgb, var(--hue) 5%, var(--panel))
+  );
+  border-color: color-mix(in srgb, var(--hue) 52%, var(--edge));
+}
+.news-summary .mention-action b {
+  font-size: 22px;
+  letter-spacing: -0.04em;
+  font-weight: 700;
+  flex: none;
+}
+.news-summary .mention-action.matched b,
+.news-summary .mention-action svg:first-child,
+.news-story svg:first-child {
+  color: var(--hue);
+}
+.news-summary .mention-action svg:first-child,
+.news-story svg:first-child {
+  display: block;
+  width: 33px;
+  height: 33px;
+  flex: none;
+}
+.wash {
+  fill: color-mix(in srgb, currentColor 20%, transparent);
+}
+.light :is(.news-summary .mention-action, .news-story) {
+  --hue: color-mix(in srgb, var(--signal) 42%, var(--txt));
+}
+.contrast :is(.news-summary .mention-action, .news-story) {
+  --hue: var(--txt);
+}
+.news-summary .serious-topics small {
+  color: var(--muted);
+}
+.news-recap {
+  border-top: 1px solid var(--edge);
+  padding-top: 13px;
+}
+.news-recap small {
+  display: block;
+  color: var(--muted);
+  line-height: 1.5;
+  margin-top: 2px;
+  font-weight: 450;
+}
+.news-recap em {
+  font-style: normal;
+  color: var(--amber);
+  font-weight: 650;
+}
+.news-story {
+  width: 100%;
+  margin-top: 9px;
+  justify-content: flex-start;
+  overflow-wrap: anywhere;
+  font-weight: 450;
+}
+.news-story svg:last-child {
+  margin-left: auto;
+  flex: none;
+  color: var(--ink);
+}
+.recent:has(.news-recap) .empty {
+  min-height: 0;
+  padding: 15px 0;
+  gap: 3px;
+}
+.recent:has(.news-recap) .empty-icon {
+  display: none;
+}
+.recent:has(.news-recap) .empty span {
+  max-width: none;
+}
+@container (min-width:1100px) {
+  .news-summary {
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+    align-items: stretch;
+    gap: 8px;
+    padding: 14px;
+  }
+  .news-summary .news-heading {
+    grid-column: 1/-1;
+    display: flex;
+    align-items: center;
+    gap: 13px;
+    flex-wrap: wrap;
+  }
+  .news-summary .news-heading small {
+    margin: 0;
+  }
+  .news-summary .news-heading strong {
+    font-size: 16px;
+  }
+  .news-summary .serious-topics {
+    display: contents;
+  }
+  .news-summary .mention-action {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    grid-template-rows: auto 1fr;
+    gap: 6px 2px;
+    padding: 11px 10px 9px;
+  }
+  .mention-action span {
+    grid-column: 1/-1;
+    grid-row: 2;
+    align-self: start;
+    overflow-wrap: anywhere;
+    font-size: 13px;
+  }
+  .news-summary .mention-action b {
+    font-size: 26px;
+  }
+  .news-summary .mention-action svg:first-child {
+    width: 37px;
+    height: 37px;
+  }
+  .news-summary .serious-topics small {
+    grid-column: 1/-1;
+  }
+}
+@container (min-width:1450px) {
+  .news-summary .mention-action {
+    padding: 12px 16px;
+  }
+  .news-summary .mention-action span {
+    font-size: 14px;
+  }
+  .news-summary .mention-action svg:first-child {
+    width: 43px;
+    height: 43px;
+  }
+  .news-summary .mention-action b {
+    font-size: 30px;
+  }
+}
+@container (max-width:1160px) {
+  .skyline {
+    justify-content: flex-start;
+    padding-left: 23%;
+  }
+  .skyline svg {
+    width: 55%;
+  }
+}
+@container (max-width:850px) {
+  .skyline {
+    display: none;
+  }
+  .news-summary .mention-action {
+    font-size: 13px;
+    gap: 7px;
+    padding: 8px;
+  }
+}
+@container (max-width:700px) {
+  .news-summary {
+    gap: 7px;
+  }
+  .news-summary .mention-action svg:first-child {
+    width: 25px;
+    height: 25px;
+  }
+  .news-summary .mention-action {
+    font-size: 12px;
+    overflow-wrap: anywhere;
+    gap: 5px;
+    padding: 6px;
+  }
+  .news-summary .mention-action b {
+    font-size: 18px;
+  }
+  .news-summary .serious-topics {
+    gap: 7px;
+  }
+  .news-heading strong {
+    font-size: 14px;
+  }
+}
+/* Keep the map in reach on narrow phones and laptop displays. */
+@container (min-width:300px) and (max-width:360px) {
+  .news-summary,
+  .news-summary .serious-topics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .news-summary .mention-action svg:first-child {
+    width: 20px;
+    height: 20px;
+  }
+  .news-summary .mention-action {
+    gap: 3px;
+    padding: 6px 4px;
+  }
+}
+@media (max-height: 950px) {
+  @container (min-width:950px) {
+    main {
+      gap: 11px;
+      padding-block: 16px;
+    }
+    .metrics section {
+      padding-block: 9px;
+    }
+    .metrics b {
+      font-size: 28px;
+      margin-top: 2px;
+    }
+    .news-summary {
+      padding-block: 10px;
+      gap: 6px 8px;
+    }
+    .news-summary .mention-action {
+      padding-block: 7px;
+      gap: 4px;
+    }
+    .news-summary .mention-action svg:first-child {
+      width: 32px;
+      height: 32px;
+    }
+    .main .mapbox,
+    .recent {
+      padding-block: 9px;
+    }
+  }
+}
+.recent .report:is(:focus-visible, :hover) {
+  box-shadow: inset 3px 0 var(--ink);
+  background: color-mix(in srgb, var(--ink) 9%, var(--panel));
+}
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes sweep {
+    from {
+      transform: rotate(-1turn);
+    }
+  }
+  .enter .radar g {
+    transform-origin: 24px 24px;
+    animation: sweep 2.2s cubic-bezier(0.2, 0.6, 0.3, 1) backwards;
+  }
+  @keyframes sketch {
+    0% {
+      stroke-dashoffset: 160;
+      opacity: 0.3;
+    }
+    100% {
+      stroke-dashoffset: 0;
+      opacity: 1;
+    }
+  }
+  .enter .mention-action svg path:not(.wash) {
+    stroke-dasharray: 160;
+    animation: sketch 0.72s ease-out calc(42ms * var(--i, 0)) backwards;
+  }
+  .enter .skyline circle {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: place-pin 0.85s ease-out 0.18s backwards;
+  }
+  .enter .skyline circle:nth-child(even) {
+    animation-delay: 0.52s;
+  }
+
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(9px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+  @keyframes grow {
+    from {
+      transform: scaleY(0);
+    }
+    to {
+      transform: scaleY(1);
+    }
+  }
+  @keyframes draw-dial {
+    from {
+      stroke-dasharray: 0 100;
+    }
+  }
+  @keyframes route {
+    from {
+      stroke-dashoffset: 40;
+    }
+    to {
+      stroke-dashoffset: 0;
+    }
+  }
+  @keyframes beacon {
+    0% {
+      opacity: 0.7;
+      transform: scale(0.82);
+    }
+    100% {
+      opacity: 0;
+      transform: scale(2.9);
+    }
+  }
+  @keyframes place-pin {
+    0% {
+      scale: 0.45;
+      opacity: 0;
+    }
+    70% {
+      scale: 1.14;
+    }
+    100% {
+      scale: 1;
+      opacity: 1;
+    }
+  }
+  @keyframes spread {
+    from {
+      stroke-dashoffset: 78;
+      stroke-opacity: 0;
+      fill-opacity: 0;
+    }
+    to {
+      stroke-dashoffset: 0;
+    }
+  }
+  .enter .link-arc {
+    animation: route 2.8s ease-out;
+  }
+  .enter :is(.metrics section, .mention-action, .report, .news-story),
+  .enter .filters:not(.folded),
+  dialog[open] .line {
+    animation: rise 0.38s cubic-bezier(0.2, 0.8, 0.3, 1) backwards;
+    animation-delay: calc(42ms * var(--i, 0));
+  }
+  .enter .mini-bars i {
+    transform-origin: bottom;
+    animation: grow 0.55s cubic-bezier(0.2, 0.75, 0.2, 1) calc(45ms * var(--i))
+      backwards;
+  }
+  .enter .dial circle:last-child {
+    animation: draw-dial 0.95s ease-out;
+  }
+  .enter .watch-ring {
+    animation: spread 1.5s ease-out;
+  }
+  .enter #map .home::before,
+  #map .linked-pin::before {
+    content: "";
+    pointer-events: none;
+    position: absolute;
+    inset: -2px;
+    border-radius: 50%;
+    border: 2px solid currentColor;
+    opacity: 0;
+    animation: beacon 1.25s ease-out 2;
+  }
+  .enter #map .marker .badge,
+  .enter #map .cluster,
+  .enter #map .leaflet-tooltip {
+    animation: place-pin 0.45s ease-out;
+  }
+  .mention-action,
+  .report,
+  .news-story,
+  nav button,
+  .actions button,
+  .report .badge,
+  .mention-action svg {
+    transition:
+      transform 0.17s ease-out,
+      border-color 0.17s ease-out,
+      background-color 0.17s ease-out,
+      box-shadow 0.17s ease-out;
+  }
+  .mention-action:active,
+  .news-story:active {
+    transform: scale(0.975);
+  }
+  @media (hover: hover) {
+    .mention-action:hover,
+    .news-story:hover,
+    .actions button:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 4px 12px #0002;
+    }
+    .mention-action:hover svg:first-child,
+    .report:hover .badge {
+      transform: scale(1.12) rotate(-4deg);
+    }
+    .report:hover {
+      transform: translateX(2px);
+    }
+  }
+}

@@ -89,6 +89,10 @@ The dashboard separates two kinds of information.
 
 The selected watch limits results to its categories and radius. **All reports** removes both limits. Severity selects one level for viewing. It does not change alert thresholds. The last update is the last saved local submission or successful source update, including an unchanged file or online check. Times use South African Standard Time (UTC+2).
 
+Hover over a recent incident or focus it with the keyboard to highlight its visible map marker or cluster. The dashboard follows your device’s **Reduce Motion** preference. The skyline is decorative and uses no location data.
+
+When no timed reports match, **Latest news by place** shows up to three matching news entries from the past 30 days. Each shows the source and publication time in SAST. **Delayed** means the publication is over a day old. Selecting an entry opens its topic on the news map. These entries do not increase incident counts or trigger additional alerts.
+
 **Serious crime** adds shortcuts for murder, home invasion / robbery, kidnapping, shooting, hijacking and armed robbery. On small screens the group opens automatically when there are matches. Tap a count to see the corresponding **News by place** filter. Each count covers mentions tied to named places in the selected area or phone radius. **All reports** shows national results. The map counts places, so several mentions can share one circle. Ambiguous places may be counted but remain unmapped.
 
 The reader groups home invasions with home robberies. Home and armed robberies also appear in the broader robbery count. Avoid adding the figures together. Murder, kidnapping, shooting and hijacking use current RSS snapshots of publications from the last 30 days. Stories can leave a feed earlier. Headlines may describe earlier events, investigations or court proceedings. These shortcuts do not create incident reports or send new alerts.

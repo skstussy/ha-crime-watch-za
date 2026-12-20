@@ -277,12 +277,12 @@ export const contextButtons = (card) => {
 // The backend retains robbery articles individually. Other topics are
 // deduplicated groups, each of which can represent multiple publications.
 export const seriousTopics = {
-  murder: ["Murder", "Murder", "TriangleAlert"],
-  homeRobbery: ["Home robbery", "Home invasion / robbery", "House"],
-  kidnapping: ["Kidnapping", "Kidnapping", "Search"],
-  shooting: ["Shooting", "Shooting", "Crosshair"],
-  hijacking: ["Hijacking", "Hijacking", "Car"],
-  armedRobbery: ["Armed robbery", "Armed robbery", "Siren"],
+  murder: ["Murder", "Murder"],
+  homeRobbery: ["Home robbery", "Home invasion / robbery"],
+  kidnapping: ["Kidnapping", "Kidnapping"],
+  shooting: ["Shooting", "Shooting"],
+  hijacking: ["Hijacking", "Hijacking"],
+  armedRobbery: ["Armed robbery", "Armed robbery"],
 };
 
 const seriousFilters = Object.fromEntries(

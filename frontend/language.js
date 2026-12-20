@@ -13,6 +13,8 @@ Filters|Filters
 Report filters|Verslagfilters
 Back to watch|Terug na waggebied
 News mentions|Nuusverwysings
+Latest news by place|Jongste nuus per plek
+Publication time|Publikasietyd
 Published within 30 days|Binne 30 dae gepubliseer
 Timed reports|Verslae met tyd
 Report details|Verslagbesonderhede

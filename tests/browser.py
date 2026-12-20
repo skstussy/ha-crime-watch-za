@@ -97,6 +97,17 @@ with sync_playwright() as pw:
         page.locator('[data-a="' + a + '"]').first.click(timeout=3000)
 
     snap("overview")
+    assert page.locator(".skyline svg").count() == 1
+    page.locator(".recent .report").first.hover()
+    assert page.locator("#map .linked-pin").count() == 1
+    page.locator(".recent .report").nth(1).focus()
+    assert page.locator("#map .linked-pin").count() == 1
+    page.locator(".recent .report").nth(1).blur()
+    page.emulate_media(reduced_motion="reduce")
+    assert page.locator(".watch-ring").evaluate("el=>getComputedStyle(el).animationName") == "none"
+    page.emulate_media(reduced_motion="no-preference")
+    page.mouse.move(0, 0)
+    assert not page.locator("#map .linked-pin").count()
     assert page.get_by_role("combobox", name="Watch", exact=True).count() == 1
     assert page.get_by_role("combobox", name="Period", exact=True).count() == 1
     page.set_viewport_size({"width": 390, "height": 844})
@@ -424,6 +435,11 @@ with sync_playwright() as pw:
         document.querySelector("crime-watch-za").render()
     }""")
     assert page.locator(".news-summary > .mention-action b").all_inner_texts() == ["2", "1"]
+    assert page.locator(".news-summary .mention-action svg").count() == 8
+    assert page.locator(".news-recap .news-story").count() == 3
+    assert "Publication time" in page.locator(".news-recap").inner_text()
+    assert page.locator(".news-story").first.get_attribute("data-a") == "bulletinMap"
+    assert not page.locator("ha-card.enter").count()
     serious = page.locator("#seriousTopics")
     assert serious.locator("b").all_inner_texts() == ["0"] * 6
     assert area.locator("option:checked").inner_text().startswith("10 km · Sandton")
