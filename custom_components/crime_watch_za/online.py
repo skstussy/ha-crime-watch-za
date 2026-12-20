@@ -73,7 +73,7 @@ async def download(url, etag, *, types=JSON_TYPES, params=None, sia=None):
     headers = {
         "Accept": ", ".join(types),
         "Accept-Encoding": "identity",
-        "User-Agent": "CrimeWatchZA/1.8 (+https://github.com/skstussy/ha-crime-watch-za)",
+        "User-Agent": "CrimeWatchZA/1.10 (+https://github.com/skstussy/ha-crime-watch-za)",
     }
     if etag:
         headers["If-None-Match"] = etag

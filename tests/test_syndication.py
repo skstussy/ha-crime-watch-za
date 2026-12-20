@@ -152,9 +152,9 @@ def test_legacy_scan_restarts_without_dropping_mentions(monkeypatch):
         result = (await provider.refresh(True, None, NOW, state))["briefing"]
         assert result["breakins"][0]["place"] == "Bellville"
         assert result["scans"][b.CRIME]["page"] == 1
-        assert len(result["scans"]) == 7
+        assert len(result["scans"]) == len(b.ARCHIVES) == 14
         count = http.await_count
-        for minute in range(1, 8):
+        for minute in range(1, len(b.ARCHIVES) + 1):
             await provider.refresh(True, None, NOW + minute * 60, state)
             assert http.await_count == count + minute
         assert all(s["page"] == 2 for s in state["news_window"]["scans"].values())

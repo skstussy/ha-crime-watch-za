@@ -135,3 +135,33 @@ Use the optional reader only for personal, non-commercial monitoring in accordan
 ### Remaining gaps
 
 Public sources have reporting gaps. A neighbourhood watch may accept private submissions without offering an authorised incident export. Private messaging, closed groups and dispatch logs remain outside the reader.
+
+## National feed check in 1.10.0
+
+Fifteen more RSS feeds bring the reader to 50. The first five sources below, The Witness and the existing TygerBurger feed now support bounded checks of older pages. Home Assistant checks the latest feed pages hourly and reads at most one additional archive page per minute across all publishers.
+
+* [Marshall Security](https://marshallsecurity.co.za/feed/)
+* [Northglen News](https://www.citizen.co.za/north-glen-news/feed/)
+* [Bloemfontein Courant](https://www.bloemfonteincourant.co.za/feed/)
+* [Limpopo Chronicle](https://www.limpopochronicle.co.za/feed/)
+* [Taung Daily News](https://taungdailynews.com/feed/)
+* [The Witness](https://witness.co.za/feed/)
+* [People's Post](https://novanews.co.za/peoplespost/feed/)
+* [PE Express](https://novanews.co.za/peexpress/feed/)
+* [NoordkaapBulletin](https://novanews.co.za/noordkaapbulletin/feed/)
+* [Northern News](https://northernnews.co.za/rss/)
+* [Atlantic Sun](https://atlanticsun.co.za/rss/)
+* [Athlone News](https://athlonenews.co.za/rss/)
+* [Plainsman](https://plainsman.co.za/rss/)
+* [Constantiaberg Bulletin](https://constantiabergbulletin.co.za/rss/)
+* [The Star](https://thestar.co.za/rss/)
+
+These public RSS endpoints responded without registration, a paid plan or an API key. Use the optional reader for personal, non-commercial monitoring subject to each publisher’s conditions. See [Caxton’s terms](https://www.citizen.co.za/terms-and-conditions/) and [Independent Media’s RSS conditions](https://capetimes.co.za/ct-terms-and-conditions/). There is no licence here to republish stories. The reader never fetches the linked article, private group messages or dispatch records.
+
+[Marshall Security](https://marshallsecurity.co.za/category/press-releases/) and [Northglen News](https://www.citizen.co.za/north-glen-news/news-headlines/local-news/2026/12/17/alert-virginia-residents-help-foil-housebreaking-suspects/) illustrate how two publishers can cover the same event under different headlines. Different headlines can count separately. A matching suburb without a unique centre stays off the map. The date panels use only supported bulletin fields. The time an article was published cannot establish the day of a break-in.
+
+The [GDELT DOC API](https://blog.gdeltproject.org/gdelt-doc-2-0-api-debuts/) returned no usable recent South African break-in items in a national keyword check. It was left out. The [SAPS newsroom](https://www.saps.gov.za/newsroom/newsroom.php) publishes selected statements. No open, continuously updated national case feed with usable locations was verified.
+
+A development scan on **20 December 2026** connected to all **50 RSS feeds** and screened **2,889 entries** before deduplication. It found **21 named break-in mentions**, six with an explicit bulletin date. Twelve of 14 archives reached the 30-day cutoff. Rekord reached the page limit and The Witness had a failed page pending retry. The earlier 35-feed scan found 13 named mentions and six explicit dates. Both are snapshots. Rotation, duplicate coverage and incomplete archives prevent direct comparisons of incident rates.
+
+To check locally, run the [benchmark](#checking-coverage). It now reports exact break-in name matches separately from other centres inside the selected radius. It also counts dated mentions, possible residential mentions and exact robbery mentions. The public release includes no local benchmark results.

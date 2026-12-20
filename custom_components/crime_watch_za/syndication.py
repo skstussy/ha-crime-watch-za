@@ -18,7 +18,7 @@ AREA = re.compile(
     r"^[^()]{1,135}\((Howick|Hilton|Merrivale|Cedara)(?:\s+[–—-]\s+([^()]{1,50}))?\)", re.I
 )
 STORY = re.compile(
-    r"\b(?:break[-‑– ]?ins?|house[- ]?break\w*|burgl\w+|huisbra\w+|inbra\w+|ingebreek|broken into|broke into)\b",
+    r"\b(?:forced|forcible|in gebreek|break[-‑– ]?ins?|house[- ]?break\w*|burgl\w+|huisbra\w+|inbra\w+|ingebreek|broken into|broke into)\b",
     re.I,
 )
 OMIT = re.compile(

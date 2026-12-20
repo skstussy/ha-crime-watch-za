@@ -125,11 +125,11 @@ def test_restart_and_archive(monkeypatch):
         c = b.Briefing()
         first = (await c.refresh(True, None, NOW, state))["briefing"]
         assert not first["breakins"] and first["scan"]["page"] == 1
-        assert len(b.PROVINCIAL) == 9 and len(b.RSS) == 35
+        assert len(b.PROVINCIAL) == 9 and len(b.RSS) == 50
         await c.refresh(True, None, NOW + 59, state)
-        assert http.await_count == 36
+        assert http.await_count == 51
         second = (await c.refresh(True, None, NOW + 60, state))["briefing"]
-        assert http.await_count == 37 and second["scan"]["page"] == 2
+        assert http.await_count == 52 and second["scan"]["page"] == 2
         (result,) = second["breakins"]
         assert (
             result["centre"]["lat"] < 0 and result["place"] == "Bellville" and "key" not in result

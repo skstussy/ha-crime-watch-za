@@ -231,21 +231,21 @@ async def run(path):
         "custom_components.crime_watch_za.briefing.download", side_effect=publications
     ) as http:
         context = await entry.runtime_data.change("settings", {"news": True})
-        assert len(context["briefing"]["feeds"]) == 36
-        assert context["briefing"]["review"]["area_items"] == 35
+        assert len(context["briefing"]["feeds"]) == 51
+        assert context["briefing"]["review"]["area_items"] == 50
         (hit,) = context["briefing"]["breakins"]
-        assert hit["place"] == "Bellville" and hit["residential"] and len(hit["sources"]) == 35
+        assert hit["place"] == "Bellville" and hit["residential"] and len(hit["sources"]) == 50
         assert "confidential" not in str(entry.runtime_data.state["news_window"])
         (group,) = context["briefing"]["groups"]
         assert group["place"] == "Bellville" and group["count"] == 1 and group["residential"]
         assert "confidential" not in str(context) and "briefing" not in entry.runtime_data.state
         assert context["reports"] == local["reports"] and context["metrics"] == local["metrics"]
         await entry.runtime_data.async_refresh()
-        assert http.await_count == 36 and len(pushes) == 1
+        assert http.await_count == 51 and len(pushes) == 1
         changed = await entry.runtime_data.change(
             "monitoring", {"place": "Kimberley, Northern Cape", "radius": 10}
         )
-        assert changed["briefing"]["review"]["area_items"] == 0 and http.await_count == 36
+        assert changed["briefing"]["review"]["area_items"] == 0 and http.await_count == 51
         assert changed["briefing"]["breakins"] == context["briefing"]["breakins"]
         cleared = await entry.runtime_data.change("monitoring", {"clear": True})
         assert cleared["monitoring"] is None and "monitoring" not in entry.runtime_data.state

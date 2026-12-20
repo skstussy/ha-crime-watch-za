@@ -14,7 +14,17 @@
 
 All screenshots use a local test harness with simulated locations, reports and devices. **Synthetic test reports are excluded from the installation.**
 
-## New in 1.9.0
+## New in 1.10.0
+
+**More local reporting.** The optional news reader checks 50 public RSS feeds across all nine provinces and looks back through 14 of them. It now includes Marshall Security and more community papers. Existing news users receive the new feeds automatically after updating. [Sources and live test results](docs/sources.md#national-feed-check-in-1100)
+
+**Which mentions are recent?** Open **Overview → Local break-in check → Local bulletin dates** to see the past 7 and 30 days for the selected place and nearby centres. A recent story can concern an older case. Undated mentions remain separate. The reader recognises more English and Afrikaans forced-entry wording and filters out additional advice and tool references.
+
+**Separate robbery mentions** keeps matching reports visible after they leave the latest news feed. Robbery reports never count as break-ins.
+
+RSS requests contain no monitoring area or GPS data. News is unverified and never triggers a phone alert. A blank local list can mean no publisher covered the incident.
+
+## Features introduced in 1.9.0
 
 **Choose your monitoring area.** In **My Watch Areas → Set monitoring area**, search offline for a town or suburb, select its province and set a radius of 1–100 km. Check exact place matches separately from nearby mentions. [Setup and privacy](docs/guide.md#monitoring-area) · [Simulated example](docs/breakins.png)
 
@@ -62,7 +72,7 @@ Fresh installations start with online sources disabled. Upgrades retain existing
 
 There is no hosted national inbox or preconfigured operator in this release. The portal starts empty on loopback. Only an operator with permission can enable a partner feed. Community reports are unverified and display only. A blank map may indicate missing coverage.
 
-Install **crime-watch-za-v1.9.0.zip** in Home Assistant or update with HACS, restart Core and refresh the dashboard. The [separate operator ZIP](https://github.com/skstussy/ha-crime-watch-za/releases/download/v1.9.0/cwza-network-v1.9.0.zip) runs independently on a computer with Python 3.14. Keep it outside Home Assistant.
+Install **crime-watch-za-v1.10.0.zip** in Home Assistant or update with HACS, restart Core and refresh the dashboard. The [separate operator ZIP](https://github.com/skstussy/ha-crime-watch-za/releases/download/v1.10.0/cwza-network-v1.10.0.zip) runs independently on a computer with Python 3.14. Keep it outside Home Assistant.
 
 ## New in 1.2.0
 
@@ -112,7 +122,7 @@ The map covers Eastern Cape, Free State, Gauteng, KwaZulu-Natal, Limpopo, Mpumal
 
 Use Home Assistant Core 2026.12 or later. Tested with 2026.12.2. Back up your configuration before upgrading.
 
-1. Download and extract [crime-watch-za-v1.9.0.zip](https://github.com/skstussy/ha-crime-watch-za/releases/download/v1.9.0/crime-watch-za-v1.9.0.zip) into your Home Assistant configuration directory. Check that the resulting path is `/config/custom_components/crime_watch_za/manifest.json`. The source ZIP is for development.
+1. Download and extract [crime-watch-za-v1.10.0.zip](https://github.com/skstussy/ha-crime-watch-za/releases/download/v1.10.0/crime-watch-za-v1.10.0.zip) into your Home Assistant configuration directory. Check that the resulting path is `/config/custom_components/crime_watch_za/manifest.json`. The source ZIP is for development.
 2. Restart Home Assistant. Under **Settings → Devices & services → Add integration**, search for **Crime Watch ZA**. Set your Home radius and notification preferences. Leave file import off unless you have an authorised file.
 3. Refresh the browser or Companion App. Edit a dashboard, choose **Add card → Crime Watch ZA**, then select a theme, starting tab, default period and home marker preference. A wide section or panel view gives the map more space.
 4. Open **My Watch Areas**. Check Home against the location configured in Home Assistant. Choose categories, severity and quiet hours. No manual resource entry is needed.

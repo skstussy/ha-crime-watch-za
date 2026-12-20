@@ -3,6 +3,21 @@ import { cellToBoundary, isValidCell, cellToLatLng } from "h3-js";
 import { esc, pairs, select, stamp, toggle, now, day } from "./ui.js";
 
 const links = {
+  "Marshall Security": "https://marshallsecurity.co.za/",
+  "Northglen News": "https://www.citizen.co.za/north-glen-news/",
+  "Bloemfontein Courant": "https://www.bloemfonteincourant.co.za/",
+  "Limpopo Chronicle": "https://www.limpopochronicle.co.za/",
+  "Taung Daily News": "https://taungdailynews.com/",
+  "The Witness": "https://witness.co.za/",
+  "People's Post": "https://novanews.co.za/peoplespost/",
+  "PE Express": "https://novanews.co.za/peexpress/",
+  NoordkaapBulletin: "https://novanews.co.za/noordkaapbulletin/",
+  "Northern News": "https://northernnews.co.za/",
+  "Atlantic Sun": "https://atlanticsun.co.za/",
+  "Athlone News": "https://athlonenews.co.za/",
+  Plainsman: "https://plainsman.co.za/",
+  "Constantiaberg Bulletin": "https://constantiabergbulletin.co.za/",
+  "The Star": "https://thestar.co.za/",
   "Cape Argus": "https://capeargus.co.za/",
   "Cape Times": "https://capetimes.co.za/",
   "Weekend Argus": "https://weekendargus.co.za/",
@@ -68,8 +83,8 @@ export function contextSettings(data) {
   return `<section class="online">
  <h3>Regional monitoring</h3>
  ${toggle("news", "National news and regional alerts", data.settings.news)}
- <small>35 RSS feeds · Knight Security Solutions · Blue Security · Cape Argus · Cape Times · Weekend Argus · Daily Voice · eNCA · Rekord · Lowvelder · Zululand Observer · Fidelity Services Group · Accidents.co.za Crime, Robbery, Assault and Murder · Cape Town News · IOL (all nine provincial feeds) · TimesLIVE · SAnews · IOL · IOL Crime &amp; Courts · The Citizen · Gov.za · Table Talk · TygerBurger · Cape Town ETC and News · <a href="https://alerts.live/" target="_blank" rel="noopener noreferrer">Data: alerts.live</a> · Hourly · Personal non-commercial use only</small>
- <small>Up to 30 days of named break-in mentions are retained locally. Turn off to clear. Public place centres only. No news alerts.</small>
+ <small>50 RSS feeds · All nine provinces · National and local news, police coverage and security bulletins · <a href="https://alerts.live/" target="_blank" rel="noopener noreferrer">Data: alerts.live</a> · Hourly · Personal non-commercial use only</small>
+ <small>Up to 30 days of named break-in and robbery mentions are retained locally. Turn off to clear. Public place centres only. No news alerts.</small>
  <label>Authorised public RSS URL<input name="rss_url" type="url" maxlength="512" placeholder="https://example.org/feed/" value="${esc(data.settings.rss_url || "")}"></label>
  <small>Only use approved HTTPS feeds without credentials or queries. Changing the URL or aliases rebuilds the mention index.</small>
  <label>Alternate place names<input name="aliases" maxlength="320" placeholder="Joziburg=Johannesburg" value="${esc(data.settings.aliases || "")}"></label>

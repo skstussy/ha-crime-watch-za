@@ -1,4 +1,4 @@
-"""Bounded local index of public break-in mentions, independent of HA incident data."""
+"""Bounded local indexes of public break-in and robbery mentions, independent of HA incident data."""
 
 import hashlib
 import json
@@ -16,6 +16,9 @@ BLUE = "Blue Security"
 MAX_PAGES = 18
 LIMIT = 500
 BURGLARY = (
+    r"(?:forced (?:their |his |her )?(?:way|entry) into|gained (?:forced |forcible )entry (?:to|into)) "
+    r"(?:(?:a|an|the|his|her|their) )?(?:residential |private |family )?(?:house|home|flat|apartment|residence)|"
+    r"by (?:n |die )?(?:huis|woning|woonhuis) in gebreek|"
     r"housebreak(?:ings?|ers?)|house breaking|breakins?|break ins|"
     r"break in (?:at|near|overnight|outside|in|reported|suspect|attempt|spree|wave|incident|response)|"
     r"break in (?:[a-z]+ ){1,3}(?:home|house|apartment)|"
@@ -36,6 +39,10 @@ EXCLUDE = re.compile(
     r"\b(?:no (?:reported )?(?:breakins?|burglaries|housebreakings?|burglary|housebreaking)|"
     r"(?:prevent|avoid|tips (?:for|to)|prevention of) (?:home |house |residential )?(?:breakins?|burglaries|housebreakings?|burglary|housebreaking)|"
     r"no (?:residential|house|home) breakins?|no burglaries|no housebreakings?|"
+    r"how to (?:protect|secure)|holiday (?:safety|security)|home security tips|"
+    r"preventing (?:home |house |residential )?(?:breakins?|housebreakings?|burglaries|burglary)|"
+    r"no (?:forced entry|reported (?:house|home|residential) breakins?)|"
+    r"no (?:signs?|evidence) of (?:a )?break in|"
     r"crime stats|crime trends report|home protection tips|safety tips|prevention tips|burglary rates?|"
     r"no (?:evidence|signs?) of (?:a )?(?:breakin|burglary|forced entry)|"
     r"crime statistics|burglary statistics|breakin prevention|geen (?:huisbrake|inbrake|huisbraak|inbraak)|wenke teen inbrake|inbraakvoorkoming|burglar alarms?|how to stop breakins|burglary prevention)\b"
@@ -46,6 +53,8 @@ MONTHS = (
 
 
 def is_break(text):
+    # A reference to tools alone need not describe a break-in.
+    text = re.sub(r"\b(?:housebreaking|breakin|burglary) (?:tools?|implements?)\b", "", text)
     return bool(BREAK.search(text)) and not VEHICLE.search(text) and not EXCLUDE.search(text)
 
 
@@ -121,7 +130,7 @@ def update_window(previous, incoming, now):
     return sorted(rows.values(), key=lambda i: -i["published"])[:LIMIT]
 
 
-def display(rows):
+def display(rows, *, robbery=False):
     """Merge syndication copies without sending hashes or reader locations to the card."""
     grouped = {}
     results = []
@@ -132,9 +141,11 @@ def display(rows):
             if item["source"] not in row["sources"]:
                 row["sources"].append(item["source"])
             continue
-        row = {
-            key: item[key] for key in ("published", "area", "place", "residential", "reported_day")
-        }
+        row = {key: item[key] for key in ("published", "area", "place")}
+        if robbery:
+            row["topic"] = item["topic"]
+        else:
+            row.update(residential=item["residential"], reported_day=item["reported_day"])
         point = centres().get((item["place"], item["area"]))
         if point:
             row["centre"] = dict(zip(("lat", "lon"), point, strict=True))

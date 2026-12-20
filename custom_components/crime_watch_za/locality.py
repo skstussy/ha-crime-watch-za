@@ -50,6 +50,10 @@ def gazetteer():
                 "london",
                 "washington",
                 "national",
+                "location",
+                "content",
+                "south africa",
+                "virginia",
                 "central",
                 "justice",
                 "the police",
@@ -103,7 +107,7 @@ def indexed(text, regions):
     index = gazetteer()
     for i, t in enumerate(tokens):
         if t in {"in", "near", "outside", "at", "around", "by", "naby", "buite", "omgewing"}:
-            for size in (4, 3, 2, 1):
+            for size in range(min(4, len(tokens) - i - 1), 0, -1):
                 found = index.get(" ".join(tokens[i + 1 : i + 1 + size]))
                 if found:
                     matches = found if not regions else [p for p in found if p[0] in regions]
@@ -117,6 +121,17 @@ def locate(text, source=""):
     """Keep unresolved or contradictory place mentions out of the area layer."""
     regions = {p for p, pattern in REGION_PATTERNS.items() if pattern.search(text)}
     names = {ALIASES[m.group()] for m in NAMES.finditer(text)}
+    # The offline index lists only the Free State town. Local Durban publishers
+    # also cover a suburb of the same name. Never plot it at the other town.
+    if re.search(r"\bvirginia\b", text):
+        if re.search(r"\bvirginia (?:road|circle|street|airport|school|avenue|drive)\b", text):
+            return "Unspecified", None
+        if source in {"Marshall Security", "Northglen News"} or regions == {"KwaZulu-Natal"}:
+            names.add(("KwaZulu-Natal", "Virginia"))
+        elif regions == {"Free State"}:
+            names.add(("Free State", "Virginia"))
+        else:
+            return "Unspecified", None
     if source and (not names or names == {("Western Cape", "Cape Town")}):
         names.update(indexed(text, regions))
     regions.update(p for p, _ in names)
@@ -135,6 +150,12 @@ def locate(text, source=""):
             source
             in {
                 "Table Talk",
+                "Northern News",
+                "Atlantic Sun",
+                "Athlone News",
+                "Plainsman",
+                "Constantiaberg Bulletin",
+                "People's Post",
                 "Cape Argus",
                 "Weekend Argus",
                 "Cape Times",
@@ -158,7 +179,13 @@ def locate(text, source=""):
         )
     ):
         return "Unspecified", None
-    if area == "KwaZulu-Natal" and "Kloof" in places:
+    if area == "KwaZulu-Natal" and places & {
+        "Kloof",
+        "Durban North",
+        "Virginia",
+        "Montclair",
+        "Umhlanga",
+    }:
         places.discard("Durban")
     if area == "Gauteng" and "Doornpoort" in places:
         places.discard("Pretoria")

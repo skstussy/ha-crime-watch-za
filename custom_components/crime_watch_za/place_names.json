@@ -6,6 +6,7 @@
   ],
   "Free State": [
     "Bloemfontein",
+    "Ficksburg",
     "Welkom"
   ],
   "Gauteng": [
@@ -18,6 +19,9 @@
   ],
   "KwaZulu-Natal": [
     "Durban",
+    "Durban North",
+    "Montclair",
+    "Umhlanga",
     "Pietermaritzburg",
     "Kloof"
   ],
@@ -40,6 +44,7 @@
   ],
   "Western Cape": [
     "Barrydale",
+    "Durbanville",
     "Cape Town|Kaapstad",
     "Stellenbosch",
     "Paarl",

@@ -77,16 +77,16 @@ function review(b, area) {
   return `<small>Latest feed and archive checks · ${Number(r.entries)} qualifying entries before deduplication · ${Number(r.area_items || 0)} containing “${esc(area.name)}” across all topics. ${r.institution ? `${Number(r.institution)} include a college, school, hospital or estate name. ` : ""}Name counts build as feeds refresh and may include unrelated places.</small>
  <small>Archives at 30-day cutoff · ${Number(r.completed)}/${Number(r.archives)}. Public feeds can miss local incidents.</small>`;
 }
-function recentDay(h) {
+function recentDay(h, days = 30) {
   return (
     h.reported_day &&
-    h.reported_day >= stamp(now() - 29 * day).slice(0, 10) &&
+    h.reported_day >= stamp(now() - (days - 1) * day).slice(0, 10) &&
     h.reported_day <= stamp(now()).slice(0, 10)
   );
 }
 function evidence(rows) {
   if (!rows.length) return "";
-  return `<div class="source-info"><strong>${rows.filter(recentDay).length} with a reported date in the last 30 days</strong>${button("bulletinMap", "Map break-in mentions", "Map", "link")}</div>`;
+  return `<div class="source-info"><strong>${rows.filter((h) => recentDay(h)).length} with a reported date in the last 30 days</strong>${button("bulletinMap", "Map break-in mentions", "Map", "link")}</div>`;
 }
 function mentions(rows) {
   return `<div class="scroll">${rows.map((h) => `<div class="digest"><b>${esc(h.place)} · ${esc(h.area)}</b><span>${h.residential ? "Possible residential" : "Property type unclear or non-residential"}</span><small>${esc(h.sources.join(" + "))} · Published ${stamp(h.published)} SAST · ${h.reported_day ? "Reported date " + esc(h.reported_day) : "Occurrence date unknown"}</small></div>`).join("")}</div>`;
@@ -116,6 +116,19 @@ export function breakins(card) {
   ${hits.length ? mentions(hits) : "<small>Local reports may be missing. No conclusion about safety is possible.</small>"}
   </details></section>`;
 }
+function localDates(hits, nearby, available) {
+  const local = [...hits, ...nearby];
+  if (!available && !local.length)
+    return "<small>Local date check unavailable</small>";
+  const dated = local
+    .filter((h) => recentDay(h))
+    .sort((a, b) => b.reported_day.localeCompare(a.reported_day));
+  const week = dated.filter((h) => recentDay(h, 7)).length;
+  const unknown = local.filter((h) => !h.reported_day).length;
+  return `<details class="local-dates"><summary>Local bulletin dates · ${week} in 7 days · ${dated.length} in 30 days</summary>
+  <small>Selected place and nearby centres combined · SAST calendar days · ${unknown} without a date · ${local.length - unknown - dated.length} outside 30 days. A bulletin date may refer to a response or investigation. These unverified mentions do not establish when a break-in occurred.</small>
+  ${dated.length ? mentions(dated) : "<small>No matching dated bulletins. Check the publication lists below for undated mentions.</small>"}</details>`;
+}
 export function areaCoverage(data) {
   const b = data.briefing,
     area = data.monitoring;
@@ -134,6 +147,7 @@ export function areaCoverage(data) {
     local
       .filter((g) => g.topic === "Housebreaking")
       .map((g) => ({ ...g, published: g.latest }));
+  const robberies = (b.robberies || []).filter((h) => exact(h) || inside(h));
   const hits = items.filter(exact);
   const nearby = items.filter((h) => !exact(h) && inside(h));
   const count = (rows) =>
@@ -145,11 +159,19 @@ export function areaCoverage(data) {
   <div class="source-info"><b>${count(hits)} · Break-in mentions</b><span>${count(hits.filter((h) => h.residential))} · Possible residential</span><span>${available}/${outlets.length} · RSS feeds available</span></div>
   ${available < outlets.length ? "<small>Unavailable sources may show cached results.</small>" : ""}
   <small>${hits.length ? "Latest mention · " + stamp(hits[0].published) + " SAST" : "Local break-ins may be missing from public news."} Individual cases cannot be inferred from these counts.</small>
+  ${localDates(hits, nearby, available)}
   ${review(b, area)}
   ${scanNote(b)}
   ${evidence(hits)}
   ${hits.length ? mentions(hits) : ""}
   <details><summary>Other places within ${Number(area.radius)} km · ${count(nearby)} ${count(nearby) === 1 ? "mention" : "mentions"}</summary><small>Separate from exact matches · Distance to public place centres</small>${mentions(nearby)}</details>
+  ${
+    b.robberies
+      ? `<details class="local-robberies"><summary>Separate robbery mentions · ${count(robberies)}</summary>
+  <small>Robbery, armed robbery and home robbery · Published in the last 30 days · Unverified · Occurrence date unknown. Excluded from break-in counts and alerts. Stories may overlap the current news list.</small>
+  <div class="scroll">${robberies.map((h) => `<div class="digest"><b>${esc(h.place)} · ${esc(h.topic)}</b><small>${exact(h) ? "Selected place" : "Nearby centre"} · ${esc(h.sources.join(" + "))} · Published ${stamp(h.published)} SAST</small></div>`).join("")}</div></details>`
+      : ""
+  }
   ${local.length ? `<details><summary>Area news · All topics</summary><div class="scroll">${local.map((g) => `<p>${esc(g.place)} · ${esc(g.topic)} × ${Number(g.count)}<small>${esc(g.sources.join(" + "))} · ${stamp(g.latest)} SAST</small></p>`).join("")}</div></details>` : ""}</div>`;
 }
 export function datedRows(card) {

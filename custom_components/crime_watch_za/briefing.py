@@ -7,6 +7,7 @@ import json
 import re
 from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
+from urllib.parse import urlsplit
 from xml.etree import ElementTree as ET
 
 import aiohttp
@@ -36,6 +37,21 @@ RSS = {
     CRIME: "https://www.accidents.co.za/category/crime/feed/",
     "Cape Town News": "https://ctnews.co.za/category/crime-safety/feed/",
     **PROVINCIAL,
+    "Marshall Security": "https://marshallsecurity.co.za/feed/",
+    "Northglen News": "https://www.citizen.co.za/north-glen-news/feed/",
+    "Bloemfontein Courant": "https://www.bloemfonteincourant.co.za/feed/",
+    "Limpopo Chronicle": "https://www.limpopochronicle.co.za/feed/",
+    "Taung Daily News": "https://taungdailynews.com/feed/",
+    "The Witness": "https://witness.co.za/feed/",
+    "People's Post": "https://novanews.co.za/peoplespost/feed/",
+    "PE Express": "https://novanews.co.za/peexpress/feed/",
+    "NoordkaapBulletin": "https://novanews.co.za/noordkaapbulletin/feed/",
+    "Northern News": "https://northernnews.co.za/rss/",
+    "Atlantic Sun": "https://atlanticsun.co.za/rss/",
+    "Athlone News": "https://athlonenews.co.za/rss/",
+    "Plainsman": "https://plainsman.co.za/rss/",
+    "Constantiaberg Bulletin": "https://constantiabergbulletin.co.za/rss/",
+    "The Star": "https://thestar.co.za/rss/",
     "Cape Argus": "https://capeargus.co.za/rss/",
     "Cape Times": "https://capetimes.co.za/rss/",
     "Weekend Argus": "https://weekendargus.co.za/rss/",
@@ -70,8 +86,15 @@ ARCHIVES = (
     BLUE,
     "Rekord",
     "Zululand Observer",
+    "Marshall Security",
+    "Northglen News",
+    "Bloemfontein Courant",
+    "Limpopo Chronicle",
+    "Taung Daily News",
+    "TygerBurger",
+    "The Witness",
 )
-PAGE_LIMITS = {"Cape Town ETC News": 45, "Rekord": 20}
+PAGE_LIMITS = {"Cape Town ETC News": 45, "Rekord": 20, "TygerBurger": 65, "The Witness": 55}
 QUERY = {KNIGHT: {"format": "feed", "type": "rss"}}
 ALERTS = "alerts.live"
 SIA = "Community Wolf"
@@ -132,7 +155,9 @@ def latest_publication(items, now):
     return latest
 
 
-def news(body, now, source="", meta=None, matches=None, substitutions=None, monitored=""):
+def news(
+    body, now, source="", meta=None, matches=None, substitutions=None, monitored="", robberies=None
+):
     """Keep topic, coarse region, publication time and transient hashed matching tokens."""
     check(len(body) <= 1024 * 1024)
     text = body.decode("utf-8-sig")
@@ -224,6 +249,32 @@ def news(body, now, source="", meta=None, matches=None, substitutions=None, moni
                 area, place = locate(title + " " + summary, source)
                 if hit:
                     area, place = hit["area"], hit["place"]
+                # Keep robbery evidence separate, even when the report refers to a home.
+                # Require place and topic in the same headline or lead.
+                if (
+                    robberies is not None
+                    and place
+                    and topic in {"Robbery", "Home robbery", "Armed robbery"}
+                    and not re.search(
+                        r"\b(?:no (?:reported )?robberies|crime statistics|safety tips|robbery prevention)\b",
+                        title + " " + summary,
+                    )
+                    and any(
+                        re.search(rf"\b(?:{TOPICS[topic]})\b", part)
+                        and locate(part, source) == (area, place)
+                        for part in (title, summary)
+                    )
+                ):
+                    robberies.append(
+                        dict(
+                            key=hashlib.sha256(title.encode()).hexdigest(),
+                            area=area,
+                            place=place,
+                            topic=topic,
+                            source=source,
+                            published=int(dt.timestamp()),
+                        )
+                    )
                 home = topic == "Housebreaking" and residential(title + " " + summary)
                 if hit:
                     home = hit["residential"]
@@ -284,6 +335,7 @@ async def fetch(name, now, cache, wolf, url="", substitutions=None, monitored=""
     interval = DAY if name == SIA else 3600
     try:
         hits = []
+        robberies = []
         etag = cache.get("etag")
         meta = dict(cache.get("meta", {}))
         if name == SIA:
@@ -309,12 +361,21 @@ async def fetch(name, now, cache, wolf, url="", substitutions=None, monitored=""
             )
             if body is None:
                 rows, hits = cache["rows"], cache.get("hits", [])
+                robberies = cache.get("robberies", [])
             else:
                 meta = {}
                 rows = await asyncio.to_thread(
-                    news, body, now, name, meta, hits, substitutions, monitored
+                    news, body, now, name, meta, hits, substitutions, monitored, robberies
                 )
-        return dict(rows=rows, hits=hits, etag=tag, checked=now, next=now + interval, meta=meta)
+        return dict(
+            rows=rows,
+            hits=hits,
+            robberies=robberies,
+            etag=tag,
+            checked=now,
+            next=now + interval,
+            meta=meta,
+        )
     except ProviderAccessError as exc:
         return dict(next=now + DAY, failures=1, reason=str(exc), checked=cache.get("checked"))
     except FAILURES:
@@ -393,7 +454,9 @@ def summarise(cache, now):
     }
 
 
-async def backfill(scan, now, first, source=CRIME, substitutions=None, monitored=""):
+async def backfill(
+    scan, now, first, source=CRIME, substitutions=None, monitored="", robberies=None
+):
     """One extra public RSS page per minute at most. Never block the latest page on history."""
     if not first.get("checked") or first.get("failures"):
         return scan, []
@@ -401,17 +464,21 @@ async def backfill(scan, now, first, source=CRIME, substitutions=None, monitored
         return dict(page=1, status="Scanning", next=now + 60, started=now), []
     if scan["status"] != "Scanning" or now < scan["next"] or first["checked"] == now:
         return scan, []
-    return await read_history_page(scan, now, source, substitutions, monitored)
+    return await read_history_page(scan, now, source, substitutions, monitored, robberies)
 
 
-async def read_history_page(scan, now, source=CRIME, substitutions=None, monitored=""):
+async def read_history_page(
+    scan, now, source=CRIME, substitutions=None, monitored="", robberies=None
+):
     """Only numbered pages on the allowlisted feeds are eligible."""
     check(source in ARCHIVES and 1 <= scan["page"] < PAGE_LIMITS.get(source, MAX_PAGES))
     page = scan["page"] + 1
     try:
         body, _ = await download(RSS[source], None, types=XML, params={"paged": page})
         meta, matches = {}, []
-        await asyncio.to_thread(news, body, now, source, meta, matches, substitutions, monitored)
+        await asyncio.to_thread(
+            news, body, now, source, meta, matches, substitutions, monitored, robberies
+        )
         oldest = meta.get("oldest")
         if not meta["items"]:
             status = "End of feed"
@@ -501,43 +568,25 @@ class Briefing:
                 ):
                     self.cache[name] = {**item, "next": now}
         # Keep each publisher's concurrency bounded even when HA starts cold.
-        iol = asyncio.Semaphore(2)
-        accidents = asyncio.Semaphore(2)
-        citizen = asyncio.Semaphore(2)
+        limits = {}
 
         async def read(name):
-            limit = (
-                iol
-                if name.startswith("IOL")
-                else accidents
-                if name.startswith("Accidents.co.za")
-                else citizen
-                if "www.citizen.co.za/" in RSS.get(name, "")
-                else None
-            )
-            if limit:
-                try:
-                    async with asyncio.timeout(18), limit:
-                        return await fetch(
-                            name,
-                            now,
-                            self.cache.get(name, {}),
-                            wolf,
-                            url if name == CUSTOM else "",
-                            substitutions,
-                            monitored,
-                        )
-                except TimeoutError:
-                    return unavailable(self.cache.get(name, {}), name, now, 3600)
-            return await fetch(
-                name,
-                now,
-                self.cache.get(name, {}),
-                wolf,
-                url if name == CUSTOM else "",
-                substitutions,
-                monitored,
-            )
+            address = url if name == CUSTOM else RSS.get(name, "")
+            host = urlsplit(address).hostname or name
+            limit = limits.setdefault(host, asyncio.Semaphore(2))
+            try:
+                async with asyncio.timeout(18), limit:
+                    return await fetch(
+                        name,
+                        now,
+                        self.cache.get(name, {}),
+                        wolf,
+                        url if name == CUSTOM else "",
+                        substitutions,
+                        monitored,
+                    )
+            except TimeoutError:
+                return unavailable(self.cache.get(name, {}), name, now, 3600)
 
         values = await asyncio.gather(*(read(n) for n in names))
         self.cache = dict(zip(names, values, strict=True))
@@ -553,10 +602,11 @@ class Briefing:
             # Re-read old archive pages once after upgrading the parser. Keep retained mentions.
             scans = (
                 dict(previous.get("scans", {}))
-                if previous.get("parser") == 3 and previous.get("area_name") == monitored
+                if previous.get("parser") == 4 and previous.get("area_name") == monitored
                 else {}
             )
             incoming = []
+            robberies = []
             # Round robin by oldest due time. One extra request per minute globally.
             busy = now - previous.get("paged", 0) < 60
             paged = previous.get("paged", 0)
@@ -565,7 +615,7 @@ class Briefing:
                 if busy and old:
                     continue
                 current, hits = await backfill(
-                    old, now, self.cache[name], name, substitutions, monitored
+                    old, now, self.cache[name], name, substitutions, monitored, robberies
                 )
                 scans[name] = current
                 if old and old != current and current.get("started") != now:
@@ -576,17 +626,21 @@ class Briefing:
             for source in self.cache.values():
                 if source.get("checked") == now:
                     incoming.extend(source.get("hits", []))
+                    robberies.extend(source.get("robberies", []))
+            robbery_rows = update_window(previous.get("robberies", []), robberies, now)
             rows = update_window(previous.get("rows", []), incoming, now)
             state["news_window"] = {
                 "scan": scan,
                 "rows": rows,
+                "robberies": robbery_rows,
                 "scans": scans,
-                "parser": 3,
+                "parser": 4,
                 "area_name": monitored,
                 "config": fingerprint,
                 "paged": paged,
             }
             digest["breakins"] = await asyncio.to_thread(display, rows)
+            digest["robberies"] = await asyncio.to_thread(display, robbery_rows, robbery=True)
             digest["scan"] = scan
             digest["scans"] = scans
             digest["review"] = coverage(digest["feeds"], scans)

@@ -368,6 +368,7 @@ with sync_playwright() as pw:
         b.scan={page:3,status:"Scanning"}
         b.review={entries:50,area_items:2,institution:1,archives:7,completed:3}
         const hit={area:"Gauteng",place:"Sandton",published:Math.floor(Date.now()/1000)-86400,residential:true,centre:{lat:-26.104,lon:28.054},sources:["Accidents.co.za Crime"]}
+        b.robberies=[{...hit,topic:"Robbery"},{...hit,place:"Out of range",centre:{lat:-30,lon:30},topic:"Armed robbery"}]
         b.breakins=[{...hit,reported_day:new Date(Date.now()-86400000).toISOString().slice(0,10)},{...hit,place:"Hurlingham",centre:{lat:-26.1077,lon:28.0344},residential:false},
             {...hit,place:"Other locality",centre:null,residential:false}]
         b.groups=[]
@@ -377,6 +378,19 @@ with sync_playwright() as pw:
     panel = page.locator(".benchmark")
     assert "1 · Break-in mentions" in panel.inner_text()
     assert "1 · Possible residential" in panel.inner_text()
+    separate = panel.locator(".local-robberies")
+    assert "Separate robbery mentions · 1" in separate.inner_text()
+    separate.locator("summary").click()
+    assert (
+        "Sandton · Robbery" in separate.inner_text() and "Out of range" not in separate.inner_text()
+    )
+    separate.locator("summary").click()
+    dates = panel.locator(".local-dates")
+    assert "1 in 7 days · 1 in 30 days" in dates.inner_text()
+    dates.locator("summary").click()
+    assert "1 without a date" in dates.inner_text() and "Sandton" in dates.inner_text()
+    assert "Hurlingham" not in dates.inner_text()
+    dates.locator("summary").click()
     assert "Reported date" in panel.inner_text() and "3 pages" in panel.inner_text()
     assert "50 qualifying entries" in panel.inner_text() and "3/7" in panel.inner_text()
     assert "1 with a reported date" in panel.inner_text()
@@ -394,7 +408,7 @@ with sync_playwright() as pw:
         document.querySelector("crime-watch-za").render()
     }""")
     assert "Sandton, Gauteng" in panel.inner_text()
-    page.locator(".benchmark summary").click()
+    panel.locator("summary").filter(has_text="Other places within").click()
     assert "Occurrence date unknown" in panel.inner_text()
     snap("breakins")
     click("bulletinMap")

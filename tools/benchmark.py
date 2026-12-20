@@ -21,6 +21,32 @@ from custom_components.crime_watch_za.model import DAY, SAST, distance
 from custom_components.crime_watch_za.online import FORGE, add_online, update_online
 
 
+def local_mentions(hits, centre, radius, start, today):
+    """Separate exact matches and other public place centres like the dashboard."""
+    if not centre:
+        return dict.fromkeys(
+            (
+                "area_break_in_mentions",
+                "other_nearby_mentions",
+                "local_reported_days",
+                "local_residential",
+            )
+        )
+    exact = [h for h in hits if f"{h['place']}, {h['area']}" == centre["place"]]
+    nearby = [
+        h
+        for h in hits
+        if h not in exact and h.get("centre") and distance(centre, h["centre"]) <= radius
+    ]
+    local = exact + nearby
+    return dict(
+        area_break_in_mentions=len(exact),
+        other_nearby_mentions=len(nearby),
+        local_reported_days=sum(start <= (h.get("reported_day") or "") <= today for h in local),
+        local_residential=sum(bool(h["residential"]) for h in local),
+    )
+
+
 async def benchmark(now, centre=None, radius=5):
     state = {}
     monitored = centre["place"].rsplit(", ", 1)[0] if centre else ""
@@ -38,19 +64,23 @@ async def benchmark(now, centre=None, radius=5):
 
     async def archive(sources):
         rows = []
+        robberies = []
         for source in sources:
             scan = context["briefing"]["scans"][source]
             for _ in range(PAGE_LIMITS.get(source, MAX_PAGES) - 1):
                 if scan.get("status") != "Scanning" or scan.get("failures"):
                     break
                 await asyncio.sleep(1)
-                scan, incoming = await read_history_page(scan, now, source, monitored=monitored)
+                scan, incoming = await read_history_page(
+                    scan, now, source, monitored=monitored, robberies=robberies
+                )
                 rows.extend(incoming)
             context["briefing"]["scans"][source] = scan
-        return rows
+        return rows, robberies
 
     window = state["news_window"]
-    for incoming in await asyncio.gather(*(archive(group) for group in hosts.values())):
+    for incoming, robberies in await asyncio.gather(*(archive(group) for group in hosts.values())):
+        window["robberies"] = update_window(window["robberies"], robberies, now)
         window["rows"] = update_window(window["rows"], incoming, now)
     context["briefing"]["breakins"] = display(window["rows"])
     data = dict(reports=[], feed={}, sensor={}, metrics={})
@@ -63,11 +93,8 @@ async def benchmark(now, centre=None, radius=5):
     sources = digest["feeds"]
     groups = [g for g in digest["groups"] if ALERTS not in g["sources"]]
 
-    def selected(hit):
-        return bool(centre and f"{hit['place']}, {hit['area']}" == centre["place"])
-
     hits = digest["breakins"]
-    nearby_news = [h for h in hits if selected(h)]
+    robbery_rows = display(window["robberies"], robbery=True)
     nearby = [
         r
         for r in data["reports"] + dated
@@ -92,8 +119,14 @@ async def benchmark(now, centre=None, radius=5):
         place_mentions=sum(g["count"] for g in groups if g["place"]),
         review=coverage(sources, digest["scans"]),
         public_places=[(h["place"], h["area"], h["reported_day"], h["sources"]) for h in hits],
-        area_break_in_mentions=len(nearby_news) if centre else None,
+        **local_mentions(hits, centre, radius, start, today.isoformat()),
         named_break_in_mentions=len(hits),
+        named_robbery_mentions=len(robbery_rows),
+        area_robbery_mentions=sum(
+            f"{h['place']}, {h['area']}" == centre["place"] for h in robbery_rows
+        )
+        if centre
+        else None,
         archive=digest["scans"],
         explicit_days=sum(bool(h["reported_day"]) for h in hits),
         forge_status=forge["status"],
