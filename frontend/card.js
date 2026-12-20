@@ -187,6 +187,7 @@ class CrimeCard extends HTMLElement {
           "newsArea",
           "dateDays",
           "newsTopic",
+          "newsScope",
           "historyShade",
           "compareDistrict",
           "area",
@@ -817,9 +818,17 @@ class CrimeCard extends HTMLElement {
         this.frame = 24;
         this.limit = 40;
         break;
+      case "bulletinMap":
+        this.newsScope = "breakins";
+        this.mode = "news";
+        this.tab = 1;
+        this.view = null;
+        this.frame = 24;
+        break;
       case "newsMap":
       case "datedMap":
         this.tab = 1;
+        this.newsScope = "all";
         this.mode = a === "newsMap" ? "news" : "dates";
         this.view = null;
         this.frame = 24;

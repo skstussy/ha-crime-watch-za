@@ -14,14 +14,21 @@
 
 These screenshots show the actual card in a browser test harness. **Synthetic test reports are excluded from the installation.**
 
-## New in 1.7.0
+## New in 1.8.0
+
+* **35 public RSS feeds and seven archives.** The existing national news switch adds regional newspapers and public security bulletins. No key, subscription or messaging group is required. Use for personal non-commercial monitoring.
+* **Dated break-in bulletins.** The reader recognises supported security report formats, separates entries in a multi-event bulletin and checks text supplied inside RSS for place names missing from short headlines.
+* **News map filters.** Choose all break-in mentions, those with an explicit recent date or possible residential mentions. [Synthetic map example](docs/bulletin-map.png)
+* **Parklands coverage.** The panel shows how many entries mention the name, whether they include institution names and which archives reached the 30-day cutoff. The wider 25 km list stays separate from Parklands totals.
+
+The [live coverage check](docs/sources.md#parklands-benchmark-in-180) found **no recent Parklands break-in report**. Both raw name matches were about Parklands College. Public reporting gaps remain. [How to check coverage](docs/guide.md#checking-local-coverage)
+
+## Features introduced in 1.7.0
 
 * **Home Assistant · Native** follows the dashboard’s theme. New cards use it by default. For a card saved with Deep navy, edit the card and change **Colour theme**. Light, Midnight black and Custom colours are also available. [Native theme preview](docs/native.png)
 * **25 built-in public RSS feeds** and alerts.live include all nine IOL provincial sections, Fidelity Services Group and dedicated crime categories. The existing news switch carries over. Four feeds support bounded history checks. Overview separates connectivity, publication age and local mentions.
 * **Near me** can remember a phone and radius on this browser. Separate opt-in background GPS monitoring for local reports works with the card closed. No phone location is sent to publishers. [Setup and privacy](docs/guide.md#near-me)
 * **Map and statistics** add layer controls, a combined timeline, district comparisons, rolling 12-month counts and a residential burglary heatmap. The latest fixed provincial comparison covers July–September 2026. The district archive ends in September 2025.
-
-The [live coverage check](docs/sources.md#parklands-benchmark-in-170) found two named break-in stories outside Parklands and none in Parklands on 20 December 2026. Public feeds miss local cases. [How to check coverage](docs/guide.md#checking-local-coverage) · [Synthetic mobile example](docs/breakins.png)
 
 ## Features introduced in 1.5.0
 
@@ -53,7 +60,7 @@ Fresh installations start with online sources disabled. Upgrades retain existing
 
 There is no hosted national inbox or connected Parklands operator in this release. The portal starts empty on loopback. Only an operator with permission can enable a partner feed. Community reports are unverified and display only. A blank map may indicate missing coverage.
 
-Install **crime-watch-za-v1.7.0.zip** in Home Assistant or update with HACS, restart Core and refresh the dashboard. The [separate operator ZIP](https://github.com/skstussy/ha-crime-watch-za/releases/download/v1.6.0/cwza-network-v1.7.0.zip) runs independently on a computer with Python 3.14. Keep it outside Home Assistant.
+Install **crime-watch-za-v1.8.0.zip** in Home Assistant or update with HACS, restart Core and refresh the dashboard. The [separate operator ZIP](https://github.com/skstussy/ha-crime-watch-za/releases/download/v1.8.0/cwza-network-v1.8.0.zip) runs independently on a computer with Python 3.14. Keep it outside Home Assistant.
 
 [Parklands pilot screenshot with synthetic test reports](docs/network.png) · [Portal screenshot with a synthetic test entry](docs/portal.png)
 
@@ -105,7 +112,7 @@ The map covers Eastern Cape, Free State, Gauteng, KwaZulu-Natal, Limpopo, Mpumal
 
 Use Home Assistant Core 2026.12 or later. Tested with 2026.12.2. Back up your configuration before upgrading.
 
-1. Download and extract [crime-watch-za-v1.7.0.zip](https://github.com/skstussy/ha-crime-watch-za/releases/download/v1.6.0/crime-watch-za-v1.7.0.zip) into your Home Assistant configuration directory. Check that the resulting path is `/config/custom_components/crime_watch_za/manifest.json`. The source ZIP is for development.
+1. Download and extract [crime-watch-za-v1.8.0.zip](https://github.com/skstussy/ha-crime-watch-za/releases/download/v1.8.0/crime-watch-za-v1.8.0.zip) into your Home Assistant configuration directory. Check that the resulting path is `/config/custom_components/crime_watch_za/manifest.json`. The source ZIP is for development.
 2. Restart Home Assistant. Under **Settings → Devices & services → Add integration**, search for **Crime Watch ZA**. Set your Home radius and notification preferences. Leave file import off unless you have an authorised file.
 3. Refresh the browser or Companion App. Edit a dashboard, choose **Add card → Crime Watch ZA**, then select a theme, starting tab, default period and home marker preference. A wide section or panel view gives the map more space.
 4. Open **My Watch Areas**. Check Home against the location configured in Home Assistant. Choose categories, severity and quiet hours. No manual resource entry is needed.

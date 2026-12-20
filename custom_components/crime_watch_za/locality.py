@@ -9,13 +9,25 @@ from pathlib import Path
 PLACES = {
     "Eastern Cape": ("Gqeberha|Port Elizabeth", "East London", "Mthatha"),
     "Free State": ("Bloemfontein", "Welkom"),
-    "Gauteng": ("Johannesburg|Joburg|Jo burg", "Pretoria", "Sandton", "Soweto", "Meyersdal"),
-    "KwaZulu-Natal": ("Durban", "Pietermaritzburg"),
+    "Gauteng": (
+        "Doornpoort",
+        "Johannesburg|Joburg|Jo burg",
+        "Pretoria",
+        "Sandton",
+        "Soweto",
+        "Meyersdal",
+    ),
+    "KwaZulu-Natal": (
+        "Durban",
+        "Pietermaritzburg",
+        "Kloof",
+    ),
     "Limpopo": ("Polokwane", "Tzaneen"),
     "Mpumalanga": ("Mbombela|Nelspruit", "Emalahleni|Witbank"),
     "Northern Cape": ("Kimberley", "Upington"),
     "North West": ("Rustenburg", "Mahikeng|Mafikeng", "Potchefstroom"),
     "Western Cape": (
+        "Barrydale",
         "Cape Town|Kaapstad",
         "Stellenbosch",
         "Paarl",
@@ -163,6 +175,10 @@ def locate(text, source=""):
             source
             in {
                 "Table Talk",
+                "Cape Argus",
+                "Weekend Argus",
+                "Cape Times",
+                "Daily Voice",
                 "Cape Town ETC",
                 "Cape Town ETC News",
                 "TygerBurger",
@@ -174,6 +190,18 @@ def locate(text, source=""):
         ):
             return "Unspecified", None
         places.discard("Cape Town")
+    if (
+        area == "KwaZulu-Natal"
+        and "Kloof" in places
+        and not (
+            source == "Blue Security" or "Durban" in places or REGION_PATTERNS[area].search(text)
+        )
+    ):
+        return "Unspecified", None
+    if area == "KwaZulu-Natal" and "Kloof" in places:
+        places.discard("Durban")
+    if area == "Gauteng" and "Doornpoort" in places:
+        places.discard("Pretoria")
     if area == "Western Cape" and "Monte Vista" in places:
         places.discard("Cape Town")
     return area, next(iter(places)) if len(places) == 1 else None

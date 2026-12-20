@@ -4,8 +4,16 @@ import asyncio
 import json
 import time
 from datetime import datetime, timedelta
+from urllib.parse import urlsplit
 
-from custom_components.crime_watch_za.briefing import ALERTS, Briefing, read_history_page
+from custom_components.crime_watch_za.briefing import (
+    ALERTS,
+    PAGE_LIMITS,
+    RSS,
+    Briefing,
+    coverage,
+    read_history_page,
+)
 from custom_components.crime_watch_za.bulletins import MAX_PAGES, display, update_window
 from custom_components.crime_watch_za.model import DAY, SAST, distance
 from custom_components.crime_watch_za.online import FORGE, add_online, update_online
@@ -19,16 +27,27 @@ async def benchmark(now):
         provider.refresh(True, None, now),
     )
     # Advance only the page schedule while keeping the publication cutoff fixed.
-    for source, scan in context["briefing"]["scans"].items():
-        for _ in range(MAX_PAGES - 1):
-            if scan.get("status") != "Scanning" or scan.get("failures"):
-                break
-            await asyncio.sleep(1)
-            window = provider.memory["news_window"]
-            scan, incoming = await read_history_page(scan, now, source)
-            window["rows"] = update_window(window["rows"], incoming, now)
+    hosts = {}
+    for name in context["briefing"]["scans"]:
+        hosts.setdefault(urlsplit(RSS[name]).hostname, []).append(name)
+
+    async def archive(sources):
+        rows = []
+        for source in sources:
+            scan = context["briefing"]["scans"][source]
+            for _ in range(PAGE_LIMITS.get(source, MAX_PAGES) - 1):
+                if scan.get("status") != "Scanning" or scan.get("failures"):
+                    break
+                await asyncio.sleep(1)
+                scan, incoming = await read_history_page(scan, now, source)
+                rows.extend(incoming)
             context["briefing"]["scans"][source] = scan
-            context["briefing"]["breakins"] = display(window["rows"])
+        return rows
+
+    window = provider.memory["news_window"]
+    for incoming in await asyncio.gather(*(archive(group) for group in hosts.values())):
+        window["rows"] = update_window(window["rows"], incoming, now)
+    context["briefing"]["breakins"] = display(window["rows"])
     data = dict(reports=[], feed={}, sensor={}, metrics={})
     add_online(data, state, now)
     forge = data["online"][FORGE]
@@ -68,7 +87,9 @@ async def benchmark(now):
         ),
         topics_after_dedup=sum(g["count"] for g in groups),
         place_mentions=sum(g["count"] for g in groups if g["place"]),
-        parklands_title_or_description_items=sum(
+        review=coverage(sources, digest["scans"]),
+        public_places=[(h["place"], h["area"], h["reported_day"], h["sources"]) for h in hits],
+        parklands_title_description_or_body_items=sum(
             s.get("parklands_items", 0) for s in sources.values()
         )
         + sum(scan.get("parklands_items", 0) for scan in digest["scans"].values()),

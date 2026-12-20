@@ -199,16 +199,16 @@ async def run(path):
         "custom_components.crime_watch_za.briefing.download", side_effect=publications
     ) as http:
         context = await entry.runtime_data.change("settings", {"news": True})
-        assert len(context["briefing"]["feeds"]) == 26
+        assert len(context["briefing"]["feeds"]) == 36
         (hit,) = context["briefing"]["breakins"]
-        assert hit["place"] == "Parklands" and hit["residential"] and len(hit["sources"]) == 25
+        assert hit["place"] == "Parklands" and hit["residential"] and len(hit["sources"]) == 35
         assert "confidential" not in str(entry.runtime_data.state["news_window"])
         (group,) = context["briefing"]["groups"]
         assert group["place"] == "Parklands" and group["count"] == 1 and group["residential"]
         assert "confidential" not in str(context) and "briefing" not in entry.runtime_data.state
         assert context["reports"] == local["reports"] and context["metrics"] == local["metrics"]
         await entry.runtime_data.async_refresh()
-        assert http.await_count == 26 and len(pushes) == 1
+        assert http.await_count == 36 and len(pushes) == 1
         assert "briefing" not in await entry.runtime_data.change("settings", {"news": False})
         assert "news_window" not in entry.runtime_data.state
     # Exercise admin-only events with real Core service routing and duplicate suppression.

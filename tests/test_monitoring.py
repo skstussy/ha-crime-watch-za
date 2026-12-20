@@ -51,7 +51,7 @@ def test_summary_privacy_and_time_window():
     )
     meta = {}
     rows = news.news(data, T, "Table Talk", meta)
-    assert meta == dict(items=1, published=T - 28 * DAY, parklands_items=1)
+    assert meta == dict(items=1, recent=1, published=T - 28 * DAY, parklands_items=1)
     cache = {"Table Talk": {"rows": rows, "next": T + 3600, "checked": T, "meta": meta}}
     out = news.summarise(cache, T)
     assert out["groups"][0]["residential"] and out["groups"][0]["place"] == "Parklands"

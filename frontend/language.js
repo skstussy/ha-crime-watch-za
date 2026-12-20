@@ -32,6 +32,13 @@ Roads|Paaie
 Urban areas|Stedelike gebiede
 Home robbery|Huisroof
 News by place|Nuus volgens plek
+Map break-in mentions|Wys inbraakvermeldings op kaart
+News map filter|Nuuskaartfilter
+All news topics|Alle nuusonderwerpe
+Break-ins with a reported date|Inbrake met ’n aangemelde datum
+Possible residential break-ins|Moontlike huisbrake
+IncidentWatch weekly summary|IncidentWatch-weekopsomming
+Parklands news|Parklands-nuus
 News topic|Nuusonderwerp
 All topics|Alle onderwerpe
 Source health|Bronstatus

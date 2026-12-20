@@ -109,7 +109,7 @@ Use these feeds for personal non-commercial reading. Publisher rights remain wit
 
 The [Parklands watch](https://tabletalk.co.za/news/2026-02-13-parklands-neighbourhood-watch-encourages-community-involvement-in-crime-reporting/) accepts reports separately. No authorised machine-readable public export of its cases was verified. [Star Alarms](https://www.staralarms.co.za/feed/) returned an empty feed and [SRG](https://srgsecurity.co.za/feed/) returned an old item. [GDELT](https://blog.gdeltproject.org/gdelt-doc-2-0-api-debuts/) returned sparse matches and rate limiting during testing. These sources are excluded. No private groups or messaging services are used.
 
-Reproduce with `python -m tools.benchmark` in the Home Assistant development environment. This one-off test checks the same bounded history sequentially with a pause between requests. Results change as publications rotate. The regular integration spreads history checks across coordinator cycles. It uses the same fixed feeds throughout South Africa and sends no search terms, home position or phone location.
+Reproduce with `python -m tools.benchmark` in the Home Assistant development environment. The one-off test checks independent hosts concurrently and pauses between successive archive pages on each host. Results change as publications rotate. The regular integration spreads history checks across coordinator cycles. It uses the same fixed feeds throughout South Africa and sends no search terms, home position or phone location.
 
 ## Parklands benchmark in 1.7.0
 
@@ -127,3 +127,23 @@ The five additions are Cape Town ETC News, [Fidelity Services Group](https://fid
 [Official SAPS tables for July–September 2026, p. 98](https://www.saps.gov.za/services/downloads/2026/2026-2027_-_2nd_Quarter_WEB.pdf#page=98) supply the fixed residential burglary comparison. The [district series](https://github.com/afrith/crime-stats) has a different publication lag. District shading uses actual police boundaries and never distributes provincial totals into suburbs.
 
 Two approximate centres supplement the gazetteer. [Meyersdal](https://www.openstreetmap.org/node/262710078) and [Sunningdale, Western Cape](https://www.openstreetmap.org/node/9172273622) are from [© OpenStreetMap contributors, ODbL](https://www.openstreetmap.org/copyright), cross-checked through [Mapcarta](https://mapcarta.com/N262710078) and [its Sunningdale entry](https://mapcarta.com/N9172273622). No map lookup sends a user's location.
+
+## Parklands benchmark in 1.8.0
+
+On **20 December 2026** the public scan reached **35 of 35 RSS feeds**. The 30-day index found **13 named break-in mentions** across South Africa. Six had an explicit reported date. In 1.7.0 the same check found two mentions and one reported date. Mentions can overlap or describe past events. They are unsuitable for estimating crime rates.
+
+**Parklands and Parklands North had zero qualifying break-in mentions.** The only two RSS entries containing the name were about Parklands College. The [Monte Vista report](https://www.accidents.co.za/2026/12/14/housebreaking-in-monte-vista/) appeared in the wider 25 km context. FORGE was delayed and returned zero qualifying records within 5 km of the public Parklands centre. There is no way to infer how many break-ins went unreported from these results.
+
+Across feeds and archive pages the reader screened 1,394 recent entries before deduplication. Six archives reached the date cutoff. Cape Town ETC News reached it on page 38, Accidents.co.za Crime on page 14, The Citizen and Cape Town News on page 2, Blue Security on page 3 and Zululand Observer on page 10. Rekord stopped at the 20-page limit. A repeat run with the final location check still reached all 35 front pages, but the second page of Rekord failed. That run covered 1,204 recent entries and returned **10 named mentions**, the same six explicit dates and zero Parklands break-ins. Home Assistant retries failed pages with backoff. Reaching a date cutoff does not guarantee complete reporting.
+
+### Ten new RSS sources
+
+* [Knight Security Solutions](https://knightsecurity.co.za/crime-reports?format=feed&type=rss) publishes multi-entry reports around Howick. Individual dated break-ins are separated when the area and report format are clear. [Blue Security](https://bluesecurity.co.za/feed/) publishes KwaZulu-Natal bulletins, including [this example from Kloof](https://bluesecurity.co.za/suspect-apprehended-following-housebreaking-alert-in-kloof/). [Publisher terms](https://bluesecurity.co.za/terms-conditions/).
+* [Rekord](https://www.citizen.co.za/rekord/feed/), [Lowvelder](https://www.citizen.co.za/lowvelder/feed/) and [Zululand Observer](https://www.citizen.co.za/zululand-observer/feed/) add local reporting, including [a Doornpoort housebreaking story](https://www.citizen.co.za/rekord/news-headlines/2026/12/17/two-arrested-third-suspect-remains-at-large-after-doornpoort-housebreaking/). [Publisher terms](https://www.citizen.co.za/terms-and-conditions/).
+* [Cape Argus](https://capeargus.co.za/rss/), [Cape Times](https://capetimes.co.za/rss/), [Weekend Argus](https://weekendargus.co.za/rss/) and [Daily Voice](https://dailyvoice.co.za/rss/) extend Cape coverage. [Publisher terms](https://capetimes.co.za/ct-terms-and-conditions/). [eNCA](https://www.enca.com/rss.xml) adds national coverage.
+
+Use the optional reader only for personal, non-commercial monitoring in accordance with publisher terms. It processes text included in RSS locally. It does not fetch linked articles, retain article text, share tracker positions or trigger GPS alerts from news. Dates are accepted from supported structured fields in Accidents.co.za, Blue Security and Knight Security Solutions reports. Map points show public area centres only.
+
+### Remaining gaps
+
+[Parklands local news](https://bloubergstrand.co.za/areas/western-seaboard/parklands/news/) returned HTTP 410 for its retired feed. [IncidentWatch](https://www.incidentwatch.co.za/week/parklands) showed no community reports for the week checked. Neither site was added to automatic polling. No public, authorised export of Parklands neighbourhood-watch reports was verified. Private messaging, closed groups and dispatch logs remain outside the reader.

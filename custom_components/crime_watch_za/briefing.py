@@ -11,10 +11,21 @@ from xml.etree import ElementTree as ET
 
 import aiohttp
 
-from .bulletins import CRIME, MAX_PAGES, centres, display, extract, is_break, update_window
+from .bulletins import (
+    BLUE,
+    CRIME,
+    KNIGHT,
+    MAX_PAGES,
+    centres,
+    display,
+    extract,
+    is_break,
+    update_window,
+)
 from .locality import aliases, expand, locate, residential
 from .model import DAY, check, number
 from .online import INVALID, PROVINCES, ProviderAccessError, download
+from .syndication import ENCODED, OMIT, digest_entries, passage, plain
 
 XML = ("application/rss+xml", "application/xml", "text/xml")
 PROVINCIAL = {
@@ -25,6 +36,16 @@ RSS = {
     CRIME: "https://www.accidents.co.za/category/crime/feed/",
     "Cape Town News": "https://ctnews.co.za/category/crime-safety/feed/",
     **PROVINCIAL,
+    "Cape Argus": "https://capeargus.co.za/rss/",
+    "Cape Times": "https://capetimes.co.za/rss/",
+    "Weekend Argus": "https://weekendargus.co.za/rss/",
+    "Daily Voice": "https://dailyvoice.co.za/rss/",
+    "eNCA": "https://www.enca.com/rss.xml",
+    "Rekord": "https://www.citizen.co.za/rekord/feed/",
+    "Lowvelder": "https://www.citizen.co.za/lowvelder/feed/",
+    "Zululand Observer": "https://www.citizen.co.za/zululand-observer/feed/",
+    BLUE: "https://bluesecurity.co.za/feed/",
+    KNIGHT: "https://knightsecurity.co.za/crime-reports",
     "Accidents.co.za Robbery": "https://www.accidents.co.za/category/crime/robbery/feed/",
     "Accidents.co.za Assault": "https://www.accidents.co.za/category/crime/assault/feed/",
     "Accidents.co.za Murder": "https://www.accidents.co.za/category/crime/murder/feed/",
@@ -41,7 +62,17 @@ RSS = {
     "IOL": "https://iol.co.za/rss/iol/news/south-africa/",
 }
 CUSTOM = "Authorised RSS"
-ARCHIVES = (CRIME, "The Citizen", "Cape Town ETC News", "Cape Town News")
+ARCHIVES = (
+    CRIME,
+    "The Citizen",
+    "Cape Town ETC News",
+    "Cape Town News",
+    BLUE,
+    "Rekord",
+    "Zululand Observer",
+)
+PAGE_LIMITS = {"Cape Town ETC News": 45, "Rekord": 20}
+QUERY = {KNIGHT: {"format": "feed", "type": "rss"}}
 ALERTS = "alerts.live"
 SIA = "Community Wolf"
 TOPICS = {
@@ -81,7 +112,7 @@ def region(title):
 def feed_summary(item):
     # RSS description only. Never fetch linked pages or process embedded media.
     snippet = html.unescape((item.findtext("description") or "")[:2000])
-    return headline(re.sub(r"<[^>]*>", " ", snippet)[:500])
+    return headline(OMIT.split(re.sub(r"<[^>]{0,1500}>", " ", snippet)[:500], maxsplit=1)[0])
 
 
 def headline(raw):
@@ -121,13 +152,42 @@ def news(body, now, source="", meta=None, matches=None, substitutions=None):
                 meta["oldest"] = min(meta.get("oldest", dt.timestamp()), int(dt.timestamp()))
             check(now - 30 * DAY <= dt.timestamp())
             raw = html.unescape(item.findtext("title") or "")
-            if meta is not None and re.search(
-                r"\bparklands\b", raw + " " + (item.findtext("description") or ""), re.I
-            ):
-                meta["parklands_items"] = meta.get("parklands_items", 0) + 1
             title = expand(headline(raw), substitutions)
             check(title)
             summary = expand(feed_summary(item), substitutions)
+            if meta is not None:
+                meta["recent"] = meta.get("recent", 0) + 1
+                if any(
+                    re.search(r"\bparklands\b", s, re.I)
+                    for s in (
+                        title,
+                        summary,
+                        plain(item.findtext("description")),
+                        plain(item.findtext(ENCODED)),
+                    )
+                ):
+                    meta["parklands_items"] = meta.get("parklands_items", 0) + 1
+                    if re.search(
+                        r"\bparklands (?:college|school|hospital|estate)\b",
+                        " ".join((title, summary, plain(item.findtext(ENCODED)))),
+                        re.I,
+                    ):
+                        meta["institution"] = meta.get("institution", 0) + 1
+            if source == KNIGHT and title.startswith("kss incidents"):
+                for hit in digest_entries(item, int(dt.timestamp()), now):
+                    if matches is not None:
+                        matches.append(hit)
+                    rows.append(
+                        (
+                            hit["area"],
+                            "Housebreaking",
+                            hit["published"],
+                            frozenset({hit["key"]}),
+                            hit["place"],
+                            hit["residential"],
+                        )
+                    )
+                continue
             topic = next(
                 (name for name, words in TOPICS.items() if re.search(rf"\b(?:{words})\b", title)),
                 None,
@@ -145,7 +205,13 @@ def news(body, now, source="", meta=None, matches=None, substitutions=None):
             if is_break(title + " " + summary):
                 topic = "Housebreaking"
                 hit = extract(source, title, summary, int(dt.timestamp()))
-                if matches is not None and hit:
+            if not hit:
+                hit = passage(
+                    item, title, summary, int(dt.timestamp()), source, substitutions, headline
+                )
+            if hit:
+                topic = "Housebreaking"
+                if matches is not None:
                     matches.append(hit)
             if topic:
                 # Use the lead to resolve the place, never as coordinates or an occurrence time.
@@ -153,6 +219,8 @@ def news(body, now, source="", meta=None, matches=None, substitutions=None):
                 if hit:
                     area, place = hit["area"], hit["place"]
                 home = topic == "Housebreaking" and residential(title + " " + summary)
+                if hit:
+                    home = hit["residential"]
                 tokens = frozenset(
                     hashlib.sha256(t.encode()).digest() for t in title.split() if len(t) > 2
                 )
@@ -227,7 +295,12 @@ async def fetch(name, now, cache, wolf, url="", substitutions=None):
             )
             rows = await asyncio.to_thread(alerts, body, now)
         else:
-            body, tag = await download(url or RSS[name], etag, types=XML)
+            body, tag = await download(
+                url or RSS[name],
+                etag,
+                types=XML,
+                **({"params": QUERY[name]} if name in QUERY else {}),
+            )
             if body is None:
                 rows, hits = cache["rows"], cache.get("hits", [])
             else:
@@ -325,7 +398,7 @@ async def backfill(scan, now, first, source=CRIME, substitutions=None):
 
 async def read_history_page(scan, now, source=CRIME, substitutions=None):
     """Only numbered pages on the allowlisted feeds are eligible."""
-    check(source in ARCHIVES and 1 <= scan["page"] < MAX_PAGES)
+    check(source in ARCHIVES and 1 <= scan["page"] < PAGE_LIMITS.get(source, MAX_PAGES))
     page = scan["page"] + 1
     try:
         body, _ = await download(RSS[source], None, types=XML, params={"paged": page})
@@ -338,7 +411,7 @@ async def read_history_page(scan, now, source=CRIME, substitutions=None):
             status = "Window reached"
         elif not oldest or oldest >= scan.get("oldest", now + 121):
             status = "Partial"
-        elif page >= MAX_PAGES:
+        elif page >= PAGE_LIMITS.get(source, MAX_PAGES):
             status = "Page limit"
         else:
             status = "Scanning"
@@ -347,6 +420,8 @@ async def read_history_page(scan, now, source=CRIME, substitutions=None):
             status=status,
             next=now + 60,
             oldest=oldest,
+            institution=scan.get("institution", 0) + meta.get("institution", 0),
+            recent=scan.get("recent", 0) + meta.get("recent", 0),
             parklands_items=scan.get("parklands_items", 0) + meta.get("parklands_items", 0),
             started=scan["started"],
         )
@@ -358,6 +433,20 @@ async def read_history_page(scan, now, source=CRIME, substitutions=None):
         if failures >= 3:
             return {**scan, "failures": 0, "status": "Partial", "restart": now + DAY}, []
         return {**scan, "failures": failures, "next": now + 3600 * failures}, []
+
+
+def coverage(feeds, scans):
+    """Counts of qualifying feed entries read. Not unique articles or crimes."""
+    inputs = [v for k, v in feeds.items() if k != ALERTS and v["status"] == "Available"] + list(
+        scans.values()
+    )
+    return dict(
+        institution=sum(v.get("institution", 0) for v in inputs),
+        entries=sum(v.get("recent", 0) for v in inputs),
+        parklands=sum(v.get("parklands_items", 0) for v in inputs),
+        completed=sum(s.get("status") == "Window reached" for s in scans.values()),
+        archives=len(scans),
+    )
 
 
 class Briefing:
@@ -393,11 +482,21 @@ class Briefing:
         # Keep each publisher's concurrency bounded even when HA starts cold.
         iol = asyncio.Semaphore(2)
         accidents = asyncio.Semaphore(2)
+        citizen = asyncio.Semaphore(2)
 
         async def read(name):
-            if name.startswith(("IOL", "Accidents.co.za")):
+            limit = (
+                iol
+                if name.startswith("IOL")
+                else accidents
+                if name.startswith("Accidents.co.za")
+                else citizen
+                if "www.citizen.co.za/" in RSS.get(name, "")
+                else None
+            )
+            if limit:
                 try:
-                    async with asyncio.timeout(15), iol if name.startswith("IOL") else accidents:
+                    async with asyncio.timeout(18), limit:
                         return await fetch(
                             name,
                             now,
@@ -428,8 +527,8 @@ class Briefing:
             )
             if previous.get("config", "") != fingerprint:
                 previous = {}
-            scans = dict(previous.get("scans", {}))
-            scans.setdefault(CRIME, previous.get("scan", {}))
+            # Re-read old archive pages once after upgrading the parser. Keep retained mentions.
+            scans = dict(previous.get("scans", {})) if previous.get("parser") == 2 else {}
             incoming = []
             # Round robin by oldest due time. One extra request per minute globally.
             busy = now - previous.get("paged", 0) < 60
@@ -453,12 +552,14 @@ class Briefing:
                 "scan": scan,
                 "rows": rows,
                 "scans": scans,
+                "parser": 2,
                 "config": fingerprint,
                 "paged": paged,
             }
             digest["breakins"] = await asyncio.to_thread(display, rows)
             digest["scan"] = scan
             digest["scans"] = scans
+            digest["review"] = coverage(digest["feeds"], scans)
             digest["eligible"] = min(
                 (
                     s["checked"] + 900

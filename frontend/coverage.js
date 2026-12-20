@@ -79,6 +79,36 @@ function scanNote(b) {
   const s = b.scan;
   return `<small>Accidents.co.za history · ${esc(s.status)} · ${Number(s.page)} pages checked${s.failures ? " · Retry pending" : ""}${s.oldest ? " · Oldest publication checked " + stamp(s.oldest).slice(0, 10) : ""}</small>`;
 }
+function review(b) {
+  const r = b.review;
+  if (!r) return "";
+  return `<small>Latest feed and archive checks · ${Number(r.entries)} qualifying entries before deduplication · ${Number(r.parklands)} containing “Parklands” across all topics. ${r.institution ? `${Number(r.institution)} include a college, school, hospital or estate name. ` : ""}Counts may overlap and include unrelated places.</small>
+ <small>Archives at 30-day cutoff · ${Number(r.completed)}/${Number(r.archives)}. Public feeds can miss local incidents.</small>`;
+}
+function recentDay(h) {
+  return (
+    h.reported_day &&
+    h.reported_day >= stamp(now() - 29 * day).slice(0, 10) &&
+    h.reported_day <= stamp(now()).slice(0, 10)
+  );
+}
+function evidence(rows) {
+  if (!rows.length) return "";
+  return `<div class="source-info"><strong>${rows.filter(recentDay).length} with a reported date in the last 30 days</strong>${button("bulletinMap", "Map break-in mentions", "Map", "link")}</div>`;
+}
+function nearbyContext(b) {
+  const centre = { lat: -33.8144, lon: 18.5025 };
+  const wider = (b.breakins || []).filter(
+    (h) =>
+      h.area === "Western Cape" &&
+      !["Parklands", "Parklands North"].includes(h.place) &&
+      h.centre &&
+      distance(centre, h.centre)[0] <= 25,
+  );
+  return wider.length
+    ? `<details><summary>Other places within 25 km · ${wider.length} mentions</summary><small>Outside the Parklands count · Distance to public place centres</small>${mentions(wider)}</details>`
+    : "";
+}
 function mentions(rows) {
   return `<div class="scroll">${rows.map((h) => `<div class="digest"><b>${esc(h.place)} · ${esc(h.area)}</b><span>${h.residential ? "Possible residential" : "Property type unclear or non-residential"}</span><small>${esc(h.sources.join(" + "))} · Published ${stamp(h.published)} SAST · ${h.reported_day ? "Reported date " + esc(h.reported_day) : "Occurrence date unknown"}</small></div>`).join("")}</div>`;
 }
@@ -103,6 +133,7 @@ export function breakins(card) {
   return `<section class="bulletins"><details ${hits.length ? "open" : ""}><summary>${title} · ${hits.length || (available ? "0" : "—")}</summary>
   <small>Published in the past 30 days · Unverified · Independent of incident filters and alerts. ${area ? "Distance uses public place centres only. " + (missing ? missing + " without centres nationwide. Choose All reports to review them." : "") : "A mention may refer to an older event."}</small>
   ${scanNote(b)}
+  ${evidence(hits)}
   ${hits.length ? mentions(hits) : "<small>Local reports may be missing. No conclusion about safety is possible.</small>"}
   </details></section>`;
 }
@@ -137,7 +168,11 @@ export function parklands(data) {
  <div class="source-info"><b>${working.length || related.length ? sum(related) : "—"} · Break-in mentions</b><span>${working.length || related.length ? sum(related.filter((g) => g.residential)) : "—"} · Possible residential</span><span>${working.length}/${outlets.length} · RSS feeds available</span></div>
  ${working.length < outlets.length ? "<small>Unavailable sources may show cached results.</small>" : ""}
  <small>${related.length ? "Latest mention · " + stamp(related[0].latest) + " SAST" : "Local break-ins may be missing from public news."} Individual cases cannot be inferred from these counts.</small>
+ ${review(b)}
  ${b.breakins ? scanNote(b) : ""}
+ ${evidence(retained || [])}
+ ${nearbyContext(b)}
+ <small>Local cross-check · <a href="https://www.incidentwatch.co.za/week/parklands" target="_blank" rel="noopener noreferrer">IncidentWatch weekly summary ↗</a> · <a href="https://bloubergstrand.co.za/areas/western-seaboard/parklands/news/" target="_blank" rel="noopener noreferrer">Parklands news ↗</a></small>
  ${retained?.length ? mentions(retained) : ""}
  ${local.length ? `<details><summary>Wider Table View area · All topics</summary><div class="scroll">${local.map((g) => `<p>${esc(g.place)} · ${esc(g.topic)} × ${Number(g.count)}<small>${esc(g.sources.join(" + "))} · ${stamp(g.latest)} SAST</small></p>`).join("")}</div></details>` : ""}</div>`;
 }
@@ -183,18 +218,28 @@ export const contextButtons = (card) => {
 export function newsControls(card) {
   return `<strong>News by place</strong>
  <small>RSS mentions · Published within 30 days · Public place centres only. Shading represents mentions, never incident locations. All regions, independent of report filters.</small>
+ ${select("newsScope", "News map filter", { all: "All news topics", breakins: "Break-in mentions", dated: "Break-ins with a reported date", residential: "Possible residential break-ins" }, card.newsScope || "all")}
+ ${card.newsScope === "dated" ? "<small>Reported date in the past 30 SAST calendar days. Publication time is separate.</small>" : ""}
  <small id="mappedNews">Matching places…</small>`;
 }
 export async function drawNews(card, map) {
   const [places] = await geography();
   if (card.map !== map) return;
   const groups =
-    card.data.briefing?.groups.filter(
-      (g) => g.place && !g.sources.includes("alerts.live"),
-    ) || [];
+    card.newsScope && card.newsScope !== "all"
+      ? []
+      : card.data.briefing?.groups.filter(
+          (g) => g.place && !g.sources.includes("alerts.live"),
+        ) || [];
   // The rolling index includes matches that have rotated out of the current snapshots.
   if (card.data.briefing?.breakins) {
-    const retained = card.data.briefing.breakins;
+    const retained = card.data.briefing.breakins.filter((h) =>
+      card.newsScope === "dated"
+        ? recentDay(h)
+        : card.newsScope === "residential"
+          ? h.residential
+          : true,
+    );
     const keys = new Set(retained.map((h) => h.place + "|" + h.area));
     for (let i = groups.length - 1; i >= 0; i--) {
       const g = groups[i];
@@ -235,7 +280,7 @@ export async function drawNews(card, map) {
     const body = rows
       .map(
         (g) =>
-          `${esc(g.topic)} × ${g.count} · ${stamp(g.latest)} SAST<br>${esc(g.sources.join(" + "))}`,
+          `${esc(g.topic)} × ${g.count} · Published ${stamp(g.latest)} SAST${g.reported_day ? "<br>Reported date " + esc(g.reported_day) : ""}<br>${esc(g.sources.join(" + "))}`,
       )
       .join("<br>");
     L.circle(point, {
@@ -297,7 +342,7 @@ export function combined(card, rows) {
     )
     .map((h) => ({
       time: h.latest,
-      html: `<div class="digest"><strong>${esc(h.topic)} · ${esc(h.place)}</strong><small>RSS · Latest publication ${stamp(h.latest)} · ${esc(h.sources.join(" + "))}</small></div>`,
+      html: `<div class="digest"><strong>${esc(h.topic)} · ${esc(h.place)}</strong><small>RSS · Latest publication ${stamp(h.latest)}${h.reported_day ? " · Reported date " + esc(h.reported_day) : ""} · ${esc(h.sources.join(" + "))}</small></div>`,
     }));
   for (const r of rows.slice(0, 60))
     entries.push({ time: r.time, html: card.row(r) });

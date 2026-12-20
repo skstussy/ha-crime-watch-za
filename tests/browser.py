@@ -328,8 +328,9 @@ with sync_playwright() as pw:
     page.evaluate("""()=> {
         const b=testData.briefing
         b.scan={page:3,status:"Scanning"}
+        b.review={entries:50,parklands:2,institution:1,archives:7,completed:3}
         const hit={area:"Western Cape",place:"Parklands",published:Math.floor(Date.now()/1000)-86400,residential:true,centre:{lat:-33.8144,lon:18.5025},sources:["Accidents.co.za Crime"]}
-        b.breakins=[hit,{...hit,place:"Table View",centre:{lat:-33.83,lon:18.50},residential:false},
+        b.breakins=[{...hit,reported_day:new Date(Date.now()-86400000).toISOString().slice(0,10)},{...hit,place:"Table View",centre:{lat:-33.83,lon:18.50},residential:false},
             {...hit,place:"Parklands North",centre:null,residential:false}]
         b.groups=[]
         setPhone({attrs:{latitude:-33.8144,longitude:18.5025}})
@@ -339,7 +340,22 @@ with sync_playwright() as pw:
     assert "2 · Break-in mentions" in panel.inner_text()
     assert "1 · Possible residential" in panel.inner_text()
     assert "Occurrence date unknown" in panel.inner_text() and "3 pages" in panel.inner_text()
+    assert "50 qualifying entries" in panel.inner_text() and "3/7" in panel.inner_text()
+    assert "1 with a reported date" in panel.inner_text()
+    assert "college, school" in panel.inner_text()
+    assert "Other places within 25 km" in panel.inner_text()
     snap("breakins")
+    click("bulletinMap")
+    assert page.locator("[name=newsScope]").input_value() == "breakins"
+    page.locator("[name=newsScope]").select_option("dated")
+    page.locator("#mappedNews").filter(has_text="1 / 1").wait_for(timeout=5000)
+    check_map()
+    assert not page.locator(".marker").count()
+    snap("bulletin-map")
+    page.locator("[name=newsScope]").select_option("residential")
+    page.locator("#mappedNews").filter(has_text="1 / 1").wait_for(timeout=5000)
+    page.locator("[name=mode]").select_option("reports")
+    click("tab:0")
     page.evaluate(
         "()=>{testData.briefing.eligible=1;document.querySelector('crime-watch-za').render()}"
     )

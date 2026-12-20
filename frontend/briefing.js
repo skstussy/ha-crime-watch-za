@@ -3,6 +3,16 @@ import { cellToBoundary, isValidCell, cellToLatLng } from "h3-js";
 import { esc, pairs, select, stamp, toggle, now, day } from "./ui.js";
 
 const links = {
+  "Cape Argus": "https://capeargus.co.za/",
+  "Cape Times": "https://capetimes.co.za/",
+  "Weekend Argus": "https://weekendargus.co.za/",
+  "Daily Voice": "https://dailyvoice.co.za/",
+  eNCA: "https://www.enca.com/",
+  Rekord: "https://www.citizen.co.za/rekord/",
+  Lowvelder: "https://www.citizen.co.za/lowvelder/",
+  "Zululand Observer": "https://www.citizen.co.za/zululand-observer/",
+  "Knight Security Solutions": "https://knightsecurity.co.za/crime-reports",
+  "Blue Security": "https://bluesecurity.co.za/",
   "Accidents.co.za Robbery":
     "https://www.accidents.co.za/category/crime/robbery/",
   "Accidents.co.za Murder":
@@ -50,7 +60,7 @@ function sources(data) {
   return Object.entries(data?.feeds || {})
     .map(
       ([k, v]) =>
-        `<div class="source-info">${Object.hasOwn(links, k) ? `<a href="${links[k]}" target="_blank" rel="noopener noreferrer">${k === "alerts.live" ? "Data: " : ""}${esc(k)} ↗</a>` : esc(k)} ${status(v)}${v.matches != null ? `<small>Topic matches · ${v.matches} · Latest match · ${v.latest ? age(v.latest) : "—"}${v.published ? " · Newest RSS item · " + age(v.published) : ""}</small>` : ""}</div>`,
+        `<div class="source-info">${Object.hasOwn(links, k) ? `<a href="${links[k]}" target="_blank" rel="noopener noreferrer">${k === "alerts.live" ? "Data: " : ""}${esc(k)} ↗</a>` : esc(k)} ${status(v)}${v.matches != null ? `<small>Topic matches · ${v.matches}${v.recent != null ? " · Entries within 30 days · " + Number(v.recent) : ""} · Latest match · ${v.latest ? age(v.latest) : "—"}${v.published ? " · Newest RSS item · " + age(v.published) : ""}</small>` : ""}</div>`,
     )
     .join("");
 }
@@ -58,7 +68,7 @@ export function contextSettings(data) {
   return `<section class="online">
  <h3>Regional monitoring</h3>
  ${toggle("news", "National news and regional alerts", data.settings.news)}
- <small>25 RSS feeds · Fidelity Services Group · Accidents.co.za Crime, Robbery, Assault and Murder · Cape Town News · IOL (all nine provincial feeds) · TimesLIVE · SAnews · IOL · IOL Crime &amp; Courts · The Citizen · Gov.za · Table Talk · TygerBurger · Cape Town ETC and News · <a href="https://alerts.live/" target="_blank" rel="noopener noreferrer">Data: alerts.live</a> · Hourly · Personal non-commercial use only</small>
+ <small>35 RSS feeds · Knight Security Solutions · Blue Security · Cape Argus · Cape Times · Weekend Argus · Daily Voice · eNCA · Rekord · Lowvelder · Zululand Observer · Fidelity Services Group · Accidents.co.za Crime, Robbery, Assault and Murder · Cape Town News · IOL (all nine provincial feeds) · TimesLIVE · SAnews · IOL · IOL Crime &amp; Courts · The Citizen · Gov.za · Table Talk · TygerBurger · Cape Town ETC and News · <a href="https://alerts.live/" target="_blank" rel="noopener noreferrer">Data: alerts.live</a> · Hourly · Personal non-commercial use only</small>
  <small>Up to 30 days of named break-in mentions are retained locally. Turn off to clear. Public place centres only. No news alerts.</small>
  <label>Authorised public RSS URL<input name="rss_url" type="url" maxlength="512" placeholder="https://example.org/feed/" value="${esc(data.settings.rss_url || "")}"></label>
  <small>Only use approved HTTPS feeds without credentials or queries. Changing the URL or aliases rebuilds the mention index.</small>

@@ -11,6 +11,8 @@ from .locality import locate, residential
 from .model import DAY, SAST
 
 CRIME = "Accidents.co.za Crime"
+KNIGHT = "Knight Security Solutions"
+BLUE = "Blue Security"
 MAX_PAGES = 18
 LIMIT = 500
 BURGLARY = (
@@ -33,6 +35,9 @@ VEHICLE = re.compile(
 EXCLUDE = re.compile(
     r"\b(?:no (?:reported )?(?:breakins?|burglaries|housebreakings?|burglary|housebreaking)|"
     r"(?:prevent|avoid|tips (?:for|to)|prevention of) (?:home |house |residential )?(?:breakins?|burglaries|housebreakings?|burglary|housebreaking)|"
+    r"no (?:residential|house|home) breakins?|no burglaries|no housebreakings?|"
+    r"crime stats|crime trends report|home protection tips|safety tips|prevention tips|burglary rates?|"
+    r"no (?:evidence|signs?) of (?:a )?(?:breakin|burglary|forced entry)|"
     r"crime statistics|burglary statistics|breakin prevention|geen (?:huisbrake|inbrake|huisbraak|inbraak)|wenke teen inbrake|inbraakvoorkoming|burglar alarms?|how to stop breakins|burglary prevention)\b"
 )
 MONTHS = (
@@ -45,14 +50,20 @@ def is_break(text):
 
 
 def stated_day(source, summary, stamp, place):
-    """Only this publisher's explicitly labelled incident template has a known day."""
-    if source != CRIME or not place or not summary.startswith("incident report "):
+    """Only use supported publishers with an explicit matching area and date."""
+    if source == BLUE and place:
+        location = re.search(r"\barea (.+?) date \d", summary)
+    elif source == CRIME and place and summary.startswith("incident report "):
+        location = re.search(r"\blocation (.+?) date \d", summary)
+    else:
         return None
     dates = re.findall(r"\bdate (\d{1,2}) ([a-z]+) (\d{4})\b", summary)
-    location = re.search(r"\blocation (.+?) date \d", summary)
     if len(dates) != 1 or not location or locate(location[1], source)[1] != place:
         return None
-    day, month, year = dates[0]
+    return checked_date(*dates[0], stamp)
+
+
+def checked_date(day, month, year, stamp):
     try:
         value = date(int(year), MONTHS.index(month) + 1, int(day))
     except ValueError:
@@ -79,13 +90,20 @@ def extract(source, title, summary, stamp):
         return None
     # A police precinct in the lead frequently differs from the suburb in the title.
     # Never split a headline that names two suburbs into two cases.
-    if not place and is_break(title):
+    if not place and (is_break(title) or is_break(summary)):
         region, candidate = locate(title, source)
-        if region == area and candidate in ("Parklands", "Parklands North"):
+        if (region == area and candidate in ("Parklands", "Parklands North")) or re.search(
+            r"\b(?:in|at|by|near) parklands\b", summary
+        ):
             rest = re.sub(r"\btable ?view (?:saps|police|precinct)\b", "", summary)
-            area, place = locate(title + " " + rest, source)
+            area, place = locate(
+                re.sub(r"\btable ?view (?:saps|police|precinct)\b", "", title) + " " + rest, source
+            )
     if not place:
         return None
+    if source == BLUE and (location := re.search(r"\barea (.+?) date \d", summary)):
+        if locate(location[1], source) != (area, place):
+            return None
     key = hashlib.sha256(title.encode()).hexdigest()
     return dict(
         key=key,
