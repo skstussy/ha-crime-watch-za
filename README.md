@@ -14,7 +14,16 @@
 
 All screenshots use a local test harness with simulated locations, reports and devices. **Synthetic test reports are excluded from the installation.**
 
-## New in 1.10.0
+## New in 1.11.0
+
+**Optional local news alerts.** Open **My Watch Areas → Guided setup** to choose a public place, radius, news topics and delivery. Break-in and robbery notices are off by default, even after an upgrade. Optionally include the surrounding police precincts or a consenting phone’s background radius. Only recent publications on the latest feed pages qualify. An unverified news alert can describe an older event.
+
+* **60 RSS feeds and 16 archives.** Choose individual feeds and select gentle, catch-up or paused archive checks. Latest pages still refresh hourly. [Coverage test and sources](docs/sources.md#national-feed-check-in-1110)
+* **Local coverage.** See how many feeds mentioned a break-in or robbery locally and how many mentions were published in the past week. No matches can mean missing coverage.
+* **Timeline and layout.** Review reports and news together, choose overview widgets, switch layouts and reduce mobile spacing.
+* **Test delivery.** Send a clearly marked notification to the saved destination without creating a report. [Setup and alert rules](docs/guide.md#local-news-alerts)
+
+## Features introduced in 1.10.0
 
 **More local reporting.** The optional news reader checks 50 public RSS feeds across all nine provinces and looks back through 14 of them. It now includes Marshall Security and more community papers. Existing news users receive the new feeds automatically after updating. [Sources and live test results](docs/sources.md#national-feed-check-in-1100)
 
@@ -22,7 +31,7 @@ All screenshots use a local test harness with simulated locations, reports and d
 
 **Separate robbery mentions** keeps matching reports visible after they leave the latest news feed. Robbery reports never count as break-ins.
 
-RSS requests contain no monitoring area or GPS data. News is unverified and never triggers a phone alert. A blank local list can mean no publisher covered the incident.
+RSS requests contain no monitoring area or GPS data. News remains separate from verified events. Optional news notifications are available from 1.11.0. A blank local list can mean no publisher covered the incident.
 
 ## Features introduced in 1.9.0
 
@@ -72,7 +81,7 @@ Fresh installations start with online sources disabled. Upgrades retain existing
 
 There is no hosted national inbox or preconfigured operator in this release. The portal starts empty on loopback. Only an operator with permission can enable a partner feed. Community reports are unverified and display only. A blank map may indicate missing coverage.
 
-Install **crime-watch-za-v1.10.0.zip** in Home Assistant or update with HACS, restart Core and refresh the dashboard. The [separate operator ZIP](https://github.com/skstussy/ha-crime-watch-za/releases/download/v1.10.0/cwza-network-v1.10.0.zip) runs independently on a computer with Python 3.14. Keep it outside Home Assistant.
+Install **crime-watch-za-v1.11.0.zip** in Home Assistant or update with HACS, restart Core and refresh the dashboard. The [separate operator ZIP](https://github.com/skstussy/ha-crime-watch-za/releases/download/v1.11.0/cwza-network-v1.11.0.zip) runs independently on a computer with Python 3.14. Keep it outside Home Assistant.
 
 ## New in 1.2.0
 
@@ -122,7 +131,7 @@ The map covers Eastern Cape, Free State, Gauteng, KwaZulu-Natal, Limpopo, Mpumal
 
 Use Home Assistant Core 2026.12 or later. Tested with 2026.12.2. Back up your configuration before upgrading.
 
-1. Download and extract [crime-watch-za-v1.10.0.zip](https://github.com/skstussy/ha-crime-watch-za/releases/download/v1.10.0/crime-watch-za-v1.10.0.zip) into your Home Assistant configuration directory. Check that the resulting path is `/config/custom_components/crime_watch_za/manifest.json`. The source ZIP is for development.
+1. Download and extract [crime-watch-za-v1.11.0.zip](https://github.com/skstussy/ha-crime-watch-za/releases/download/v1.11.0/crime-watch-za-v1.11.0.zip) into your Home Assistant configuration directory. Check that the resulting path is `/config/custom_components/crime_watch_za/manifest.json`. The source ZIP is for development.
 2. Restart Home Assistant. Under **Settings → Devices & services → Add integration**, search for **Crime Watch ZA**. Set your Home radius and notification preferences. Leave file import off unless you have an authorised file.
 3. Refresh the browser or Companion App. Edit a dashboard, choose **Add card → Crime Watch ZA**, then select a theme, starting tab, default period and home marker preference. A wide section or panel view gives the map more space.
 4. Open **My Watch Areas**. Check Home against the location configured in Home Assistant. Choose categories, severity and quiet hours. No manual resource entry is needed.

@@ -165,3 +165,24 @@ The [GDELT DOC API](https://blog.gdeltproject.org/gdelt-doc-2-0-api-debuts/) ret
 A development scan on **20 December 2026** connected to all **50 RSS feeds** and screened **2,889 entries** before deduplication. It found **21 named break-in mentions**, six with an explicit bulletin date. Twelve of 14 archives reached the 30-day cutoff. Rekord reached the page limit and The Witness had a failed page pending retry. The earlier 35-feed scan found 13 named mentions and six explicit dates. Both are snapshots. Rotation, duplicate coverage and incomplete archives prevent direct comparisons of incident rates.
 
 To check locally, run the [benchmark](#checking-coverage). It now reports exact break-in name matches separately from other centres inside the selected radius. It also counts dated mentions, possible residential mentions and exact robbery mentions. The public release includes no local benchmark results.
+
+## National feed check in 1.11.0
+
+On 20 December 2026, a development check reached all 60 built-in RSS feeds. It screened 3,652 eligible entries before deduplication. It found 21 named break-in mentions including six explicit dates, and 44 robbery mentions. Fifteen of 16 archives reached the date cutoff. Rekord reached its 20-page limit. The extra sources did not raise the number of named break-in mentions compared with the last 1.10.0 check. These snapshots measure publication coverage only.
+
+Ten additional public RSS endpoints responded without accounts or paid keys. The first and last also provided paged history.
+
+* [Sedibeng Ster](https://www.citizen.co.za/sedibeng-ster/feed/)
+* [Highway Mail](https://www.citizen.co.za/highway-mail/feed/)
+* [Daily News](https://dailynews.co.za/rss/)
+* [The Mercury](https://themercury.co.za/rss/)
+* [The Post](https://thepost.co.za/rss/)
+* [Pretoria News](https://pretorianews.co.za/rss/)
+* [Southern Mail](https://southernmail.co.za/rss/)
+* [False Bay Echo](https://falsebayecho.co.za/rss/)
+* [Weskus Nuus](https://novanews.co.za/weskusnuus/feed/)
+* [St Francis Today](https://stfrancistoday.com/feed/)
+
+Use the reader for personal, non-commercial monitoring under each publisher’s conditions, including [Caxton](https://www.citizen.co.za/terms-and-conditions/) and [Independent Media](https://capetimes.co.za/ct-terms-and-conditions/). There is no permission here to redistribute articles. [SAPS statements](https://www.saps.gov.za/newsroom/newsroom.php) are selected announcements. No verified free national police case export was found. No private chat or dispatch record is accessed.
+
+Version 1.11.0 adds opt-in publication alerts. Earlier release notes about silent news describe the previous behaviour. Alerts use generic classifications and publication time, without the source text or monitored location. See [local news alerts](guide.md#local-news-alerts) for eligibility, duplicate handling and limitations.

@@ -60,6 +60,7 @@ with sync_playwright() as pw:
  card.setConfig({home:true})
  document.body.appendChild(card)
  card.hass={connection:{},callWS:async msg=>{window.last=msg;
+ if(msg.op==="test_notification")return {delivery:"companion"};
  if(msg.op==="monitoring"){
     if(msg.payload.clear) delete testData.monitoring;
     else testData.monitoring={...msg.payload,name:"Sandton",province:"Gauteng",lat:-26.104,lon:28.054};
@@ -727,5 +728,37 @@ with sync_playwright() as pw:
     page.locator("[name=rememberPhone]").uncheck()
     page.locator("[name=keepFilters]").uncheck()
     assert page.evaluate("localStorage.length") == 0
+    page.locator("crime-watch-za-editor [name=dense]").check()
+    page.locator("crime-watch-za-editor [name=layout]").select_option("stack")
+    assert page.evaluate("saved.layout==='stack' && saved.dense")
+    card.evaluate("""el=>{
+      testData.publishers=["The Post","Daily News"]
+      testData.news_options={pace:"gentle",disabled:["The Post"]}
+      el.setConfig({dense:true,hide_map:true,layout:"stack",language:"en"})
+    }""")
+    assert not card.locator("#map").count()
+    click("tab:5")
+    click("testDelivery")
+    assert "accepted" in card.locator("#testResult").inner_text()
+    card.locator("[name=newsBreakins]").check()
+    card.locator("[name=newsPace]").select_option("paused")
+    card.locator("[name=newsScopeMode]").select_option("precinct")
+    card.locator("#settings button.primary").click()
+    assert page.evaluate(
+        "last.payload.news_options.breakins && last.payload.news_options.pace==='paused' && last.payload.news_options.disabled[0]==='The Post'"
+    )
+    click("tab:4")
+    click("startGuide")
+    card.locator("#findCentre").fill("Sandton")
+    card.locator("#monitoring select").select_option(label="Sandton, Gauteng")
+    card.locator("#monitoring button.primary").click()
+    card.locator("#guide [name=news]").check()
+    card.locator("#guide [name=newsRobberies]").check()
+    card.locator("#guide button.primary").click()
+    assert "Review setup" in card.locator("dialog").inner_text()
+    click("setupApply")
+    assert page.evaluate(
+        "last.op==='setup' && last.payload.options.news_options.robberies && last.payload.area.place==='Sandton, Gauteng'"
+    )
     assert not errors, errors
     browser.close()

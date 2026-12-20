@@ -138,7 +138,11 @@ def test_legacy_scan_restarts_without_dropping_mentions(monkeypatch):
     async def run():
         (hit,) = parse("Housebreaking in Bellville")[0]
         state = {
-            "news_window": {"rows": [hit], "scans": {b.CRIME: {"page": 18, "status": "Page limit"}}}
+            "news_options": {"pace": "fast"},
+            "news_window": {
+                "rows": [hit],
+                "scans": {b.CRIME: {"page": 18, "status": "Page limit"}},
+            },
         }
 
         async def read(url, *args, **kwargs):
@@ -152,11 +156,18 @@ def test_legacy_scan_restarts_without_dropping_mentions(monkeypatch):
         result = (await provider.refresh(True, None, NOW, state))["briefing"]
         assert result["breakins"][0]["place"] == "Bellville"
         assert result["scans"][b.CRIME]["page"] == 1
-        assert len(result["scans"]) == len(b.ARCHIVES) == 14
+        assert len(result["scans"]) == len(b.ARCHIVES) == 16
         count = http.await_count
+        from urllib.parse import urlsplit
+
         for minute in range(1, len(b.ARCHIVES) + 1):
             await provider.refresh(True, None, NOW + minute * 60, state)
-            assert http.await_count == count + minute
-        assert all(s["page"] == 2 for s in state["news_window"]["scans"].values())
+            calls = http.await_args_list[count:]
+            assert 1 <= len(calls) <= 4
+            assert len({urlsplit(c.args[0]).hostname for c in calls}) == len(calls)
+            count = http.await_count
+            if all(s["page"] >= 2 for s in state["news_window"]["scans"].values()):
+                break
+        assert minute < len(b.ARCHIVES)
 
     asyncio.run(run())

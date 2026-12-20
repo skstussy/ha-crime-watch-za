@@ -1,4 +1,11 @@
 import {
+  guide,
+  newsOptions,
+  options,
+  reviewSetup,
+  sendTest,
+} from "./news-options.js";
+import {
   confidence,
   areaCoverage,
   breakins,
@@ -356,7 +363,7 @@ class CrimeCard extends HTMLElement {
     this.busy = true;
     try {
       this.data = await this.call(op, payload);
-      if (op === "monitoring") {
+      if (op === "monitoring" || op === "setup") {
         this.switchArea(this.data.monitoring ? "monitoring" : "home");
         this.tab = this.data.monitoring ? 0 : 4;
         this.mode = "reports";
@@ -488,7 +495,7 @@ class CrimeCard extends HTMLElement {
       ? Math.min(...rows.map((r) => distance(this.origin, r)[0])).toFixed(1) +
         " km"
       : "—";
-    return `${breakins(this)}${activity(this)}${rows.length && this.active && !this.active.paused ? btn("historyHere", "Historical district statistics", "Map", "link") : ""}<div class="metrics">${[
+    return `${breakins(this)}${this.config.hide_activity ? "" : activity(this)}${rows.length && this.active && !this.active.paused ? btn("historyHere", "Historical district statistics", "Map", "link") : ""}<div class="metrics">${[
       ["Radio", "Reports", rows.length, "mint"],
       ["ShieldAlert", "High priority", count, "red"],
       [
@@ -508,7 +515,7 @@ class CrimeCard extends HTMLElement {
           `<section><span class="tile ${c}">${icon(ic, 22)}</span><div><small>${label}</small><b>${n}</b></div></section>`,
       )
       .join("")}</div>
-  <div class="main">${this.mapPanel(false)}<section>${title("Recent incidents", btn("tab:2", "View all", "ChevronRight", "link"))}<small>Unverified · ${this.area === "monitoring" ? "distance from centre" : this.nearby ? "distance from phone" : "distance from home"}</small>${this.list(rows, 5)}</section></div>${briefing(this)}`;
+  <div class="main ${this.config.layout === "stack" ? "stack" : this.config.layout === "list" ? "list-first" : ""} ${this.config.hide_map ? "no-map" : ""}">${this.config.hide_map ? "" : this.mapPanel(false)}<section>${title("Recent incidents", btn("tab:2", "View all", "ChevronRight", "link"))}<small>Unverified · ${this.area === "monitoring" ? "distance from centre" : this.nearby ? "distance from phone" : "distance from home"}</small>${this.list(rows, this.config.dense ? 3 : 5)}</section></div>${this.config.hide_news ? "" : briefing(this)}`;
   }
   watches() {
     const { admin, areas } = this.data;
@@ -518,8 +525,9 @@ class CrimeCard extends HTMLElement {
       admin || m
         ? `<section class="area-check"><h3>Monitoring area</h3>
     <p>${m ? esc(m.place) + " · " + Number(m.radius) + " km" : "Choose a public town or suburb to check local coverage."}</p>
-    <small>View only · Does not change Home, watch alerts or Near me.</small>
+    <small>News alerts are optional. Home and Near me use their own centres.</small>
     ${m ? btn("openCentre", "View coverage", "Map") : ""}
+    ${admin ? btn("startGuide", "Guided setup", "Settings", "link") : ""}
     ${admin ? btn("configureCentre", m ? "Edit monitoring area" : "Set monitoring area", "Settings") : ""}</section>`
         : ""
     }
@@ -538,9 +546,10 @@ class CrimeCard extends HTMLElement {
     const { admin, settings: s, targets, feed } = this.data;
     if (!admin)
       return "<section>Only administrators can configure Crime Watch ZA.</section>";
-    return `<form id="settings">${onlineSettings(this.data)}${monitoring(this)}${contextSettings(this.data)}<div class="split"><section><h3>Notifications</h3>
+    return `<form id="settings">${newsOptions(this.data)}${onlineSettings(this.data)}${monitoring(this)}${contextSettings(this.data)}<div class="split"><section><h3>Notifications</h3>
   ${toggle("alerts", "Send notifications", s.alerts)}
   ${select("companion", "Delivery target", Object.hasOwn(targets, s.companion) ? targets : { ...targets, [s.companion]: "Unavailable device" }, s.companion)}
+  ${btn("testDelivery", "Send test notification", "ShieldCheck", "link")}<output id="testResult" role="status"></output><small>Uses the saved destination. No coordinates or incident will be sent. One test per minute.</small>
   ${toggle("daily", "Daily summary", s.daily)}${toggle("weekly", "Weekly summary on Mondays", s.weekly)}
   ${input("dashboard_path", "Mobile dashboard path", "text", s.dashboard_path || "/crime-watch-za/0")}
   ${input("summary_hour", "Summary hour · SAST", "number", s.summary_hour, 'min="0" max="23"')}
@@ -660,11 +669,12 @@ class CrimeCard extends HTMLElement {
    <div class="notice">${icon("CircleAlert", 16)}<span>${Object.keys(d.online || {}).length ? "" : status === "Local only" ? "Local reports only. " : status === "Available" ? "Local and watch reports. " : "Watch feed " + status.toLowerCase() + ". Showing saved reports. "}Unverified · no live police feed.</span><span>${d.metrics.updated ? "Updated " : ""}${stamp(d.metrics.updated)} · SAST</span></div>`
        : ""
    }
-   ${this.tab === 0 ? feedHealth(this) : ""}
+   ${this.tab === 0 && d.admin && !d.monitoring ? `<section class="source-info"><strong>Choose your area and optional news alerts</strong>${btn("startGuide", "Guided setup", "Settings", "link")}</section>` : ""}
+   ${this.tab === 0 && !this.config.hide_health ? feedHealth(this) : ""}
    ${this.tab < 4 && !district && !this.location?.paused ? confidence(this, rows) + coverage(this, all, rows) + contextButtons(this) : ""}
    ${
      this.area === "monitoring" && this.tab < 4 && !district
-       ? `<section class="area-check"><strong>${esc(d.monitoring.place)} · ${Number(d.monitoring.radius)} km</strong><small>Public place centre · View only · No watch alerts</small>
+       ? `<section class="area-check"><strong>${esc(d.monitoring.place)} · ${Number(d.monitoring.radius)} km</strong><small>Public place centre · Separate news alert settings</small>
     ${d.admin ? btn("configureCentre", "Edit monitoring area", "Settings", "link") : ""}
     ${areaCoverage(d)}
     </section>`
@@ -679,7 +689,7 @@ class CrimeCard extends HTMLElement {
         content = btn("expand", "Collapse", "Shrink") + content;
     } else
       content = `<section>${esc(this.error || "Loading Crime Watch ZA…")} ${btn("retry", "Retry", "RefreshCw")}</section>`;
-    this.root.innerHTML = `<style>${LEAF_CSS}${css}</style><ha-card class="${this.config.compact && !this.expanded ? "compact" : ""} ${light ? "light" : ""} ${Object.hasOwn(themes, this.config.theme) ? this.config.theme : "auto"} ${this.full ? "full" : ""}" style="${palette(this.config)}"><main>${content}</main></ha-card>`;
+    this.root.innerHTML = `<style>${LEAF_CSS}${css}</style><ha-card class="${this.config.dense ? "dense" : ""} ${this.config.compact && !this.expanded ? "compact" : ""} ${light ? "light" : ""} ${Object.hasOwn(themes, this.config.theme) ? this.config.theme : "auto"} ${this.full ? "full" : ""}" style="${palette(this.config)}"><main>${content}</main></ha-card>`;
     localise(this.root, this.af);
     this.expiry =
       this.tab === 3
@@ -768,18 +778,18 @@ class CrimeCard extends HTMLElement {
       ))
         el.disabled = true;
   }
-  async configureCentre() {
+  async configureCentre(wizard = false) {
     const current = this.data.monitoring;
     this.modal(
-      "Monitoring area",
-      `<form id="monitoring">
+      wizard ? "1 of 3 · Monitoring area" : "Monitoring area",
+      `<form id="monitoring" data-guide="${wizard ? 1 : 0}">
       <p>Search offline for a town or suburb. Your choice is shared with authorised dashboard users.</p>
       <label>Find a town or suburb<input type="search" autocomplete="off" maxlength="100" id="findCentre" value="${esc(current?.name || "")}"></label>
       <label>Place and province<select name="place" required><option value="">Loading…</option></select></label>
       <small role="status"></small>
       ${input("radius", "Radius · km", "number", current?.radius || 5, 'min="1" max="100" step="1"')}
-      <button class="primary" disabled>Save monitoring area</button>
-      ${current ? btn("clearCentre", "Clear monitoring area", "Trash2") : ""}
+      <button class="primary" disabled>${wizard ? "Continue" : "Save monitoring area"}</button>
+      ${current && !wizard ? btn("clearCentre", "Clear monitoring area", "Trash2") : ""}
     </form>`,
     );
     const form = this.root.querySelector("#monitoring");
@@ -851,6 +861,21 @@ class CrimeCard extends HTMLElement {
       if (f.has(k)) p[k] = Number(p[k]);
     for (const el of form.querySelectorAll("input[type=checkbox]"))
       p[el.name] = el.checked;
+    if (form.id === "monitoring" && form.dataset.guide === "1")
+      return guide(this, p);
+    if (form.id === "guide") return reviewSetup(this, form);
+    if (form.id === "settings") {
+      p.news_options = options(form, this.data);
+      for (const n of [
+        "newsBreakins",
+        "newsRobberies",
+        "newsGps",
+        "newsPace",
+        "newsScopeMode",
+        "publisher",
+      ])
+        delete p[n];
+    }
     if (form.id === "report") p.time += ":00+02:00";
     if (form.id === "watch") {
       p.categories = f.getAll("categories");
@@ -894,6 +919,16 @@ class CrimeCard extends HTMLElement {
     const home = this.data?.areas[0],
       r = this.data?.reports.find((i) => i.id === id);
     switch (a) {
+      case "startGuide":
+        if (this.data.admin) return this.configureCentre(true);
+        return;
+      case "setupApply":
+        if (this.data.admin && this.setupDraft)
+          return this.commit("setup", this.setupDraft);
+        return;
+      case "testDelivery":
+        if (this.data.admin) return sendTest(this);
+        return;
       case "configureCentre":
         if (this.data.admin) return this.configureCentre();
         return;
@@ -1098,7 +1133,16 @@ class Editor extends HTMLElement {
       const { name, value, checked } = e.target;
       this.config = {
         ...this.config,
-        [name]: ["home", "compact", "one_tap"].includes(name)
+        [name]: [
+          "home",
+          "compact",
+          "one_tap",
+          "hide_activity",
+          "hide_map",
+          "hide_news",
+          "hide_health",
+          "dense",
+        ].includes(name)
           ? checked
           : name === "days"
             ? Number(value)
@@ -1116,7 +1160,13 @@ class Editor extends HTMLElement {
   }
   setConfig(c) {
     this.config = { ...CrimeCard.getStubConfig(), ...c };
-    this.shadowRoot.innerHTML = `<style>${css}</style><ha-card class="auto"><main>${select("theme", "Colour theme", themes, this.config.theme)}${palette(this.config, true)}${select("start", "Opening tab", pairs(tabs), this.config.start)}${select("days", "Report period", range, this.config.days)}${toggle("home", "Show home marker", this.config.home)}${toggle("one_tap", "One tap to report suspicious activity at the watch centre (sends alerts)", this.config.one_tap)}${toggle("compact", "Compact overview", this.config.compact)}${select("language", "Language", { auto: "Home Assistant", en: "English", af: "Afrikaans" }, this.config.language || "auto")}</main></ha-card>`;
+    this.shadowRoot.innerHTML = `<style>${css}</style><ha-card class="auto"><main>${select("theme", "Colour theme", themes, this.config.theme)}${palette(this.config, true)}${select("start", "Opening tab", pairs(tabs), this.config.start)}${select("days", "Report period", range, this.config.days)}${toggle("home", "Show home marker", this.config.home)}${toggle("one_tap", "One tap to report suspicious activity at the watch centre (sends alerts)", this.config.one_tap)}${toggle("compact", "Compact overview", this.config.compact)}
+ <h3>Overview widgets</h3>${select("layout", "Layout", { map: "Map first", list: "Recent incidents first", stack: "Single column" }, this.config.layout || "map")}
+ ${toggle("dense", "Compact mobile spacing", this.config.dense)}
+ ${toggle("hide_health", "Hide feed health", this.config.hide_health)}
+ ${toggle("hide_activity", "Hide activity chart", this.config.hide_activity)}
+ ${toggle("hide_map", "Hide overview map", this.config.hide_map)}
+ ${toggle("hide_news", "Hide regional news", this.config.hide_news)}${select("language", "Language", { auto: "Home Assistant", en: "English", af: "Afrikaans" }, this.config.language || "auto")}</main></ha-card>`;
     localise(this.shadowRoot, this.config.language === "af");
   }
 }

@@ -37,6 +37,16 @@ RSS = {
     CRIME: "https://www.accidents.co.za/category/crime/feed/",
     "Cape Town News": "https://ctnews.co.za/category/crime-safety/feed/",
     **PROVINCIAL,
+    "Sedibeng Ster": "https://www.citizen.co.za/sedibeng-ster/feed/",
+    "Highway Mail": "https://www.citizen.co.za/highway-mail/feed/",
+    "Daily News": "https://dailynews.co.za/rss/",
+    "The Mercury": "https://themercury.co.za/rss/",
+    "The Post": "https://thepost.co.za/rss/",
+    "Pretoria News": "https://pretorianews.co.za/rss/",
+    "Southern Mail": "https://southernmail.co.za/rss/",
+    "False Bay Echo": "https://falsebayecho.co.za/rss/",
+    "Weskus Nuus": "https://novanews.co.za/weskusnuus/feed/",
+    "St Francis Today": "https://stfrancistoday.com/feed/",
     "Marshall Security": "https://marshallsecurity.co.za/feed/",
     "Northglen News": "https://www.citizen.co.za/north-glen-news/feed/",
     "Bloemfontein Courant": "https://www.bloemfonteincourant.co.za/feed/",
@@ -93,7 +103,10 @@ ARCHIVES = (
     "Taung Daily News",
     "TygerBurger",
     "The Witness",
+    "Sedibeng Ster",
+    "St Francis Today",
 )
+HISTORY_BATCH = 4
 PAGE_LIMITS = {"Cape Town ETC News": 45, "Rekord": 20, "TygerBurger": 65, "The Witness": 55}
 QUERY = {KNIGHT: {"format": "feed", "type": "rss"}}
 ALERTS = "alerts.live"
@@ -534,7 +547,8 @@ class Briefing:
     async def refresh(self, enabled, wolf, now, state=None, settings=None, manual=False):
         if state is None:
             state = self.memory
-        names = [*RSS, ALERTS] if enabled else []
+        disabled = set(state.get("news_options", {}).get("disabled", []))
+        names = [n for n in (*RSS, ALERTS) if n not in disabled] if enabled else []
         settings = settings or {}
         url = settings.get("rss_url", "")
         substitutions = aliases(settings.get("aliases", ""))
@@ -555,7 +569,8 @@ class Briefing:
             self.cache = {k: v for k, v in self.cache.items() if k not in RSS and k != CUSTOM}
             self.config = config
         if enabled and url and url not in RSS.values():
-            names.append(CUSTOM)
+            if CUSTOM not in disabled:
+                names.append(CUSTOM)
         if wolf:
             names.append(SIA)
         if manual:
@@ -599,36 +614,69 @@ class Briefing:
             )
             if previous.get("config", "") != fingerprint:
                 previous = {}
-            # Re-read old archive pages once after upgrading the parser. Keep retained mentions.
+            # Drop disabled feeds immediately, including retained mentions.
             scans = (
-                dict(previous.get("scans", {}))
+                {k: v for k, v in previous.get("scans", {}).items() if k in ARCHIVES and k in names}
                 if previous.get("parser") == 4 and previous.get("area_name") == monitored
                 else {}
             )
             incoming = []
             robberies = []
-            # Round robin by oldest due time. One extra request per minute globally.
-            busy = now - previous.get("paged", 0) < 60
-            paged = previous.get("paged", 0)
+            # One archive page per host, at most four hosts each minute.
+            pace = state.get("news_options", {}).get("pace", "gentle")
+            interval, limit = {"gentle": (120, 1), "fast": (60, HISTORY_BATCH), "paused": (120, 0)}[
+                pace
+            ]
+            paged = previous.get("paged", now)
+            due = []
+            hosts = set()
             for name in sorted(ARCHIVES, key=lambda n: scans.get(n, {}).get("next", 0)):
-                old = scans.get(name, {})
-                if busy and old:
+                if name not in names:
                     continue
-                current, hits = await backfill(
-                    old, now, self.cache[name], name, substitutions, monitored, robberies
+                old = scans.get(name, {})
+                first = self.cache[name]
+                if not old or now >= old.get("restart", float("inf")):
+                    scans[name], _ = await backfill(old, now, first, name, substitutions, monitored)
+                    continue
+                host = urlsplit(RSS[name]).hostname
+                if (
+                    now - paged < interval
+                    or len(due) >= limit
+                    or host in hosts
+                    or old.get("status") != "Scanning"
+                    or now < old["next"]
+                    or first.get("failures")
+                    or not first.get("checked")
+                    or first["checked"] == now
+                ):
+                    continue
+                hosts.add(host)
+                due.append(name)
+
+            async def older(name):
+                extra = []
+                scan, hits = await read_history_page(
+                    scans[name], now, name, substitutions, monitored, extra
                 )
-                scans[name] = current
-                if old and old != current and current.get("started") != now:
-                    busy = True
-                    paged = now
-                incoming.extend(hits)
-            scan = scans[CRIME]
+                return name, scan, hits, extra
+
+            if due:
+                paged = now
+                for name, scan, hits, extra in await asyncio.gather(*(older(name) for name in due)):
+                    scans[name] = scan
+                    incoming.extend(hits)
+                    robberies.extend(extra)
+            scan = scans.get(CRIME, {})
             for source in self.cache.values():
                 if source.get("checked") == now:
                     incoming.extend(source.get("hits", []))
                     robberies.extend(source.get("robberies", []))
-            robbery_rows = update_window(previous.get("robberies", []), robberies, now)
-            rows = update_window(previous.get("rows", []), incoming, now)
+
+            def retained(key):
+                return [h for h in previous.get(key, []) if h["source"] in names]
+
+            robbery_rows = update_window(retained("robberies"), robberies, now)
+            rows = update_window(retained("rows"), incoming, now)
             state["news_window"] = {
                 "scan": scan,
                 "rows": rows,

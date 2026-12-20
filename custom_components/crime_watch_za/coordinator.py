@@ -14,6 +14,7 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 from .briefing import Briefing
 from .config_flow import form, public_place
 from .connections import notification_data, sensor_feed, sync_zones, zone_point
+from .local_news import local_news, validate_options
 from .model import DEFAULTS, DOMAIN, check, evaluate, initial, merge, snapshot, watch
 from .monitor import monitor
 from .online import LOCAL_NAME, add_online, update_online
@@ -38,6 +39,7 @@ class CrimeCoordinator(DataUpdateCoordinator):
         self.state = None
         self.briefing = Briefing()
         self.revision = uuid4().hex
+        self.last_test = 0
 
     async def _async_setup(self):
         self.state = await self.store.async_load() or initial()
@@ -106,8 +108,20 @@ class CrimeCoordinator(DataUpdateCoordinator):
                     areas[index] = area
                 if index == 0:
                     settings["radius"] = int(area.pop("radius"))
-        elif op == "monitoring":
-            # A public centre is independent of alert watches and the phone.
+        elif op in ("monitoring", "setup"):
+            if op == "setup":
+                check(set(payload) == {"area", "options"} and isinstance(payload["options"], dict))
+                options = payload["options"]
+                check(set(options) == {"news", "alerts", "companion", "news_options"})
+                prefs = validate_options(options["news_options"])
+                settings = form(self.hass, settings)(
+                    {**settings, **{k: options[k] for k in ("news", "alerts", "companion")}}
+                )
+                state["news_options"] = prefs
+                state.pop("news_delivery", None)
+                payload = payload["area"]
+                check(isinstance(payload, dict) and "place" in payload)
+            # A public centre does not move Home or the phone.
             if payload == {"clear": True} and payload["clear"] is True:
                 state.pop("monitoring", None)
             else:
@@ -120,6 +134,12 @@ class CrimeCoordinator(DataUpdateCoordinator):
                 name, province = label.rsplit(", ", 1)
                 state["monitoring"] = dict(**point, name=name, province=province, radius=radius)
         elif op == "settings":
+            payload = dict(payload)
+            if "news_options" in payload:
+                prefs = validate_options(payload.pop("news_options"))
+                if prefs != state.get("news_options"):
+                    state["news_options"] = prefs
+                    state.pop("news_delivery", None)
             check(set(payload) <= set(DEFAULTS))
             settings = form(self.hass, settings)({**settings, **payload})
         if settings != dict(self.entry.options):
@@ -194,6 +214,11 @@ class CrimeCoordinator(DataUpdateCoordinator):
             else None
         )
         events.extend(monitor(data, state, added, tracker, now))
+        events.extend(
+            await self.hass.async_add_executor_job(
+                local_news, data, state, self.briefing.cache, tracker, now
+            )
+        )
         data["signals"] = state.get("signals", [])
         token = None
         if settings["alerts"] and settings["companion"].startswith("mobile_app_"):
@@ -225,6 +250,25 @@ class CrimeCoordinator(DataUpdateCoordinator):
     def fire(self, kind, fields):
         self.hass.bus.async_fire(DOMAIN + "_event", {"type": kind, **fields})
 
+    async def test_notification(self):
+        async with self.lock:
+            now = time.monotonic()
+            check(not self.last_test or now - self.last_test >= 60)
+            self.last_test = now
+            settings = {**DEFAULTS, **self.entry.options}
+            return await self.deliver(
+                [
+                    (
+                        "test",
+                        "TEST ONLY — Crime Watch ZA. Notification delivery check. No incident.",
+                        {},
+                    )
+                ],
+                settings["companion"],
+                settings["dashboard_path"],
+                None,
+            )
+
     async def deliver(self, events, target, path, token):
         # One message per import, including bursts with multiple incident matches.
         title = "Crime Watch ZA"
@@ -246,7 +290,8 @@ class CrimeCoordinator(DataUpdateCoordinator):
                         },
                         blocking=True,
                     )
-                return
+                return "companion"
             except Exception:  # noqa: BLE001 - isolate third-party notification failures
                 _LOGGER.warning("Companion delivery failed, using a persistent notification")
         persistent_notification.async_create(self.hass, message, title)
+        return "persistent"

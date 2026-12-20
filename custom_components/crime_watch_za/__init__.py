@@ -10,8 +10,10 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.service import async_register_admin_service
 from homeassistant.helpers.storage import Store
 
+from .briefing import CUSTOM, RSS
 from .config_flow import destinations, vol
 from .coordinator import CrimeCoordinator
+from .local_news import OPTIONS
 from .model import DOMAIN
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
@@ -22,7 +24,7 @@ async def async_setup(hass, config):
     await hass.http.async_register_static_paths(
         [StaticPathConfig(PATH, str(Path(__file__).parent / "www"), False)]
     )
-    add_extra_js_url(hass, PATH + "/crime-watch-za.js?v=1.10.0")
+    add_extra_js_url(hass, PATH + "/crime-watch-za.js?v=1.11.0")
     websocket_api.async_register_command(hass, dashboard)
 
     async def record(call):
@@ -96,6 +98,8 @@ async def async_remove_entry(hass, entry):
                 "settings",
                 "remove_report",
                 "refresh",
+                "test_notification",
+                "setup",
             ]
         ),
         vol.Optional("payload", default={}): dict,
@@ -119,6 +123,12 @@ async def dashboard(hass, connection, msg):
         connection.send_result(msg["id"], {"unchanged": True})
         return
     try:
+        if msg["op"] == "test_notification":
+            if msg["payload"]:
+                raise ValueError
+            result = await coordinator.test_notification()
+            connection.send_result(msg["id"], {"delivery": result})
+            return
         data = (
             coordinator.data
             if msg["op"] == "get"
@@ -143,6 +153,10 @@ async def dashboard(hass, connection, msg):
         {
             **{k: v for k, v in data.items() if k != "automation"},
             "admin": admin,
+            "news_options": {**OPTIONS, **coordinator.state.get("news_options", {})}
+            if admin
+            else {},
+            "publishers": [*RSS, CUSTOM] if admin else [],
             "signals": data.get("signals", []) if admin else [],
             "wolf": data.get("wolf") if admin else None,
             "zones": {

@@ -54,7 +54,7 @@ async def run(path):
     pushes = []
 
     async def notify(call):
-        assert "Unverified" in call.data["message"]
+        assert "Unverified" in call.data["message"] or call.data["message"].startswith("TEST ONLY")
         pushes.append(call.data["data"])
         received.set()
 
@@ -231,21 +231,21 @@ async def run(path):
         "custom_components.crime_watch_za.briefing.download", side_effect=publications
     ) as http:
         context = await entry.runtime_data.change("settings", {"news": True})
-        assert len(context["briefing"]["feeds"]) == 51
-        assert context["briefing"]["review"]["area_items"] == 50
+        assert len(context["briefing"]["feeds"]) == 61
+        assert context["briefing"]["review"]["area_items"] == 60
         (hit,) = context["briefing"]["breakins"]
-        assert hit["place"] == "Bellville" and hit["residential"] and len(hit["sources"]) == 50
+        assert hit["place"] == "Bellville" and hit["residential"] and len(hit["sources"]) == 60
         assert "confidential" not in str(entry.runtime_data.state["news_window"])
         (group,) = context["briefing"]["groups"]
         assert group["place"] == "Bellville" and group["count"] == 1 and group["residential"]
         assert "confidential" not in str(context) and "briefing" not in entry.runtime_data.state
         assert context["reports"] == local["reports"] and context["metrics"] == local["metrics"]
         await entry.runtime_data.async_refresh()
-        assert http.await_count == 51 and len(pushes) == 1
+        assert http.await_count == 61 and len(pushes) == 1
         changed = await entry.runtime_data.change(
             "monitoring", {"place": "Kimberley, Northern Cape", "radius": 10}
         )
-        assert changed["briefing"]["review"]["area_items"] == 0 and http.await_count == 51
+        assert changed["briefing"]["review"]["area_items"] == 0 and http.await_count == 61
         assert changed["briefing"]["breakins"] == context["briefing"]["breakins"]
         cleared = await entry.runtime_data.change("monitoring", {"clear": True})
         assert cleared["monitoring"] is None and "monitoring" not in entry.runtime_data.state
@@ -317,6 +317,50 @@ async def run(path):
     await entry.runtime_data.async_refresh()
     assert entry.runtime_data.data["automation"]["near_count"] is None
     assert len(pushes) == 2
+    test = {"id": 10, "op": "test_notification", "payload": {}}
+    connection.user.is_admin = False
+    await dashboard.__wrapped__(hass, connection, test)
+    assert connection.send_error.call_args.args[1] == "unauthorized"
+    connection.user.is_admin = True
+    await dashboard.__wrapped__(hass, connection, test)
+    assert connection.send_result.call_args.args[1] == {"delivery": "companion"}
+    await dashboard.__wrapped__(hass, connection, test)
+    assert connection.send_error.call_args.args[1] == "invalid"
+    assert len(pushes) == 3 and len(pushes[-1]["actions"]) == 1
+    setup = {
+        "id": 11,
+        "op": "setup",
+        "payload": {
+            "area": {"place": "Bellville, Western Cape", "radius": 5},
+            "options": {
+                "news": True,
+                "alerts": True,
+                "companion": "mobile_app_test",
+                "news_options": {
+                    "pace": "paused",
+                    "scope": "neighbours",
+                    "breakins": True,
+                    "disabled": ["The Post"],
+                },
+            },
+        },
+    }
+    with patch("custom_components.crime_watch_za.briefing.download", side_effect=publications):
+        await dashboard.__wrapped__(hass, connection, setup)
+        result = connection.send_result.call_args.args[1]
+        assert result["monitoring"]["radius"] == 5 and result["news_options"]["pace"] == "paused"
+        assert (
+            len(result["briefing"]["districts"]) > 1
+            and "The Post" not in result["briefing"]["feeds"]
+        )
+        assert len(pushes) == 3
+        for snapshot in entry.runtime_data.briefing.cache.values():
+            snapshot["next"] = 0
+        article = article.replace("residential break-in", "housebreaking reported")
+        await entry.runtime_data.async_refresh()
+        await hass.async_block_till_done()
+        assert len(pushes) == 4 and len(pushes[-1]["actions"]) == 1
+        assert entry.runtime_data.data["reports"] == result["reports"]
     assert await hass.config_entries.async_unload(entry.entry_id)
     await hass.async_stop(force=True)
     print("Setup, sensors, device triggers, settings and unload passed")

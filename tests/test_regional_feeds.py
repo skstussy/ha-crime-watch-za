@@ -86,7 +86,7 @@ def test_radius_review():
 
 
 def test_fixed_feed_requests(monkeypatch):
-    assert len(set(b.RSS.values())) == 50
+    assert len(set(b.RSS.values())) == 60
     assert set(b.ARCHIVES) <= set(b.RSS)
     assert all(urlsplit(u).scheme == "https" and not urlsplit(u).query for u in b.RSS.values())
 
@@ -104,7 +104,7 @@ def test_fixed_feed_requests(monkeypatch):
             http.await_args_list
         )
         assert len(data["briefing"]["breakins"]) == 1
-        assert len(data["briefing"]["breakins"][0]["sources"]) == 50
+        assert len(data["briefing"]["breakins"][0]["sources"]) == 60
         assert "reports" not in data
 
     asyncio.run(check())
@@ -144,7 +144,7 @@ def test_robbery_archive_and_clear(monkeypatch):
         app = b.Briefing()
         state = {}
         await app.refresh(True, None, NOW, state)
-        d = (await app.refresh(True, None, NOW + 60, state))["briefing"]
+        d = (await app.refresh(True, None, NOW + 120, state))["briefing"]
         assert not d["breakins"] and not d["groups"]
         (hit,) = d["robberies"]
         assert hit["topic"] == "Robbery" and hit["place"] == "Bellville"
@@ -153,7 +153,7 @@ def test_robbery_archive_and_clear(monkeypatch):
         )
         assert "confidential" not in str(state) + str(d)
         restarted = b.Briefing()
-        d = (await restarted.refresh(True, None, NOW + 61, state))["briefing"]
+        d = (await restarted.refresh(True, None, NOW + 121, state))["briefing"]
         assert d["robberies"] == [hit]
         monkeypatch.setattr(b, "download", AsyncMock(side_effect=OSError))
         assert not (await restarted.refresh(True, None, NOW + 10 * b.DAY, state))["briefing"][

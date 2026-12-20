@@ -1103,3 +1103,52 @@ input[type="color"] {
   width: 100%;
   height: 48px;
 }
+
+.main.stack,
+.main.no-map {
+  grid-template-columns: minmax(0, 1fr);
+}
+.main.list-first > section:not(.mapbox) {
+  order: -1;
+}
+.main.list-first {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr);
+}
+.reader details {
+  margin-top: 12px;
+}
+.reader .scroll {
+  max-height: 300px;
+}
+.reader .switch {
+  min-height: 40px;
+}
+.reader small,
+.local-watch small,
+#testResult {
+  display: block;
+  margin-block: 7px;
+}
+.local-watch {
+  border-inline-start: 3px solid var(--accent);
+  padding-inline-start: 12px;
+  margin: 14px 0;
+}
+@container (max-width:800px) {
+  .main.list-first {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .dense main {
+    gap: 8px;
+    padding: 8px;
+  }
+  .dense section {
+    padding: 10px;
+  }
+  .dense .main .canvas {
+    height: 240px;
+  }
+  .dense .metrics section {
+    padding: 8px;
+  }
+}

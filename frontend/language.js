@@ -1,6 +1,21 @@
 // Only translate rendered labels. Option values, identifiers and submitted codes stay stable.
 const af = Object.fromEntries(
   `Overview|Oorsig
+Guided setup|Begeleide opstelling
+Local news alerts|Plaaslike nuuswaarskuwings
+Break-in mentions|Inbraakverwysings
+Robbery mentions|Roofverwysings
+Monitoring area news coverage|Nuusdekking in die moniteringsgebied
+Archive pace|Argieftempo
+Send test notification|Stuur toetskennisgewing
+Overview widgets|Oorsiglegstukke
+Compact mobile spacing|Kompakte mobiele spasiëring
+Review setup|Gaan opstelling na
+Apply setup|Pas opstelling toe
+No local news matches|Geen plaaslike nuus gevind
+Single-source coverage|Een nuusbron
+Multiple sources reporting|Verskeie nuusbronne
+Older local coverage|Ouer plaaslike nuus
 Edit monitoring area|Wysig moniteringsgebied
 Set monitoring area|Stel moniteringsgebied
 Save monitoring area|Stoor moniteringsgebied

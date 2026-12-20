@@ -110,7 +110,7 @@ export function breakins(card) {
     ([n, v]) => n !== "alerts.live" && v.status === "Available",
   );
   return `<section class="bulletins"><details ${hits.length ? "open" : ""}><summary>${title} · ${hits.length || (available ? "0" : "—")}</summary>
-  <small>Published in the past 30 days · Unverified · Independent of incident filters and alerts. ${area ? "Distance uses public place centres only. " + (missing ? missing + " without centres nationwide. Choose All reports to review them." : "") : "A mention may refer to an older event."}</small>
+  <small>Published in the past 30 days · Unverified · Independent of incident filters. News alerts are optional. ${area ? "Distance uses public place centres only. " + (missing ? missing + " without centres nationwide. Choose All reports to review them." : "") : "A mention may refer to an older event."}</small>
   ${scanNote(b)}
   ${evidence(hits)}
   ${hits.length ? mentions(hits) : "<small>Local reports may be missing. No conclusion about safety is possible.</small>"}
@@ -128,6 +128,34 @@ function localDates(hits, nearby, available) {
   return `<details class="local-dates"><summary>Local bulletin dates · ${week} in 7 days · ${dated.length} in 30 days</summary>
   <small>Selected place and nearby centres combined · SAST calendar days · ${unknown} without a date · ${local.length - unknown - dated.length} outside 30 days. A bulletin date may refer to a response or investigation. These unverified mentions do not establish when a break-in occurred.</small>
   ${dated.length ? mentions(dated) : "<small>No matching dated bulletins. Check the publication lists below for undated mentions.</small>"}</details>`;
+}
+function coverageNote(b, rows, available) {
+  const names = new Set(rows.flatMap((h) => h.sources));
+  const recent = rows.filter((h) => h.published >= now() - 7 * day).length;
+  const status = !available
+    ? "Sources unavailable"
+    : !rows.length
+      ? "No local news matches"
+      : !recent
+        ? "Older local coverage"
+        : names.size < 2
+          ? "Single-source coverage"
+          : "Multiple sources reporting";
+  const districtRows = [...(b.breakins || []), ...(b.robberies || [])]
+    .filter((h) => h.district)
+    .sort((a, b) => b.published - a.published);
+  return `<div class="local-watch"><b>${status}</b>
+ <small>Break-in and robbery mentions in this place or radius · ${recent} published in 7 days · ${names.size} feeds in 30 days. Overlap and missing reports are possible. This does not measure safety.</small>
+ <small>Archive pace · ${{ fast: "Catch up", paused: "Paused", gentle: "Gentle" }[b.pace] || "Gentle"}</small>
+ ${
+   b.scope && b.scope !== "radius"
+     ? `<details class="precinct"><summary>Additional precinct mentions · ${districtRows.length}</summary>
+ <small>Outside this radius · ${b.districts?.length ? "Selected precinct first · " + esc(b.districts.join(" · ")) : "No matching boundary. Radius only."}</small>
+ <small>Public place centres within approximate police boundaries. This list contains unverified news, separate from SAPS statistics.</small>
+ <div class="scroll">${districtRows.map((h) => `<div class="digest"><b>${esc(h.place)} · ${esc(h.topic || "Break-in mention")}</b><span>${esc(h.district)}</span><small>${esc(h.sources.join(" + "))} · Published ${stamp(h.published)} SAST</small></div>`).join("")}</div></details>`
+     : ""
+ }
+ </div>`;
 }
 export function areaCoverage(data) {
   const b = data.briefing,
@@ -159,6 +187,7 @@ export function areaCoverage(data) {
   <div class="source-info"><b>${count(hits)} · Break-in mentions</b><span>${count(hits.filter((h) => h.residential))} · Possible residential</span><span>${available}/${outlets.length} · RSS feeds available</span></div>
   ${available < outlets.length ? "<small>Unavailable sources may show cached results.</small>" : ""}
   <small>${hits.length ? "Latest mention · " + stamp(hits[0].published) + " SAST" : "Local break-ins may be missing from public news."} Individual cases cannot be inferred from these counts.</small>
+  ${coverageNote(b, [...hits, ...nearby, ...robberies], available)}
   ${localDates(hits, nearby, available)}
   ${review(b, area)}
   ${scanNote(b)}
@@ -168,7 +197,7 @@ export function areaCoverage(data) {
   ${
     b.robberies
       ? `<details class="local-robberies"><summary>Separate robbery mentions · ${count(robberies)}</summary>
-  <small>Robbery, armed robbery and home robbery · Published in the last 30 days · Unverified · Occurrence date unknown. Excluded from break-in counts and alerts. Stories may overlap the current news list.</small>
+  <small>Robbery, armed robbery and home robbery · Published in the last 30 days · Unverified · Occurrence date unknown. Excluded from break-in counts. News alerts are optional. Stories may overlap the current news list.</small>
   <div class="scroll">${robberies.map((h) => `<div class="digest"><b>${esc(h.place)} · ${esc(h.topic)}</b><small>${exact(h) ? "Selected place" : "Nearby centre"} · ${esc(h.sources.join(" + "))} · Published ${stamp(h.published)} SAST</small></div>`).join("")}</div></details>`
       : ""
   }
@@ -324,8 +353,13 @@ export function combined(card, rows) {
       topic: "Break-in mention",
       latest: h.published,
     })),
+    ...(b.robberies || []).map((h) => ({ ...h, latest: h.published })),
     ...b.groups.filter(
       (g) =>
+        !(
+          b.robberies &&
+          ["Home robbery", "Robbery", "Armed robbery"].includes(g.topic)
+        ) &&
         g.topic !== "Housebreaking" &&
         !g.sources.includes("alerts.live") &&
         g.place,
@@ -335,15 +369,28 @@ export function combined(card, rows) {
     .filter(
       (h) =>
         h.latest > now() - Math.min(30, card.days) * day &&
-        (!area || (h.centre && distance(area, h.centre)[0] <= area.radius)),
+        (!area ||
+          (h.centre && distance(area, h.centre)[0] <= area.radius) ||
+          (card.area === "monitoring" &&
+            (h.district ||
+              (h.place === area.name && h.area === area.province)))),
     )
     .map((h) => ({
       time: h.latest,
-      html: `<div class="digest"><strong>${esc(h.topic)} · ${esc(h.place)}</strong><small>RSS · Latest publication ${stamp(h.latest)}${h.reported_day ? " · Reported date " + esc(h.reported_day) : ""} · ${esc(h.sources.join(" + "))}</small></div>`,
+      html: `<div class="digest"><strong>${esc(h.topic)} · ${esc(h.place)}</strong><small>${h.district && card.area === "monitoring" ? "Precinct · " + esc(h.district) + " · " : ""}RSS · Latest publication ${stamp(h.latest)}${h.reported_day ? " · Reported date " + esc(h.reported_day) : ""} · ${esc(h.sources.join(" + "))}</small></div>`,
     }));
+  if (card.data.admin && !area) {
+    for (const s of card.data.signals || []) {
+      if (s.time > now() - card.days * day)
+        entries.push({
+          time: s.time,
+          html: `<div class="digest"><strong>Private signal · ${esc(s.kind.replaceAll("_", " "))}</strong><small>${esc(s.source)} · ${stamp(s.time)} SAST · No location</small></div>`,
+        });
+    }
+  }
   for (const r of rows.slice(0, 60))
     entries.push({ time: r.time, html: card.row(r) });
-  return `<section><details><summary>Reports and news timeline</summary><small>SAST · Report occurrence or latest publication per news topic and place. RSS uses public centres and the selected period up to 30 days. Other filters apply to incidents only. Unverified.</small><div class="scroll">${
+  return `<section><details><summary>Reports and news timeline</summary><small>SAST · Report occurrence or publication. Private signals appear only in All reports for admins. RSS uses public centres and the selected period up to 30 days. Other filters apply to incidents only. Unverified.</small><div class="scroll">${
     entries
       .sort((a, b) => b.time - a.time)
       .slice(0, 60)
