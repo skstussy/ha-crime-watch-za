@@ -7,7 +7,7 @@ from datetime import date, datetime
 from functools import cache
 from pathlib import Path
 
-from .locality import locate, residential
+from .locality import NAMES, locate, residential
 from .model import DAY, SAST
 
 CRIME = "Accidents.co.za Crime"
@@ -18,10 +18,10 @@ LIMIT = 500
 BURGLARY = (
     r"housebreak(?:ings?|ers?)|house breaking|breakins?|break ins|"
     r"break in (?:at|near|overnight|outside|in|reported|suspect|attempt|spree|wave|incident|response)|"
-    r"break in (?:parklands|table view) (?:home|house|apartment)|"
+    r"break in (?:[a-z]+ ){1,3}(?:home|house|apartment)|"
     r"(?:residential|home|house) break in|"
     r"(?:broke|broken|breaking|breaks?) into (?:a |the |their |his |her )?"
-    r"(?:(?:parklands|residential|private|family) )?(?:house|home|flat|apartment|residence)|"
+    r"(?:(?:residential|private|family) )?(?:house|home|flat|apartment|residence)|"
     r"(?:house|home|flat|apartment|residence) (?:was |has been )?broken into|"
     r"burglar(?:y|ies|s)?(?! bars?\b)|burgled|burglarised|burglarized|"
     r"huisbrake|huisbraak|inbrake|inbraak|ingebreek|inbrekers?|woninginbrake|woninginbraak|"
@@ -75,30 +75,13 @@ def checked_date(day, month, year, stamp):
 def extract(source, title, summary, stamp):
     """Resolve the combined headline and short RSS lead conservatively."""
     text = title + " " + summary
-    if (
-        not is_break(text)
-        or re.search(
-            r"\b(?:parklands road|parklands drive|parklands avenue|parklands main road)\b", text
-        )
-        and not re.search(
-            r"\b(?:in|at|near) parklands(?: north)? (?:cape town|western cape)\b", text
-        )
-    ):
+    if not is_break(text):
         return None
+    # Strip only a named station role, leaving actual conflicting localities unresolved.
+    text = NAMES.sub(
+        lambda m: "" if re.match(r" (?:saps|police|precinct)\b", text[m.end() :]) else m[0], text
+    )
     area, place = locate(text, source)
-    if area == "Unspecified":
-        return None
-    # A police precinct in the lead frequently differs from the suburb in the title.
-    # Never split a headline that names two suburbs into two cases.
-    if not place and (is_break(title) or is_break(summary)):
-        region, candidate = locate(title, source)
-        if (region == area and candidate in ("Parklands", "Parklands North")) or re.search(
-            r"\b(?:in|at|by|near) parklands\b", summary
-        ):
-            rest = re.sub(r"\btable ?view (?:saps|police|precinct)\b", "", summary)
-            area, place = locate(
-                re.sub(r"\btable ?view (?:saps|police|precinct)\b", "", title) + " " + rest, source
-            )
     if not place:
         return None
     if source == BLUE and (location := re.search(r"\barea (.+?) date \d", summary)):

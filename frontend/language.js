@@ -1,6 +1,18 @@
 // Only translate rendered labels. Option values, identifiers and submitted codes stay stable.
 const af = Object.fromEntries(
   `Overview|Oorsig
+Edit monitoring area|Wysig moniteringsgebied
+Set monitoring area|Stel moniteringsgebied
+Save monitoring area|Stoor moniteringsgebied
+Clear monitoring area|Verwyder moniteringsgebied
+Monitoring area|Moniteringsgebied
+View coverage|Wys dekking
+Place and province|Plek en provinsie
+Local break-in check|Plaaslike inbraakkontrole
+Other places within|Ander plekke binne
+Choose a public town or suburb to check local coverage.|Kies ’n dorp of voorstad om plaaslike dekking na te gaan.
+Search offline for a town or suburb. Your choice is shared with authorised dashboard users.|Soek vanlyn na ’n dorp of voorstad. Jou keuse word met gemagtigde gebruikers gedeel.
+View only · Does not change Home, watch alerts or Near me.|Slegs vir besigtiging · Verander nie Tuis, waarskuwings of Naby my nie.
 Home Assistant · Native|Home Assistant · Eie tema
 Midnight black · OLED|Middernagswart · OLED
 Custom colours|Pasgemaakte kleure
@@ -38,7 +50,6 @@ All news topics|Alle nuusonderwerpe
 Break-ins with a reported date|Inbrake met ’n aangemelde datum
 Possible residential break-ins|Moontlike huisbrake
 IncidentWatch weekly summary|IncidentWatch-weekopsomming
-Parklands news|Parklands-nuus
 News topic|Nuusonderwerp
 All topics|Alle onderwerpe
 Source health|Bronstatus
@@ -57,7 +68,6 @@ No matches for these filters|Geen treffers vir hierdie filters nie
 Timed reports|Verslae met tye
 Timed reports only|Slegs verslae met tye
 Coverage cannot establish safety|Dekking kan nie veiligheid bepaal nie
-Parklands break-in check|Parklands se inbraakkontrole
 Break-in mentions|Verwysings na inbrake
 Possible residential|Moontlike woninginbrake
 RSS feeds available|RSS-voere beskikbaar
@@ -155,7 +165,6 @@ FORGE Map by province|FORGE Map per provinsie
 Full snapshot before filters|Volledige bron voor filters
 Accepted reports and latest occurrence|Aanvaarde verslae en jongste voorval
 No reports in feed|Geen verslae in bron nie
-Table View precinct|Table View-polisiestasiegebied
 Historical burglaries|Historiese inbrake
 Residential burglaries|Woninginbrake
 Entire police precinct|Hele polisiestasiegebied
@@ -174,9 +183,7 @@ Optional|Opsioneel
 Checks every five minutes. Display only. No automatic uploads. Use the separate portal to submit or moderate.|Kontroleer elke vyf minute. Slegs vertoon. Geen outomatiese oplaaie nie. Gebruik die aparte portaal vir aanmelding of moderering.
 Community reports by province|Gemeenskapsverslae per provinsie
 Open reporting portal ↗|Maak aanmeldingsportaal oop ↗
-Parklands pilot|Parklands-proefprojek
 No automatic access to the local watch.|Geen outomatiese toegang tot die plaaslike wag nie.
-Parklands watch reporting form ↗|Parklands-wag se aanmeldingsvorm ↗
 Moderated|Gemodereer
 Resident|Inwoner
 Partner|Vennoot

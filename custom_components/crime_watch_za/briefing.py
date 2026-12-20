@@ -132,13 +132,21 @@ def latest_publication(items, now):
     return latest
 
 
-def news(body, now, source="", meta=None, matches=None, substitutions=None):
+def news(body, now, source="", meta=None, matches=None, substitutions=None, monitored=""):
     """Keep topic, coarse region, publication time and transient hashed matching tokens."""
     check(len(body) <= 1024 * 1024)
     text = body.decode("utf-8-sig")
     check(not re.search(r"<!DOCTYPE|<!ENTITY|\x00", text, re.I))
     root = ET.fromstring(text)
     check(root.tag == "rss" and root.find("channel") is not None)
+    area_pattern = (
+        re.compile(
+            r"(?<!\w)" + re.escape(monitored) + r"(?!\w)(?:\s+(college|school|hospital|estate)\b)?",
+            re.I,
+        )
+        if monitored
+        else None
+    )
     items = root.findall("channel/item")
     check(len(items) <= 250)
     if meta is not None:
@@ -157,22 +165,20 @@ def news(body, now, source="", meta=None, matches=None, substitutions=None):
             summary = expand(feed_summary(item), substitutions)
             if meta is not None:
                 meta["recent"] = meta.get("recent", 0) + 1
-                if any(
-                    re.search(r"\bparklands\b", s, re.I)
-                    for s in (
-                        title,
-                        summary,
-                        plain(item.findtext("description")),
-                        plain(item.findtext(ENCODED)),
+                if area_pattern:
+                    fields = " ".join(
+                        (
+                            title,
+                            summary,
+                            plain(item.findtext("description")),
+                            plain(item.findtext(ENCODED)),
+                        )
                     )
-                ):
-                    meta["parklands_items"] = meta.get("parklands_items", 0) + 1
-                    if re.search(
-                        r"\bparklands (?:college|school|hospital|estate)\b",
-                        " ".join((title, summary, plain(item.findtext(ENCODED)))),
-                        re.I,
-                    ):
-                        meta["institution"] = meta.get("institution", 0) + 1
+                    match = area_pattern.search(fields)
+                    if match:
+                        meta["area_items"] = meta.get("area_items", 0) + 1
+                        if any(m[1] for m in area_pattern.finditer(fields)):
+                            meta["institution"] = meta.get("institution", 0) + 1
             if source == KNIGHT and title.startswith("kss incidents"):
                 for hit in digest_entries(item, int(dt.timestamp()), now):
                     if matches is not None:
@@ -272,7 +278,7 @@ def scores(body, now):
     return cells
 
 
-async def fetch(name, now, cache, wolf, url="", substitutions=None):
+async def fetch(name, now, cache, wolf, url="", substitutions=None, monitored=""):
     if now < cache.get("next", 0):
         return cache
     interval = DAY if name == SIA else 3600
@@ -305,7 +311,9 @@ async def fetch(name, now, cache, wolf, url="", substitutions=None):
                 rows, hits = cache["rows"], cache.get("hits", [])
             else:
                 meta = {}
-                rows = await asyncio.to_thread(news, body, now, name, meta, hits, substitutions)
+                rows = await asyncio.to_thread(
+                    news, body, now, name, meta, hits, substitutions, monitored
+                )
         return dict(rows=rows, hits=hits, etag=tag, checked=now, next=now + interval, meta=meta)
     except ProviderAccessError as exc:
         return dict(next=now + DAY, failures=1, reason=str(exc), checked=cache.get("checked"))
@@ -385,7 +393,7 @@ def summarise(cache, now):
     }
 
 
-async def backfill(scan, now, first, source=CRIME, substitutions=None):
+async def backfill(scan, now, first, source=CRIME, substitutions=None, monitored=""):
     """One extra public RSS page per minute at most. Never block the latest page on history."""
     if not first.get("checked") or first.get("failures"):
         return scan, []
@@ -393,17 +401,17 @@ async def backfill(scan, now, first, source=CRIME, substitutions=None):
         return dict(page=1, status="Scanning", next=now + 60, started=now), []
     if scan["status"] != "Scanning" or now < scan["next"] or first["checked"] == now:
         return scan, []
-    return await read_history_page(scan, now, source, substitutions)
+    return await read_history_page(scan, now, source, substitutions, monitored)
 
 
-async def read_history_page(scan, now, source=CRIME, substitutions=None):
+async def read_history_page(scan, now, source=CRIME, substitutions=None, monitored=""):
     """Only numbered pages on the allowlisted feeds are eligible."""
     check(source in ARCHIVES and 1 <= scan["page"] < PAGE_LIMITS.get(source, MAX_PAGES))
     page = scan["page"] + 1
     try:
         body, _ = await download(RSS[source], None, types=XML, params={"paged": page})
         meta, matches = {}, []
-        await asyncio.to_thread(news, body, now, source, meta, matches, substitutions)
+        await asyncio.to_thread(news, body, now, source, meta, matches, substitutions, monitored)
         oldest = meta.get("oldest")
         if not meta["items"]:
             status = "End of feed"
@@ -422,7 +430,7 @@ async def read_history_page(scan, now, source=CRIME, substitutions=None):
             oldest=oldest,
             institution=scan.get("institution", 0) + meta.get("institution", 0),
             recent=scan.get("recent", 0) + meta.get("recent", 0),
-            parklands_items=scan.get("parklands_items", 0) + meta.get("parklands_items", 0),
+            area_items=scan.get("area_items", 0) + meta.get("area_items", 0),
             started=scan["started"],
         )
         if status != "Scanning":
@@ -443,7 +451,7 @@ def coverage(feeds, scans):
     return dict(
         institution=sum(v.get("institution", 0) for v in inputs),
         entries=sum(v.get("recent", 0) for v in inputs),
-        parklands=sum(v.get("parklands_items", 0) for v in inputs),
+        area_items=sum(v.get("area_items", 0) for v in inputs),
         completed=sum(s.get("status") == "Window reached" for s in scans.values()),
         archives=len(scans),
     )
@@ -454,6 +462,7 @@ class Briefing:
         self.cache = {}
         self.memory = {}
         self.config = None
+        self.area_name = ""
 
     async def refresh(self, enabled, wolf, now, state=None, settings=None, manual=False):
         if state is None:
@@ -462,7 +471,19 @@ class Briefing:
         settings = settings or {}
         url = settings.get("rss_url", "")
         substitutions = aliases(settings.get("aliases", ""))
+        monitored = state.get("monitoring", {}).get("name", "")
         config = (url, substitutions)
+        # Never carry over counts from a different area, or bypass the hourly schedule.
+        if self.area_name != monitored:
+            for key, item in self.cache.items():
+                if key in RSS or key == CUSTOM:
+                    meta = {
+                        k: v
+                        for k, v in item.get("meta", {}).items()
+                        if k not in {"area_items", "institution"}
+                    }
+                    self.cache[key] = {**item, "meta": meta, "etag": None}
+            self.area_name = monitored
         if self.config != config:
             self.cache = {k: v for k, v in self.cache.items() if k not in RSS and k != CUSTOM}
             self.config = config
@@ -504,6 +525,7 @@ class Briefing:
                             wolf,
                             url if name == CUSTOM else "",
                             substitutions,
+                            monitored,
                         )
                 except TimeoutError:
                     return unavailable(self.cache.get(name, {}), name, now, 3600)
@@ -514,6 +536,7 @@ class Briefing:
                 wolf,
                 url if name == CUSTOM else "",
                 substitutions,
+                monitored,
             )
 
         values = await asyncio.gather(*(read(n) for n in names))
@@ -528,7 +551,11 @@ class Briefing:
             if previous.get("config", "") != fingerprint:
                 previous = {}
             # Re-read old archive pages once after upgrading the parser. Keep retained mentions.
-            scans = dict(previous.get("scans", {})) if previous.get("parser") == 2 else {}
+            scans = (
+                dict(previous.get("scans", {}))
+                if previous.get("parser") == 3 and previous.get("area_name") == monitored
+                else {}
+            )
             incoming = []
             # Round robin by oldest due time. One extra request per minute globally.
             busy = now - previous.get("paged", 0) < 60
@@ -537,7 +564,9 @@ class Briefing:
                 old = scans.get(name, {})
                 if busy and old:
                     continue
-                current, hits = await backfill(old, now, self.cache[name], name, substitutions)
+                current, hits = await backfill(
+                    old, now, self.cache[name], name, substitutions, monitored
+                )
                 scans[name] = current
                 if old and old != current and current.get("started") != now:
                     busy = True
@@ -552,7 +581,8 @@ class Briefing:
                 "scan": scan,
                 "rows": rows,
                 "scans": scans,
-                "parser": 2,
+                "parser": 3,
+                "area_name": monitored,
                 "config": fingerprint,
                 "paged": paged,
             }

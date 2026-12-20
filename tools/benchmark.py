@@ -1,5 +1,6 @@
 """One opt-in, read-only check. Print only aggregate counts and public source metadata."""
 
+import argparse
 import asyncio
 import json
 import time
@@ -15,16 +16,20 @@ from custom_components.crime_watch_za.briefing import (
     read_history_page,
 )
 from custom_components.crime_watch_za.bulletins import MAX_PAGES, display, update_window
+from custom_components.crime_watch_za.config_flow import public_place
 from custom_components.crime_watch_za.model import DAY, SAST, distance
 from custom_components.crime_watch_za.online import FORGE, add_online, update_online
 
 
-async def benchmark(now):
+async def benchmark(now, centre=None, radius=5):
     state = {}
+    monitored = centre["place"].rsplit(", ", 1)[0] if centre else ""
+    if centre:
+        state["monitoring"] = {"name": monitored}
     provider = Briefing()
     _, context = await asyncio.gather(
         update_online(state, dict(forge=True, watch_url=""), now),
-        provider.refresh(True, None, now),
+        provider.refresh(True, None, now, state),
     )
     # Advance only the page schedule while keeping the publication cutoff fixed.
     hosts = {}
@@ -39,12 +44,12 @@ async def benchmark(now):
                 if scan.get("status") != "Scanning" or scan.get("failures"):
                     break
                 await asyncio.sleep(1)
-                scan, incoming = await read_history_page(scan, now, source)
+                scan, incoming = await read_history_page(scan, now, source, monitored=monitored)
                 rows.extend(incoming)
             context["briefing"]["scans"][source] = scan
         return rows
 
-    window = provider.memory["news_window"]
+    window = state["news_window"]
     for incoming in await asyncio.gather(*(archive(group) for group in hosts.values())):
         window["rows"] = update_window(window["rows"], incoming, now)
     context["briefing"]["breakins"] = display(window["rows"])
@@ -57,24 +62,22 @@ async def benchmark(now):
     digest = context["briefing"]
     sources = digest["feeds"]
     groups = [g for g in digest["groups"] if ALERTS not in g["sources"]]
-    local = [g for g in groups if g["place"] in ("Parklands", "Parklands North")]
+
+    def selected(hit):
+        return bool(centre and f"{hit['place']}, {hit['area']}" == centre["place"])
+
     hits = digest["breakins"]
-    nearby_news = [
-        h
-        for h in hits
-        if h["area"] == "Western Cape" and h["place"] in ("Parklands", "Parklands North")
-    ]
-    parklands = {"lat": -33.8144, "lon": 18.5025}
+    nearby_news = [h for h in hits if selected(h)]
     nearby = [
         r
         for r in data["reports"] + dated
-        if distance(parklands, r) <= 5 and r["uncertainty_m"] <= 5000
+        if centre and distance(centre, r) <= radius and r["uncertainty_m"] <= radius * 1000
     ]
     return dict(
-        parklands_forge_5km_last_30_days=sum(
+        area_forge_last_30_days=sum(
             r["time"] > now - 30 * DAY if "time" in r else r["date"] >= start for r in nearby
         )
-        if forge["checked"]
+        if centre and forge["checked"]
         else None,
         day_sast=today.isoformat(),
         sources={
@@ -89,19 +92,10 @@ async def benchmark(now):
         place_mentions=sum(g["count"] for g in groups if g["place"]),
         review=coverage(sources, digest["scans"]),
         public_places=[(h["place"], h["area"], h["reported_day"], h["sources"]) for h in hits],
-        parklands_title_description_or_body_items=sum(
-            s.get("parklands_items", 0) for s in sources.values()
-        )
-        + sum(scan.get("parklands_items", 0) for scan in digest["scans"].values()),
-        parklands_mentions=sum(g["count"] for g in local),
-        parklands_break_in_mentions=len(nearby_news),
+        area_break_in_mentions=len(nearby_news) if centre else None,
         named_break_in_mentions=len(hits),
         archive=digest["scans"],
         explicit_days=sum(bool(h["reported_day"]) for h in hits),
-        monte_vista_mentions=sum(h["place"] == "Monte Vista" for h in hits),
-        meyersdal_mentions=sum(h["place"] == "Meyersdal" for h in hits),
-        table_view_mentions=sum(g["count"] for g in groups if g["place"] == "Table View"),
-        parklands_possible_residential=sum(h["residential"] for h in nearby_news),
         forge_status=forge["status"],
         timed=forge["count"],
         dated=len(dated),
@@ -113,4 +107,13 @@ async def benchmark(now):
 
 
 if __name__ == "__main__":
-    print(json.dumps(asyncio.run(benchmark(int(time.time()))), indent=2))
+    parser = argparse.ArgumentParser()
+    parser.add_argument(
+        "--place", help="Unique offline town or suburb, optionally followed by comma and province"
+    )
+    parser.add_argument("--radius", type=int, default=5)
+    args = parser.parse_args()
+    point = public_place(args.place) if args.place else None
+    if (args.place and not point) or not 1 <= args.radius <= 100:
+        parser.error("Choose a unique indexed place and a radius of 1–100 km.")
+    print(json.dumps(asyncio.run(benchmark(int(time.time()), point, args.radius)), indent=2))

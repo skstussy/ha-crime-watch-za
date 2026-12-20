@@ -41,7 +41,7 @@
           "gps_tracker": "Off by default. Distance and count sensors are visible in HA. Only use a consenting tracker.",
           "gps_alerts": "New local reports within 15 minutes only. Uses Home filters and quiet hours.",
           "rss_url": "Requires news. Use only an approved HTTPS RSS feed without credentials or query.",
-          "aliases": "Example: Parklandsnoord=Parklands North. Separate entries with a semicolon."
+          "aliases": "Example: Joziburg=Johannesburg. Separate entries with a semicolon."
         }
       },
       "reconfigure": {
@@ -49,7 +49,7 @@
         "description": "Send the public centre of one indexed South African place to Community Wolf daily and on startup. Provider quotas and charges may apply. Leave the key blank to retain it. Disable to remove it.",
         "data": {
           "enable_sia": "Enable area scores",
-          "place": "Place, e.g. Parklands, Western Cape",
+          "place": "Place, e.g. Pretoria, Gauteng",
           "api_key": "Partner API key"
         }
       }
@@ -105,7 +105,7 @@
           "gps_tracker": "Off by default. Distance and count sensors are visible in HA. Only use a consenting tracker.",
           "gps_alerts": "New local reports within 15 minutes only. Uses Home filters and quiet hours.",
           "rss_url": "Requires news. Use only an approved HTTPS RSS feed without credentials or query.",
-          "aliases": "Example: Parklandsnoord=Parklands North. Separate entries with a semicolon."
+          "aliases": "Example: Joziburg=Johannesburg. Separate entries with a semicolon."
         }
       }
     }

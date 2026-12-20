@@ -13,7 +13,7 @@ from custom_components.crime_watch_za.config_flow import public_place
 
 T = 1800000000
 ISO = datetime.fromtimestamp(T - 1, UTC).isoformat()
-CELL = "88ad3601c9fffff"
+CELL = "88ad361ac7fffff"
 
 
 def rss(title, t=T):
@@ -23,7 +23,7 @@ def rss(title, t=T):
 @pytest.mark.parametrize(
     ("headline", "province", "topic"),
     [
-        ("Huisbraak in Parklands", "Western Cape", "Housebreaking"),
+        ("Huisbraak in Bellville", "Western Cape", "Housebreaking"),
         ("Skietery in Durban", "KwaZulu-Natal", "Shooting"),
         ("Robbery in Joburg", "Gauteng", "Robbery"),
         ("Voertuigdiefstal in Polokwane", "Limpopo", "Vehicle theft"),
@@ -87,7 +87,7 @@ def test_alerts():
 def test_cache(monkeypatch):
     async def run():
         c = b.Briefing()
-        title = "Housebreaking suspects after reported break-in in Parklands private"
+        title = "Housebreaking suspects after reported break-in in Bellville private"
 
         async def download(url, etag, **kwargs):
             if url in b.RSS.values():
@@ -115,8 +115,8 @@ def test_cache(monkeypatch):
 
 
 def test_wolf(monkeypatch):
-    p = public_place("Parklands, Western Cape")
-    assert p == public_place("parklands") and not public_place("unlisted")
+    p = public_place("Bellville, Western Cape")
+    assert p == public_place("bellville") and not public_place("unlisted")
     row = dict(
         h3=CELL, safetyScore=0.42, computedAt=ISO, hasData=True, country="ZA", private="discard"
     )

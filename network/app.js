@@ -32,10 +32,11 @@ async function start() {
     a[1][0].localeCompare(b[1][0]),
   );
   categories = data.categories;
+  $("province").add(new Option("Choose a province", ""));
   for (const p of [...new Set(entries.map(([, v]) => v[1]))].sort())
     $("province").add(new Option(p, p));
-  $("province").value = "Western Cape";
-  $("search").value = "Parklands";
+  $("province").value = "";
+  $("search").value = "";
   $("category").add(new Option("Select category", ""));
   $("severity").add(new Option("Select severity", ""));
   for (const [k, v] of Object.entries(categories))

@@ -65,8 +65,6 @@ export function onlineSettings(data) {
     <small>Enter local for /config/crime_watch_za_community.json or an approved HTTPS URL ending in /v1/reports.json.</small>
     <small>Optional · Checks every five minutes. Display only. No automatic uploads. Use the separate portal to submit or moderate.</small>
     ${portal(data)}
-    <small>Parklands pilot · No automatic access to the local watch.</small>
-    <a href="https://pnw.sentinel-command.co.za/saysomething" target="_blank" rel="noopener noreferrer">Parklands watch reporting form ↗</a>
     ${summary(data.online)}
   </section>`;
 }

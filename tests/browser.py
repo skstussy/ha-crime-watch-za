@@ -27,7 +27,7 @@ def route(req):
     elif not name:
         req.fulfill(
             content_type="text/html",
-            body="""<!DOCTYPE html><meta charset="utf-8"><style>body{background:#050f1d;color:#fdc56b;font:600 12px system-ui;margin:12px auto;max-width:1160px}p{text-align:center;letter-spacing:.08em}</style><p>TEST ENVIRONMENT · SYNTHETIC REPORTS ONLY</p><script src="/crime-watch-za.js"></script>""",
+            body="""<!DOCTYPE html><meta charset="utf-8"><style>body{background:#050f1d;color:#fdc56b;font:600 12px system-ui;margin:12px auto;max-width:1160px}p{text-align:center;letter-spacing:.08em}</style><p>DEMO · SIMULATED LOCATIONS AND REPORTS</p><script src="/crime-watch-za.js"></script>""",
         )
     else:
         req.abort()
@@ -45,9 +45,9 @@ with sync_playwright() as pw:
     page.evaluate("""()=>{
  const categories={housebreaking:'Housebreaking',armed_robbery:'Armed robbery',vehicle_theft:'Vehicle theft',hijacking:'Hijacking',theft_from_vehicle:'Theft from vehicles',assault:'Assault',vandalism:'Vandalism',suspicious:'Suspicious activity',fraud:'Fraud and scams',disturbance:'Public disturbances',other:'Other reported incidents'}
  const t=Math.floor(Date.now()/1000)
- const areas=[{id:'home',name:'Home',kind:'Home',radius:8,lat:-33.93,lon:18.46,categories:Object.keys(categories),alerts:true,severity:'Low',start:'00:00',end:'00:00'}]
+ const areas=[{id:'home',name:'Home',kind:'Home',radius:8,lat:-25.75,lon:28.21,categories:Object.keys(categories),alerts:true,severity:'Low',start:'00:00',end:'00:00'}]
  const levels=['Low','Moderate','High','Critical']
- const reports=[[0,1,-33.92,18.43],[6,0,-33.96,18.48],[2,2,-33.94,18.51],[7,1,-33.91,18.48],[3,3,-33.98,18.46],[9,0,-33.95,18.41],[5,1,-33.92,18.43]].map(([i,j,lat,lon],k)=>({id:String(k),time:t-k*10800-600,received:t,category:Object.keys(categories)[i],severity:levels[j],lat,lon,source:'Local'}))
+ const reports=[[0,1,-25.74,28.18],[6,0,-25.78,28.23],[2,2,-25.76,28.26],[7,1,-25.73,28.23],[3,3,-25.80,28.21],[9,0,-25.77,28.16],[5,1,-25.74,28.18]].map(([i,j,lat,lon],k)=>({id:String(k),time:t-k*10800-600,received:t,category:Object.keys(categories)[i],severity:levels[j],lat,lon,source:'Local'}))
  window.testData={categories,levels,settings:{feed_entity:'none',dashboard_path:'/crime-watch-za/0',summary_hour:8,companion:'',alerts:true},targets:{'':'Home Assistant'},metrics:{availability:'Local only',updated:t},areas,reports,admin:true,feed:{}}
  // HA's ha-card projects its children after the initial map setup.
  customElements.define('ha-card', class extends HTMLElement {
@@ -59,7 +59,12 @@ with sync_playwright() as pw:
  const card=document.createElement('crime-watch-za')
  card.setConfig({home:true})
  document.body.appendChild(card)
- card.hass={connection:{},callWS:async msg=>{window.last=msg;return testData}}
+ card.hass={connection:{},callWS:async msg=>{window.last=msg;
+ if(msg.op==="monitoring"){
+    if(msg.payload.clear) delete testData.monitoring;
+    else testData.monitoring={...msg.payload,name:"Sandton",province:"Gauteng",lat:-26.104,lon:28.054};
+ }
+ return testData}}
  }""")
     page.wait_for_timeout(900)
 
@@ -79,6 +84,12 @@ with sync_playwright() as pw:
     def snap(name):
         page.wait_for_timeout(400)
         assert page.evaluate("document.body.scrollWidth <= innerWidth")
+        # Only allow screenshots from the isolated stub with fictional devices and locations.
+        assert page.url.startswith("http://localhost/") and page.evaluate("""()=>{
+          const c=document.querySelector("crime-watch-za");
+          return c.data===testData && testData.areas[0].lat===-25.75 &&
+            Object.keys(c.h.states||{}).every(id=>id.startsWith("device_tracker.test")||id==="device_tracker.router")
+        }""")
         page.screenshot(path="docs/" + name + ".png", full_page=True)
 
     def click(a):
@@ -130,7 +141,7 @@ with sync_playwright() as pw:
       window.setPhone=(change={})=>{
         const phone={state:"not_home",last_updated:new Date().toISOString(),
           attributes:{source_type:"gps",friendly_name:"Test phone",
-          latitude:-33.92,longitude:18.43,gps_accuracy:10,...change.attrs},...change}
+          latitude:-25.74,longitude:28.18,gps_accuracy:10,...change.attrs},...change}
         card.hass={...card.h,states:{"device_tracker.test":phone,
           "device_tracker.test_2":{...phone,state:"unavailable"},
           "device_tracker.test2":{...phone,last_updated:"2000-01-01T00:00:00Z"},
@@ -214,7 +225,7 @@ with sync_playwright() as pw:
     assert page.locator(".report").count() == 1
     page.locator("[name=cat]").select_option("all")
     radius.select_option("1")
-    page.evaluate("setPhone({attrs:{latitude:-33.94,longitude:18.51}})")
+    page.evaluate("setPhone({attrs:{latitude:-25.76,longitude:28.26}})")
     assert page.locator(".report").count() == 1
     assert "Vehicle theft" in page.locator(".report").inner_text()
     click("tab:1")
@@ -242,7 +253,7 @@ with sync_playwright() as pw:
     page.evaluate("setPhone({last_updated:new Date(Date.now()-1798500).toISOString()})")
     page.get_by_text("older than 30 minutes", exact=False).wait_for(timeout=4200)
     assert not page.locator("#map").count()
-    page.evaluate("setPhone({attrs:{latitude:-33.925,longitude:18.434}})")
+    page.evaluate("setPhone({attrs:{latitude:-25.745,longitude:28.184}})")
     check_map()
     assert page.locator(".phone").count() == 1
     page.set_viewport_size({"width": 390, "height": 844})
@@ -268,19 +279,46 @@ with sync_playwright() as pw:
     }""")
     assert area.input_value() == "home"
     assert not page.locator(".phone").count()
-    area.select_option("parklands")
+    assert not area.locator("option[value=monitoring]").count()
+    click("tab:4")
+    click("configureCentre")
+    search = page.locator("#findCentre")
+    search.fill("Pretoria")
+    choice = page.locator("#monitoring select")
+    choice.locator("option").filter(has_text="Pretoria, Gauteng").wait_for(state="attached")
+    assert "Pretoria, Eastern Cape" in choice.inner_text()
+    assert page.locator("#monitoring button.primary").is_disabled()
+    search.fill("Sandton")
+    choice.select_option(label="Sandton, Gauteng")
+    page.locator("#monitoring [name=radius]").fill("101")
+    assert not page.locator("#monitoring").evaluate("f=>f.checkValidity()")
+    page.locator("#monitoring [name=radius]").fill("5")
+    page.locator("#monitoring button.primary").click()
+    assert area.input_value() == "monitoring" and page.evaluate("last.payload") == {
+        "place": "Sandton, Gauteng",
+        "radius": 5,
+    }
     check_map()
     assert not page.locator("[data-a=quick]").count()
-    assert "disconnected" in page.locator(".pilot").inner_text()
-    page.locator(".pilot summary").click()
-    assert "414" in page.locator(".pilot").inner_text()
-    assert page.locator(".pilot a").count() == 3
+    assert "Enable national news" in page.locator(".area-check").inner_text()
+    assert not page.locator(".area-check a").count()
+    click("tab:1")
+    check_map()
+    assert page.locator(".centre").count() == 1
+    assert not page.locator("[name=streets],[name=home]").count()
+    click("tab:0")
+    click("configureCentre")
+    assert choice.input_value() == "Sandton, Gauteng"
+    page.locator("#monitoring [name=radius]").fill("10")
+    page.locator("#monitoring button.primary").click()
+    assert "10 km" in page.locator(".area-check").inner_text()
+    assert page.evaluate("testData.areas[0].radius") == 8
     page.evaluate("""()=>{
       window.previous=testData.reports;testData.metrics.availability="Available"
       const t=Math.floor(Date.now()/900000)*900
       testData.settings.network_url="https://example.org/v1/reports.json"
-      testData.online={"Community network":{count:1,status:"Available",latest:t,checked:t,next:t+300,skipped:0,provinces:{"Western Cape":{count:1,latest:t}}}}
-      testData.reports=[{id:"moderated",origin:"Resident",province:"Western Cape",source:"Community network",severity:"Moderate",category:"housebreaking",lat:-33.81,lon:18.50,uncertainty_m:2000,time:t,received:t,approx_time:true}]
+      testData.online={"Community network":{count:1,status:"Available",latest:t,checked:t,next:t+300,skipped:0,provinces:{"Gauteng":{count:1,latest:t}}}}
+      testData.reports=[{id:"moderated",origin:"Resident",province:"Gauteng",source:"Community network",severity:"Moderate",category:"housebreaking",lat:-26.10,lon:28.05,uncertainty_m:2000,time:t,received:t,approx_time:true}]
     }""")
     click("tab:2")
     assert page.locator(".coverage a").get_attribute("href") == "https://example.org/"
@@ -298,23 +336,23 @@ with sync_playwright() as pw:
     page.evaluate("""()=> {
         const t=Math.floor(Date.now()/1000)
         const meta={checked:t,status:"Available",next:t+3600}
-        testData.briefing={feeds:{TimesLIVE:meta,"alerts.live":meta},regions:["Gauteng","Western Cape"],groups:[
-          {topic:"Housebreaking",area:"Western Cape",place:"Parklands",residential:true,count:2,latest:t,sources:["TimesLIVE"]},
-          {topic:"Shooting",area:"Gauteng",count:1,latest:t,sources:["alerts.live"]}]}
+        testData.briefing={feeds:{TimesLIVE:meta,"alerts.live":meta},regions:["Limpopo","Gauteng"],groups:[
+          {topic:"Housebreaking",area:"Gauteng",place:"Sandton",residential:true,count:2,latest:t,sources:["TimesLIVE"]},
+          {topic:"Shooting",area:"Limpopo",count:1,latest:t,sources:["alerts.live"]}]}
         testData.signals=[{time:t,source:"frigate",kind:"vehicle"}]
-        testData.wolf={...meta,place:"Parklands, Western Cape",cells:{"88ad3601c9fffff":{value:0.42,computed:t},"8928308280fffff":{value:0.35,computed:t}}}
+        testData.wolf={...meta,place:"Sandton, Gauteng",cells:{"88bcc350a9fffff":{value:0.42,computed:t},"8928308280fffff":{value:0.35,computed:t}}}
         document.querySelector("crime-watch-za").render()
     }""")
     digest = page.locator(".briefing")
     assert "Data: alerts.live" in digest.inner_text() and "Housebreaking" in digest.inner_text()
     assert "frigate" in page.locator("main").inner_text()
-    page.locator("[name=newsArea]").select_option("Gauteng")
+    page.locator("[name=newsArea]").select_option("Limpopo")
     assert "Housebreaking ×" not in digest.inner_text() and "Shooting × 1" in digest.inner_text()
     page.locator("[name=newsArea]").select_option("all")
     page.locator("[name=newsTopic]").select_option("Housebreaking")
     assert "Housebreaking × 2" in digest.inner_text() and "Shooting ×" not in digest.inner_text()
     page.locator("[name=newsTopic]").select_option("all")
-    area.select_option("parklands")
+    area.select_option("monitoring")
     assert "2 · Possible residential" in page.locator(".benchmark").inner_text()
     page.locator(".health summary").click()
     snap("briefing")
@@ -328,22 +366,36 @@ with sync_playwright() as pw:
     page.evaluate("""()=> {
         const b=testData.briefing
         b.scan={page:3,status:"Scanning"}
-        b.review={entries:50,parklands:2,institution:1,archives:7,completed:3}
-        const hit={area:"Western Cape",place:"Parklands",published:Math.floor(Date.now()/1000)-86400,residential:true,centre:{lat:-33.8144,lon:18.5025},sources:["Accidents.co.za Crime"]}
-        b.breakins=[{...hit,reported_day:new Date(Date.now()-86400000).toISOString().slice(0,10)},{...hit,place:"Table View",centre:{lat:-33.83,lon:18.50},residential:false},
-            {...hit,place:"Parklands North",centre:null,residential:false}]
+        b.review={entries:50,area_items:2,institution:1,archives:7,completed:3}
+        const hit={area:"Gauteng",place:"Sandton",published:Math.floor(Date.now()/1000)-86400,residential:true,centre:{lat:-26.104,lon:28.054},sources:["Accidents.co.za Crime"]}
+        b.breakins=[{...hit,reported_day:new Date(Date.now()-86400000).toISOString().slice(0,10)},{...hit,place:"Hurlingham",centre:{lat:-26.1077,lon:28.0344},residential:false},
+            {...hit,place:"Other locality",centre:null,residential:false}]
         b.groups=[]
-        setPhone({attrs:{latitude:-33.8144,longitude:18.5025}})
+        setPhone({attrs:{latitude:-26.104,longitude:28.054}})
         document.querySelector("crime-watch-za").render()
     }""")
     panel = page.locator(".benchmark")
-    assert "2 · Break-in mentions" in panel.inner_text()
+    assert "1 · Break-in mentions" in panel.inner_text()
     assert "1 · Possible residential" in panel.inner_text()
-    assert "Occurrence date unknown" in panel.inner_text() and "3 pages" in panel.inner_text()
+    assert "Reported date" in panel.inner_text() and "3 pages" in panel.inner_text()
     assert "50 qualifying entries" in panel.inner_text() and "3/7" in panel.inner_text()
     assert "1 with a reported date" in panel.inner_text()
     assert "college, school" in panel.inner_text()
-    assert "Other places within 25 km" in panel.inner_text()
+    assert "Other places within 10 km · 1 mention" in panel.inner_text()
+    assert "Other locality" not in panel.inner_text()
+    page.evaluate("""()=>{
+        const b=testData.briefing;
+        b.breakins.push({...b.breakins[0],area:"Limpopo",centre:null});
+        document.querySelector("crime-watch-za").render()
+    }""")
+    assert "1 · Break-in mentions" in panel.inner_text()
+    page.evaluate("""()=>{
+        testData.briefing.breakins.pop()
+        document.querySelector("crime-watch-za").render()
+    }""")
+    assert "Sandton, Gauteng" in panel.inner_text()
+    page.locator(".benchmark summary").click()
+    assert "Occurrence date unknown" in panel.inner_text()
     snap("breakins")
     click("bulletinMap")
     assert page.locator("[name=newsScope]").input_value() == "breakins"
@@ -375,7 +427,7 @@ with sync_playwright() as pw:
     assert "5 km of phone · 2" in section.inner_text()
     assert "1 without centres" in section.inner_text()
     radius.select_option("1")
-    assert "1 km of phone · 1" in section.inner_text() and "Table View" not in section.inner_text()
+    assert "1 km of phone · 1" in section.inner_text() and "Hurlingham" not in section.inner_text()
     assert page.evaluate("document.body.scrollWidth <= innerWidth")
     area.select_option("all")
     assert "National break-in mentions · 3" in section.inner_text()
@@ -395,20 +447,26 @@ with sync_playwright() as pw:
     page.locator("[name=mode]").select_option("reports")
     page.evaluate("""()=>{delete testData.wolf;delete testData.briefing;delete testData.signals}""")
     click("tab:0")
+    click("tab:4")
+    click("configureCentre")
+    page.once("dialog", lambda dlg: dlg.accept())
+    click("clearCentre")
+    click("tab:0")
+    assert area.input_value() == "home" and not area.locator("option[value=monitoring]").count()
     # Online coverage uses the same radius, source and period as the map.
     page.evaluate("""()=>{
       window.savedReports=testData.reports
       const now=Math.floor(Date.now()/1000)
       const time=now-26*86400
       testData.online={
-        "FORGE Map":{provinces:{"Western Cape":{count:1,latest:time},"Gauteng":{count:0,latest:null}},latest:time,count:1,dated:[{date:new Date((now-86400+7200)*1000).toISOString().slice(0,10),province:"Western Cape",lat:-33.81,lon:18.50,uncertainty_m:1500}],checked:now,status:"Delayed",skipped:4,next:now+21600},
+        "FORGE Map":{provinces:{"Gauteng":{count:1,latest:time},"Limpopo":{count:0,latest:null}},latest:time,count:1,dated:[{date:new Date((now-86400+7200)*1000).toISOString().slice(0,10),province:"Gauteng",lat:-26.10,lon:28.05,uncertainty_m:1500}],checked:now,status:"Delayed",skipped:4,next:now+21600},
         "Watch HTTPS":{latest:now-300,count:1,checked:now,status:"Available",skipped:0,next:now+900}}
       testData.metrics.availability="Delayed"
-      const base={lat:-33.81,lon:18.50,received:now}
+      const base={lat:-26.10,lon:28.05,received:now}
       testData.reports=[
         {...base,id:'watchfixture',time:now-300,category:"housebreaking",severity:"High",source:"Watch HTTPS"},
         {...base,id:'forgefixture',time,category:'other',severity:'Unrated',source:'FORGE Map',approx_time:true,uncertainty_m:1500}]
-      setPhone({attrs:{latitude:-33.8144,longitude:18.5025}})
+      setPhone({attrs:{latitude:-26.104,longitude:28.054}})
     }""")
     area.select_option("nearby")
     tracker.select_option("device_tracker.test")
@@ -446,9 +504,9 @@ with sync_playwright() as pw:
     assert not page.locator(".report").count()
     click("historyHere")
     page.locator("#district > strong").wait_for(timeout=12000)
-    assert "table view" in page.locator("#district").inner_text().lower().replace(
-        "tableview", "table view"
-    ), page.locator("#district").inner_text()
+    assert "sandton" in page.locator("#district").inner_text().lower(), page.locator(
+        "#district"
+    ).inner_text()
     assert page.locator("[name=series]").input_value() == "21"
     page.locator("[name=mode]").select_option("reports")
     click("tab:5")
@@ -648,7 +706,7 @@ with sync_playwright() as pw:
     page.locator("[name=keepFilters]").check()
     card.locator("[name=days]").select_option("30")
     saved = page.evaluate("JSON.stringify(localStorage)")
-    assert "device_tracker.test" in saved and "latitude" not in saved and "-33." not in saved
+    assert "device_tracker.test" in saved and "latitude" not in saved and "-25." not in saved
     card.evaluate("el=>{el.hass={...el.h,connection:{}}}")
     assert radius.input_value() == "25" and tracker.input_value() == "device_tracker.test"
     assert card.locator("[name=days]").input_value() == "30"

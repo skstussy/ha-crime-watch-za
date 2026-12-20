@@ -1,0 +1,59 @@
+{
+  "Eastern Cape": [
+    "Gqeberha|Port Elizabeth",
+    "East London",
+    "Mthatha"
+  ],
+  "Free State": [
+    "Bloemfontein",
+    "Welkom"
+  ],
+  "Gauteng": [
+    "Doornpoort",
+    "Johannesburg|Joburg|Jo burg",
+    "Pretoria",
+    "Sandton",
+    "Soweto",
+    "Meyersdal"
+  ],
+  "KwaZulu-Natal": [
+    "Durban",
+    "Pietermaritzburg",
+    "Kloof"
+  ],
+  "Limpopo": [
+    "Polokwane",
+    "Tzaneen"
+  ],
+  "Mpumalanga": [
+    "Mbombela|Nelspruit",
+    "Emalahleni|Witbank"
+  ],
+  "Northern Cape": [
+    "Kimberley",
+    "Upington"
+  ],
+  "North West": [
+    "Rustenburg",
+    "Mahikeng|Mafikeng",
+    "Potchefstroom"
+  ],
+  "Western Cape": [
+    "Barrydale",
+    "Cape Town|Kaapstad",
+    "Stellenbosch",
+    "Paarl",
+    "Mitchells Plain|Mitchell s Plain",
+    "Bellville",
+    "Khayelitsha",
+    "Milnerton",
+    "Monte Vista",
+    "Parklands North|Parklands Noord",
+    "Parklands",
+    "Table View|Tableview",
+    "Bloubergstrand|Blouberg Strand",
+    "West Beach",
+    "Sunningdale",
+    "Bellville South|Bellville Suid"
+  ]
+}

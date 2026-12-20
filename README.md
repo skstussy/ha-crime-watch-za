@@ -8,18 +8,24 @@
 
 [User manual](docs/guide.md) · [Source assessment](docs/sources.md) · [Troubleshooting](docs/troubleshooting.md) · [MIT licence](LICENSE)
 
-![Desktop overview in Cape Town showing explicitly synthetic test reports](docs/overview.png)
+![Desktop overview with simulated locations and reports](docs/overview.png)
 
 [Phone](docs/mobile.png) · [Heatmap](docs/map.png) · [Tablet statistics](docs/statistics.png) · [Light mode](docs/empty.png)
 
-These screenshots show the actual card in a browser test harness. **Synthetic test reports are excluded from the installation.**
+All screenshots use a local test harness with simulated locations, reports and devices. **Synthetic test reports are excluded from the installation.**
 
-## New in 1.8.0
+## New in 1.9.0
+
+**Choose your monitoring area.** In **My Watch Areas → Set monitoring area**, search offline for a town or suburb, select its province and set a radius of 1–100 km. Check exact place matches separately from nearby mentions. [Setup and privacy](docs/guide.md#monitoring-area) · [Simulated example](docs/breakins.png)
+
+The area starts unset and is stored in Home Assistant. Administrators can edit or clear it. Home, existing watches and background GPS alerts remain unchanged. The separate reporting portal also starts without a location.
+
+## Features introduced in 1.8.0
 
 * **35 public RSS feeds and seven archives.** The existing national news switch adds regional newspapers and public security bulletins. No key, subscription or messaging group is required. Use for personal non-commercial monitoring.
 * **Dated break-in bulletins.** The reader recognises supported security report formats, separates entries in a multi-event bulletin and checks text supplied inside RSS for place names missing from short headlines.
 * **News map filters.** Choose all break-in mentions, those with an explicit recent date or possible residential mentions.
-* **Local coverage.** Check which archives reached the 30-day cutoff and see when a place name might refer to an institution. The wider 25 km view is counted separately.
+* **Local coverage.** Check which archives reached the 30-day cutoff and see when a place name might refer to an institution. The nearby list uses your configured radius in 1.9.0.
 
 Public feeds can miss local incidents. [How to check coverage](docs/guide.md#checking-local-coverage)
 
@@ -56,7 +62,7 @@ Fresh installations start with online sources disabled. Upgrades retain existing
 
 There is no hosted national inbox or preconfigured operator in this release. The portal starts empty on loopback. Only an operator with permission can enable a partner feed. Community reports are unverified and display only. A blank map may indicate missing coverage.
 
-Install **crime-watch-za-v1.8.0.zip** in Home Assistant or update with HACS, restart Core and refresh the dashboard. The [separate operator ZIP](https://github.com/skstussy/ha-crime-watch-za/releases/download/v1.8.0/cwza-network-v1.8.0.zip) runs independently on a computer with Python 3.14. Keep it outside Home Assistant.
+Install **crime-watch-za-v1.9.0.zip** in Home Assistant or update with HACS, restart Core and refresh the dashboard. The [separate operator ZIP](https://github.com/skstussy/ha-crime-watch-za/releases/download/v1.9.0/cwza-network-v1.9.0.zip) runs independently on a computer with Python 3.14. Keep it outside Home Assistant.
 
 ## New in 1.2.0
 
@@ -106,7 +112,7 @@ The map covers Eastern Cape, Free State, Gauteng, KwaZulu-Natal, Limpopo, Mpumal
 
 Use Home Assistant Core 2026.12 or later. Tested with 2026.12.2. Back up your configuration before upgrading.
 
-1. Download and extract [crime-watch-za-v1.8.0.zip](https://github.com/skstussy/ha-crime-watch-za/releases/download/v1.8.0/crime-watch-za-v1.8.0.zip) into your Home Assistant configuration directory. Check that the resulting path is `/config/custom_components/crime_watch_za/manifest.json`. The source ZIP is for development.
+1. Download and extract [crime-watch-za-v1.9.0.zip](https://github.com/skstussy/ha-crime-watch-za/releases/download/v1.9.0/crime-watch-za-v1.9.0.zip) into your Home Assistant configuration directory. Check that the resulting path is `/config/custom_components/crime_watch_za/manifest.json`. The source ZIP is for development.
 2. Restart Home Assistant. Under **Settings → Devices & services → Add integration**, search for **Crime Watch ZA**. Set your Home radius and notification preferences. Leave file import off unless you have an authorised file.
 3. Refresh the browser or Companion App. Edit a dashboard, choose **Add card → Crime Watch ZA**, then select a theme, starting tab, default period and home marker preference. A wide section or panel view gives the map more space.
 4. Open **My Watch Areas**. Check Home against the location configured in Home Assistant. Choose categories, severity and quiet hours. No manual resource entry is needed.

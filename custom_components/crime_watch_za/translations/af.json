@@ -41,7 +41,7 @@
           "gps_tracker": "Af by verstek. Afstand- en tellingsensors is sigbaar in HA.",
           "gps_alerts": "Slegs nuwe plaaslike verslae binne 15 minute. Gebruik Tuis se filters en stil ure.",
           "rss_url": "Openbare HTTPS sonder wagwoord of navraag. Nuus moet aan wees.",
-          "aliases": "Voorbeeld: Parklandsnoord=Parklands North"
+          "aliases": "Voorbeeld: Joziburg=Johannesburg"
         }
       },
       "reconfigure": {
@@ -49,7 +49,7 @@
         "description": "Stuur die openbare middelpunt van een plek daagliks en met aanskakeling aan Community Wolf. Kwotas en koste kan geld. Laat die sleutel leeg om dit te behou. Skakel af om dit te verwyder.",
         "data": {
           "enable_sia": "Aktiveer gebiedtellings",
-          "place": "Plek, bv. Parklands, Western Cape",
+          "place": "Plek, bv. Pretoria, Gauteng",
           "api_key": "Vennoot-API-sleutel"
         }
       }
@@ -105,7 +105,7 @@
           "gps_tracker": "Af by verstek. Afstand- en tellingsensors is sigbaar in HA.",
           "gps_alerts": "Slegs nuwe plaaslike verslae binne 15 minute. Gebruik Tuis se filters en stil ure.",
           "rss_url": "Openbare HTTPS sonder wagwoord of navraag. Nuus moet aan wees.",
-          "aliases": "Voorbeeld: Parklandsnoord=Parklands North"
+          "aliases": "Voorbeeld: Joziburg=Johannesburg"
         }
       }
     }

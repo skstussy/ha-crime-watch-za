@@ -31,18 +31,18 @@ def parse(title, summary="", publisher=m.CRIME):
 @pytest.mark.parametrize(
     ("title", "summary", "name", "home"),
     [
-        ("Parklands home burgled", "Table View police investigate", "Parklands", True),
-        ("Parklands North house broken into", "", "Parklands North", True),
-        ("Break in at Parklands flat", "", "Parklands", True),
-        ("Inbrekers slaan toe", "By 'n huis in Parklands-Noord ingebreek", "Parklands North", True),
-        ("Housebreaker caught in Parklands", "", "Parklands", False),
+        ("Bellville home burgled", "Table View police investigate", "Bellville", True),
+        ("Bellville South house broken into", "", "Bellville South", True),
+        ("Break in at Bellville flat", "", "Bellville", True),
+        ("Inbrekers slaan toe", "By 'n huis in Bellville-Suid ingebreek", "Bellville South", True),
+        ("Housebreaker caught in Bellville", "", "Bellville", False),
         (
             "Suspect arrested for assault",
-            "<b>Residential break&#45;in</b> in Parklands, Cape Town",
-            "Parklands",
+            "<b>Residential break&#45;in</b> in Bellville, Cape Town",
+            "Bellville",
             True,
         ),
-        ("Attempted burglary at shop in Parklands", "", "Parklands", False),
+        ("Attempted burglary at shop in Bellville", "", "Bellville", False),
         ("Two break-ins in Meyersdal", "", "Meyersdal", False),
         ("Burglary in Table View", "", "Table View", False),
     ],
@@ -56,22 +56,22 @@ def test_break_in_mentions(title, summary, name, home):
 @pytest.mark.parametrize(
     "title",
     [
-        "Parklands vehicle break-in",
-        "Break-in at a car in Parklands",
-        "Parklands burglar bars",
-        "Parklands crime statistics show fewer burglaries",
-        "Armed robbery in Parklands",
-        "How to prevent home burglaries in Parklands",
-        "No break-ins in Parklands",
-        "Housebreaking in Parklands and Table View",
-        "Break-in at Parklands Hospital",
-        "A break in the talks in Parklands",
-        "Burglary in Parklands Nairobi",
-        "Residents in Parklands and Pretoria report break-ins",
-        "Parklands Estate burglary",
-        "Car break in at Parklands",
-        "Burglary on Parklands Road",
-        "Break-in report in Parklands, Kitwe",
+        "Bellville vehicle break-in",
+        "Break-in at a car in Bellville",
+        "Bellville burglar bars",
+        "Bellville crime statistics show fewer burglaries",
+        "Armed robbery in Bellville",
+        "How to prevent home burglaries in Bellville",
+        "No break-ins in Bellville",
+        "Housebreaking in Bellville and Table View",
+        "Break-in at Bellville Hospital",
+        "A break in the talks in Bellville",
+        "Burglary in Bellville Nairobi",
+        "Residents in Bellville and Pretoria report break-ins",
+        "Bellville Estate burglary",
+        "Car break in at Bellville",
+        "Burglary on Bellville Road",
+        "Break-in report in Bellville, Kitwe",
     ],
 )
 def test_exclusions(title):
@@ -96,7 +96,7 @@ def test_explicit_dates_only():
 
 
 def test_window_expiry_and_limits():
-    (hit,) = parse("Home burgled in Parklands")
+    (hit,) = parse("Home burgled in Bellville")
     assert not m.update_window([hit], [], NOW + 30 * DAY + 1)
     assert not m.update_window([], [dict(hit, published=NOW + 121)], NOW)
     rows = m.update_window([], [dict(hit, published=NOW - i) for i in range(700)], NOW)
@@ -115,7 +115,7 @@ def test_restart_and_archive(monkeypatch):
                 if "params" not in kwargs:
                     return rss("News update", NOW), ""
                 assert kwargs["params"] == {"paged": 2}
-                return rss("Home in Parklands burgled confidential", NOW - 6 * DAY), ""
+                return rss("Home in Bellville burgled confidential", NOW - 6 * DAY), ""
             if url in b.RSS.values():
                 return rss("News update", NOW), ""
             raise OSError
@@ -132,7 +132,7 @@ def test_restart_and_archive(monkeypatch):
         assert http.await_count == 37 and second["scan"]["page"] == 2
         (result,) = second["breakins"]
         assert (
-            result["centre"]["lat"] < 0 and result["place"] == "Parklands" and "key" not in result
+            result["centre"]["lat"] < 0 and result["place"] == "Bellville" and "key" not in result
         )
         saved = json.dumps(state)
         assert "confidential" not in saved and "centre" not in saved
@@ -149,11 +149,11 @@ def test_restart_and_archive(monkeypatch):
 def test_history_limits(monkeypatch):
     async def run():
         scan = dict(status="Scanning", page=2, next=NOW, started=NOW - 60)
-        http = AsyncMock(return_value=(rss("Parklands break-in", NOW - 31 * DAY), ""))
+        http = AsyncMock(return_value=(rss("Bellville break-in", NOW - 31 * DAY), ""))
         monkeypatch.setattr(b, "download", http)
         result, hits = await b.read_history_page(scan, NOW)
         assert not hits and result["status"] == "Window reached"
-        http.return_value = (rss("Housebreaking in Parklands North", NOW - 5 * DAY), "")
+        http.return_value = (rss("Housebreaking in Bellville South", NOW - 5 * DAY), "")
         result, hits = await b.read_history_page(dict(scan, page=m.MAX_PAGES - 1), NOW)
         assert result["status"] == "Page limit" and len(hits) == 1
         repeated, _ = await b.read_history_page(dict(scan, oldest=NOW - 5 * DAY), NOW)

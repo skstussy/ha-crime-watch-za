@@ -23,14 +23,9 @@ places = [
     )
     if (r[6] == "P" or r[7] == "ADM1") and r[10] in provinces and float(r[4]) >= -35
 ]
-# Public suburb centre from https://en.wikipedia.org/wiki/Parklands,_Western_Cape
-if not any(p[:2] == ["Parklands", "Western Cape"] for p in places):
-    places.append(["Parklands", "Western Cape", -33.8144, 18.5025, False])
+# Retain published supplemental centres alongside the national index.
 # © OpenStreetMap contributors, ODbL. Nodes 262710078 and 9172273622.
-for point in [
-    ["Meyersdal", "Gauteng", -26.2942, 28.0975, False],
-    ["Sunningdale", "Western Cape", -33.8095, 18.4888, False],
-]:
+for point in json.loads(Path("tools/centres.json").read_text(encoding="utf8")):
     if not any(p[:2] == point[:2] for p in places):
         places.append(point)
 assert len(provinces) == 9

@@ -1,6 +1,6 @@
 import {
   confidence,
-  parklands,
+  areaCoverage,
   breakins,
   dateControls,
   newsControls,
@@ -356,6 +356,13 @@ class CrimeCard extends HTMLElement {
     this.busy = true;
     try {
       this.data = await this.call(op, payload);
+      if (op === "monitoring") {
+        this.switchArea(this.data.monitoring ? "monitoring" : "home");
+        this.tab = this.data.monitoring ? 0 : 4;
+        this.mode = "reports";
+        this.fold = false;
+        this.limit = 40;
+      }
       this.dirty = false;
       this.error = "";
       this.render();
@@ -387,22 +394,21 @@ class CrimeCard extends HTMLElement {
     clearTimeout(this.locationExpiry);
   }
   get origin() {
-    if (this.area === "parklands") return this.active;
+    if (this.area === "monitoring") return this.active;
     return this.nearby && !this.location?.paused
       ? this.location
       : this.data.areas[0];
   }
   get active() {
     if (this.nearby) return this.location;
-    if (this.area === "parklands")
-      return {
-        id: "parklands",
-        name: "Parklands",
-        lat: -33.8144,
-        lon: 18.5025,
-        radius: 5,
-        categories: Object.keys(this.data.categories),
-      };
+    if (this.area === "monitoring")
+      return this.data.monitoring
+        ? {
+            ...this.data.monitoring,
+            id: "monitoring",
+            categories: Object.keys(this.data.categories),
+          }
+        : null;
     return this.data.areas.find((a) => a.id === this.area);
   }
   get sources() {
@@ -460,14 +466,14 @@ class CrimeCard extends HTMLElement {
                     urban: "Urban areas",
                     roads: "Roads",
                     radius: "Radius",
-                    ...(this.nearby
+                    ...(this.nearby || this.area === "monitoring"
                       ? {}
                       : { home: "Home pin", streets: "Online streets" }),
                   },
                 )
                   .map(([k, v]) => toggle(k, v, l[k]))
                   .join("")}</div>
-  ${this.nearby ? "" : `<small>Online streets share the viewed region with OpenStreetMap. ${this.data.admin ? "Tap the map to report or add a watch." : ""}</small>`}`
+  ${this.nearby || this.area === "monitoring" ? "" : `<small>Online streets share the viewed region with OpenStreetMap. ${this.data.admin ? "Tap the map to report or add a watch." : ""}</small>`}`
   }`
       : ""
   }
@@ -487,7 +493,7 @@ class CrimeCard extends HTMLElement {
       ["ShieldAlert", "High priority", count, "red"],
       [
         "Navigation",
-        this.area === "parklands"
+        this.area === "monitoring"
           ? "Nearest to centre"
           : this.nearby
             ? "Nearest to phone"
@@ -502,11 +508,22 @@ class CrimeCard extends HTMLElement {
           `<section><span class="tile ${c}">${icon(ic, 22)}</span><div><small>${label}</small><b>${n}</b></div></section>`,
       )
       .join("")}</div>
-  <div class="main">${this.mapPanel(false)}<section>${title("Recent incidents", btn("tab:2", "View all", "ChevronRight", "link"))}<small>Unverified · ${this.area === "parklands" ? "distance from centre" : this.nearby ? "distance from phone" : "distance from home"}</small>${this.list(rows, 5)}</section></div>${briefing(this)}`;
+  <div class="main">${this.mapPanel(false)}<section>${title("Recent incidents", btn("tab:2", "View all", "ChevronRight", "link"))}<small>Unverified · ${this.area === "monitoring" ? "distance from centre" : this.nearby ? "distance from phone" : "distance from home"}</small>${this.list(rows, 5)}</section></div>${briefing(this)}`;
   }
   watches() {
     const { admin, areas } = this.data;
-    return `${title("My Watch Areas", admin ? btn("add", "New area", "Plus", "primary") : "")}<div class="split">${areas
+    const m = this.data.monitoring;
+    return `${title("My Watch Areas", admin ? btn("add", "New area", "Plus", "primary") : "")}
+    ${
+      admin || m
+        ? `<section class="area-check"><h3>Monitoring area</h3>
+    <p>${m ? esc(m.place) + " · " + Number(m.radius) + " km" : "Choose a public town or suburb to check local coverage."}</p>
+    <small>View only · Does not change Home, watch alerts or Near me.</small>
+    ${m ? btn("openCentre", "View coverage", "Map") : ""}
+    ${admin ? btn("configureCentre", m ? "Edit monitoring area" : "Set monitoring area", "Settings") : ""}</section>`
+        : ""
+    }
+    <div class="split">${areas
       .map(
         (
           a,
@@ -569,7 +586,11 @@ class CrimeCard extends HTMLElement {
     let content = "",
       rows = [];
     if (d) {
-      if (!this.active && this.area !== "all") this.area = "home";
+      if (!this.active && this.area !== "all") this.switchArea("home");
+      const centreKey =
+        this.area === "monitoring" ? JSON.stringify(d.monitoring) : "";
+      if (centreKey !== this.centreKey) this.view = null;
+      this.centreKey = centreKey;
       if (
         !Object.keys(d.online || {}).length ||
         !this.sources.includes(this.source)
@@ -584,7 +605,7 @@ class CrimeCard extends HTMLElement {
       const quick =
         d.admin &&
         !this.nearby &&
-        this.area !== "parklands" &&
+        this.area !== "monitoring" &&
         this.config.one_tap &&
         !this.active?.paused
           ? btn(
@@ -612,13 +633,24 @@ class CrimeCard extends HTMLElement {
         Object.fromEntries([
           ...d.areas.map((a) => [a.id, a.name + " · " + a.radius + " km"]),
           ["nearby", "Near me"],
-          ["parklands", "Parklands · 5 km"],
+          ...(d.monitoring
+            ? [
+                [
+                  "monitoring",
+                  "Monitoring area · " +
+                    d.monitoring.place +
+                    " · " +
+                    d.monitoring.radius +
+                    " km",
+                ],
+              ]
+            : []),
           ["all", "All reports"],
         ]),
         this.area,
       );
       content = `<header><div class="brand">${logo}<div><h2>Crime Watch <span>ZA</span></h2><small>Neighbourhood monitoring</small></div></div><div class="status ${["Available", "Local only"].includes(status) ? "mint" : "amber"}"><i></i>${d.briefing || d.wolf ? "Reports · " : ""}${status}</div>
-   ${d.admin && !this.nearby && this.area !== "parklands" ? btn("quick", "Quick report", "Siren") : ""}${d.admin && !this.nearby && this.area !== "parklands" ? btn("report", "Add report", "Plus", "primary") : ""}</header>
+   ${d.admin && !this.nearby && this.area !== "monitoring" ? btn("quick", "Quick report", "Siren") : ""}${d.admin && !this.nearby && this.area !== "monitoring" ? btn("report", "Add report", "Plus", "primary") : ""}</header>
    ${quick}<output role="status"></output><nav>${tabs.map((t, i) => btn("tab:" + i, t, tabIcons[i], this.tab === i ? "chosen" : "")).join("")}</nav>
    ${
      this.tab < 4 && !district
@@ -631,20 +663,15 @@ class CrimeCard extends HTMLElement {
    ${this.tab === 0 ? feedHealth(this) : ""}
    ${this.tab < 4 && !district && !this.location?.paused ? confidence(this, rows) + coverage(this, all, rows) + contextButtons(this) : ""}
    ${
-     this.area === "parklands" && this.tab < 4 && !district
-       ? `<section class="pilot"><strong>Parklands · Western Cape</strong><small>Public suburb centre · View only · No watch alerts</small>
-   ${parklands(d)}
-   ${!d.online?.["Community network"] ? "<small>Community network disconnected</small>" : ""}
-   <a href="https://pnw.sentinel-command.co.za/saysomething" target="_blank" rel="noopener noreferrer">Parklands watch reporting form ↗</a>
-    <details><summary>Table View precinct · Historical burglaries</summary>
-    <p>Residential burglaries · Entire police precinct · Includes other suburbs</p>
-    <a href="https://safesuburb.co.za/western-cape/city-of-cape-town/table-view/parklands/" target="_blank" rel="noopener noreferrer">Apr 2025 – Mar 2026 · 414 · SafeSuburb ↗</a>
-    <br><a href="https://www.incidentwatch.co.za/police-stats/table-view" target="_blank" rel="noopener noreferrer">Jul – Sep 2026 · 66 · IncidentWatch ↗</a>
-    <small>Fixed references · Independent of map filters</small></details></section>`
+     this.area === "monitoring" && this.tab < 4 && !district
+       ? `<section class="area-check"><strong>${esc(d.monitoring.place)} · ${Number(d.monitoring.radius)} km</strong><small>Public place centre · View only · No watch alerts</small>
+    ${d.admin ? btn("configureCentre", "Edit monitoring area", "Settings", "link") : ""}
+    ${areaCoverage(d)}
+    </section>`
        : ""
    }
    ${this.nearby ? (district ? watch : "") + locationControls(this) : district && this.mode !== "wolf" ? watch : ""}
-   ${this.location?.paused ? "" : [() => this.overview(rows), () => this.mapPanel(true), () => `${combined(this, rows)}<section>${title("Incidents · " + rows.length)}<small>Unverified · ${this.area === "parklands" ? "distance from centre" : this.nearby ? "distance from phone" : "distance from home"}</small>${this.list(rows, this.limit)}${rows.length > this.limit ? btn("more", "Show more") : ""}</section>`, () => statistics(this, rows, all), () => this.watches(), () => this.settings()][this.tab]()}
+   ${this.location?.paused ? "" : [() => this.overview(rows), () => this.mapPanel(true), () => `${combined(this, rows)}<section>${title("Incidents · " + rows.length)}<small>Unverified · ${this.area === "monitoring" ? "distance from centre" : this.nearby ? "distance from phone" : "distance from home"}</small>${this.list(rows, this.limit)}${rows.length > this.limit ? btn("more", "Show more") : ""}</section>`, () => statistics(this, rows, all), () => this.watches(), () => this.settings()][this.tab]()}
    <dialog></dialog>`;
       if (this.config.compact && !this.expanded)
         content = `<header><div class="brand">${logo}<h3>Crime Watch ZA</h3></div>${btn("expand", "Open", "Expand", "only")}</header>${quick}<output role="status"></output>${activity(this)}<small>${esc(status)} · Unverified · ${this.days} d</small>${this.list(rows, 2)}<dialog></dialog>`;
@@ -704,7 +731,7 @@ class CrimeCard extends HTMLElement {
     const [km, dir] = distance(this.origin, r);
     this.modal(
       this.data.categories[r.category],
-      `${r.ack ? `<p>Acknowledged · ${stamp(r.ack)} SAST</p>` : ""}<p>${r.severity} · ${r.source} · Unverified</p>${recordNote(r)}<p>Occurred ${r.approx_time ? "≈ " : ""}${stamp(r.time)} SAST<br>Received ${stamp(r.received)} SAST ${r.received - r.time > 3600 ? "· delayed" : ""}</p><p>Approx. ${km.toFixed(1)} km ${dir} ${this.area === "parklands" ? "from centre" : this.nearby && !this.location?.paused ? "from phone" : "from home"}<br>${r.lat.toFixed(2)}, ${r.lon.toFixed(2)}</p>${btn("show:" + r.id, "Show on map", "MapPin")} ${this.data.admin && r.source === "Local" ? btn("remove_report:" + r.id, "Remove", "Trash2") : ""}`,
+      `${r.ack ? `<p>Acknowledged · ${stamp(r.ack)} SAST</p>` : ""}<p>${r.severity} · ${r.source} · Unverified</p>${recordNote(r)}<p>Occurred ${r.approx_time ? "≈ " : ""}${stamp(r.time)} SAST<br>Received ${stamp(r.received)} SAST ${r.received - r.time > 3600 ? "· delayed" : ""}</p><p>Approx. ${km.toFixed(1)} km ${dir} ${this.area === "monitoring" ? "from centre" : this.nearby && !this.location?.paused ? "from phone" : "from home"}<br>${r.lat.toFixed(2)}, ${r.lon.toFixed(2)}</p>${btn("show:" + r.id, "Show on map", "MapPin")} ${this.data.admin && r.source === "Local" ? btn("remove_report:" + r.id, "Remove", "Trash2") : ""}`,
     );
   }
   pin(p) {
@@ -740,6 +767,82 @@ class CrimeCard extends HTMLElement {
         "#watch [name=lat],#watch [name=lon]",
       ))
         el.disabled = true;
+  }
+  async configureCentre() {
+    const current = this.data.monitoring;
+    this.modal(
+      "Monitoring area",
+      `<form id="monitoring">
+      <p>Search offline for a town or suburb. Your choice is shared with authorised dashboard users.</p>
+      <label>Find a town or suburb<input type="search" autocomplete="off" maxlength="100" id="findCentre" value="${esc(current?.name || "")}"></label>
+      <label>Place and province<select name="place" required><option value="">Loading…</option></select></label>
+      <small role="status"></small>
+      ${input("radius", "Radius · km", "number", current?.radius || 5, 'min="1" max="100" step="1"')}
+      <button class="primary" disabled>Save monitoring area</button>
+      ${current ? btn("clearCentre", "Clear monitoring area", "Trash2") : ""}
+    </form>`,
+    );
+    const form = this.root.querySelector("#monitoring");
+    try {
+      const [places] = await geography();
+      if (!form.isConnected) return;
+      const index = new Map(),
+        query = form.querySelector("#findCentre"),
+        select = form.elements.place;
+      for (const [name, province, lat, lon, region] of places) {
+        if (region) continue;
+        const label = name + ", " + province;
+        const key = label.toLowerCase();
+        const point = lat + "," + lon;
+        if (!index.has(key)) index.set(key, { name, label, point });
+        else if (index.get(key)?.point !== point) index.set(key, null);
+      }
+      const options = [...index.values()].filter(Boolean);
+      const update = (initial = false) => {
+        const q = query.value.trim().toLowerCase();
+        const found =
+          q.length < 2
+            ? []
+            : options
+                .filter((p) => p.label.toLowerCase().includes(q))
+                .sort(
+                  (a, b) =>
+                    Number(b.label === current?.place && initial) -
+                      Number(a.label === current?.place && initial) ||
+                    Number(b.name.toLowerCase() === q) -
+                      Number(a.name.toLowerCase() === q) ||
+                    a.label.localeCompare(b.label),
+                );
+        select.replaceChildren(
+          new Option(this.af ? "Kies ’n plek" : "Choose a place", ""),
+          ...found.slice(0, 60).map((p) => new Option(p.label, p.label)),
+        );
+        if (initial && current) select.value = current.place;
+        form.querySelector("[role=status]").textContent =
+          q.length < 2
+            ? this.af
+              ? "Tik minstens twee letters"
+              : "Type at least two letters"
+            : found.length > 60
+              ? this.af
+                ? "Eerste 60 resultate · verfyn jou soektog"
+                : "First 60 matches · refine your search"
+              : found.length + (this.af ? " plekke" : " matching places");
+        form.querySelector(".primary").disabled = !select.value;
+      };
+      query.addEventListener("input", () => update());
+      select.addEventListener(
+        "change",
+        () => (form.querySelector(".primary").disabled = !select.value),
+      );
+      update(true);
+      query.focus();
+      query.select();
+    } catch {
+      form.querySelector("[role=status]").textContent = this.af
+        ? "Soektog nie beskikbaar nie"
+        : "Offline place search unavailable";
+    }
   }
   save(form) {
     const f = new FormData(form),
@@ -784,13 +887,33 @@ class CrimeCard extends HTMLElement {
   action(action) {
     const [a, id] = action.split(":");
     if (
-      this.nearby &&
+      (this.nearby || this.area === "monitoring") &&
       ["quick", "quickSave", "report", "here", "watchhere"].includes(a)
     )
       return;
     const home = this.data?.areas[0],
       r = this.data?.reports.find((i) => i.id === id);
     switch (a) {
+      case "configureCentre":
+        if (this.data.admin) return this.configureCentre();
+        return;
+      case "clearCentre":
+        if (
+          this.data.admin &&
+          confirm(
+            this.af
+              ? "Verwyder die moniteringsgebied?"
+              : "Clear the monitoring area? Your watches will stay unchanged.",
+          )
+        )
+          return this.commit("monitoring", { clear: true });
+        return;
+      case "openCentre":
+        this.switchArea("monitoring");
+        this.tab = 0;
+        this.mode = "reports";
+        this.limit = 40;
+        break;
       case "comparePlaces":
         this.comparing = !this.comparing;
         this.showDistrict?.(this.districtIndex);

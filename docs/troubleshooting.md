@@ -4,11 +4,11 @@
 
 Confirm Core 2026.12 or later and a single directory named `custom_components/crime_watch_za` directly inside the configuration folder. It must contain manifest.json, the Python files and www. Restart HA after installation. Add the integration before adding its card. A custom integration warning at startup is expected.
 
-Refresh the dashboard after setup. If the card picker is stale, clear the Companion App frontend cache or reload the browser without cache. The integration registers `/crime-watch-za-assets/crime-watch-za.js?v=1.8.0` automatically. Avoid duplicate manual resource entries. Check the browser console and Settings → System → Logs for crime_watch_za errors.
+Refresh the dashboard after setup. If the card picker is stale, clear the Companion App frontend cache or reload the browser without cache. The integration registers `/crime-watch-za-assets/crime-watch-za.js?v=1.9.0` automatically. Avoid duplicate manual resource entries. Check the browser console and Settings → System → Logs for crime_watch_za errors.
 
-## Parklands and community reporting
+## Monitoring area and community reporting
 
-**Community network disconnected** means no local mirror or approved network endpoint is configured. The Parklands preset itself adds no incident data. Follow the [private setup](network.md#private-home-assistant-connection) for a pilot. The dashboard never reads the Parklands watch submission form.
+If the monitoring area is missing, use **My Watch Areas → Set monitoring area** as an administrator. Choose a unique place and province. There is no preset on upgrade. The [private network setup](network.md#private-home-assistant-connection) is separate and only needed for authorised community imports.
 
 If an approved report is missing, check that moderation succeeded, the correct file is current or the endpoint returns JSON, and both clocks agree. Check partner availability and report age. Allow five minutes for a refresh. Try a radius of at least 2 km for resident reports. Keep all categories enabled while diagnosing. Approval does not trigger incident notifications.
 
@@ -33,9 +33,9 @@ If a phone is missing, check that its Companion App exposes a notify.mobile_app_
 
 Only administrators can edit. Viewing requires an administrator unless shared viewing is enabled. Sharing includes watch coordinates. Remove sensitive names, location details, credentials, screenshots of home maps and incident information before sharing diagnostics. Include the integration version, HA version, browser and redacted error text.
 
-## Version 1.8.0 checks
+## Version 1.9.0 checks
 
-For **Near me**, check that the Companion App tracker is enabled and visible to your HA user. It needs GPS coordinates and a recent update. Refresh location from the phone if the tracker update is stale. A router tracker or zone-only state cannot supply a position. [Near me](guide.md#near-me) only filters existing reports. If several phones have the same name, use the unique entity suffix at the start of the label. If the map remains blank after upgrading, confirm the integration page shows version 1.8.0, then refresh the cached card and verify the resource URL above.
+For **Near me**, check that the Companion App tracker is enabled and visible to your HA user. It needs GPS coordinates and a recent update. Refresh location from the phone if the tracker update is stale. A router tracker or zone-only state cannot supply a position. [Near me](guide.md#near-me) only filters existing reports. If several phones have the same name, use the unique entity suffix at the start of the label. If the map remains blank after upgrading, confirm the integration page shows version 1.9.0, then refresh the cached card and verify the resource URL above.
 
 If the district panel is empty, check `districts.json` and `history.json` in www. Online history requires browser access to raw.githubusercontent.com. A failed check leaves offline totals usable. The card never invents a newer quarter. The local suburb layer needs matching reports and a nearby place.
 
@@ -43,14 +43,14 @@ If a linked watch pauses, confirm the zone still exists and has valid South Afri
 
 Check **Overview → Regional monitoring** for the last successful check and next attempt per source. Failed requests back off independently up to 24 hours. A working feed can have no relevant items. Confirm outgoing HTTPS access from Home Assistant. For Community Wolf, check key access, plan limits and the indexed public place via **Reconfigure**. A score is visible only to administrators. See [setup details](guide.md#national-monitoring).
 
-## Version 1.8.0 coverage
+## Version 1.9.0 coverage
 
-If a date-only snapshot has records but the layer is empty, select **All reports** and **365 days**. Check the provider date and radius uncertainty. In News by place, a named suburb may be available only in the text digest when the offline place index lacks a matching centre. For Parklands, compare the break-in mention count with RSS availability and archive progress. Check the national list under All reports if a place lacks a centre. The local index clears when you disable news. Feed rotation, outages and private reports can all leave gaps. Neither this panel nor the shaded historical map confirms current local crime.
+If a date-only snapshot has records but the layer is empty, select **All reports** and **365 days**. Check the provider date and radius uncertainty. In News by place, a named suburb may be available only in the text digest when the offline place index lacks a matching centre. For a monitoring area, compare the break-in mention count with RSS availability and archive progress. Check the national list under All reports if a place lacks a centre. The local index clears when you disable news. Feed rotation, outages and private reports can all leave gaps. Neither this panel nor the shaded historical map confirms current local crime.
 
 If the card stays navy, edit the card and select **Home Assistant · Native**. Confirm the HA profile has your chosen theme. A previously saved theme takes precedence.
 
 If background GPS is paused, check the tracker selected in Settings, its last HA update and reported accuracy. Background monitoring requires a positive accuracy estimate within the configured radius. Verify Home watch alerts, categories, minimum severity, quiet hours and delivery settings. Changing the browser selection has no effect on background alerts.
 
-## Parklands appears in the scan but local mentions are zero
+## A name appears in the scan but local mentions are zero
 
-The raw-name check includes schools and unrelated stories. A break-in needs specific wording and a consistent public place. Inspect the separate 25 km context and the seven archive statuses. **Page limit** or **Partial** can indicate a coverage gap. A successful publisher connection alone does not imply local reporting. A bulletin without a reliable occurrence date appears under **Break-in mentions** and is excluded from the dated map filter.
+The raw-name check includes schools and unrelated stories. A break-in needs specific wording and a consistent public place. Inspect other places within your radius and the seven archive statuses. **Page limit** or **Partial** can indicate a coverage gap. A successful publisher connection alone does not imply local reporting. A bulletin without a reliable occurrence date appears under **Break-in mentions** and is excluded from the dated map filter.

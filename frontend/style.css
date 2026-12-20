@@ -842,7 +842,7 @@ header .only {
   text-align: right;
 }
 
-.pilot {
+.area-check {
   display: flex;
   align-items: baseline;
   gap: 6px 18px;
@@ -851,7 +851,7 @@ header .only {
 }
 .online a,
 .coverage a,
-.pilot a {
+.area-check a {
   color: var(--accent);
   font-size: 14px;
 }
@@ -859,15 +859,15 @@ header .only {
   display: inline-block;
   margin-top: 8px;
 }
-.pilot details {
+.area-check details {
   width: 100%;
   font-size: 14px;
 }
-.pilot summary {
+.area-check summary {
   cursor: pointer;
   color: var(--accent);
 }
-.pilot small {
+.area-check small {
   display: block;
 }
 

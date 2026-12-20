@@ -58,14 +58,6 @@ export function confidence(card, rows) {
   return `<div class="scope-status"><strong class="${tone}">${text}</strong><span>${newest ? "Latest matching report · " + age(newest) : "No matches for these filters"}${unavailable ? " · Unavailable sources · " + unavailable : ""}</span><small>Timed reports only · Coverage cannot establish safety</small></div>`;
 }
 
-const coastal = [
-  "Parklands",
-  "Parklands North",
-  "Table View",
-  "Bloubergstrand",
-  "Sunningdale",
-  "West Beach",
-];
 function scanNote(b) {
   if (!b.scans && !b.scan?.page)
     return "<small>Crime feed history unavailable</small>";
@@ -79,10 +71,10 @@ function scanNote(b) {
   const s = b.scan;
   return `<small>Accidents.co.za history · ${esc(s.status)} · ${Number(s.page)} pages checked${s.failures ? " · Retry pending" : ""}${s.oldest ? " · Oldest publication checked " + stamp(s.oldest).slice(0, 10) : ""}</small>`;
 }
-function review(b) {
+function review(b, area) {
   const r = b.review;
   if (!r) return "";
-  return `<small>Latest feed and archive checks · ${Number(r.entries)} qualifying entries before deduplication · ${Number(r.parklands)} containing “Parklands” across all topics. ${r.institution ? `${Number(r.institution)} include a college, school, hospital or estate name. ` : ""}Counts may overlap and include unrelated places.</small>
+  return `<small>Latest feed and archive checks · ${Number(r.entries)} qualifying entries before deduplication · ${Number(r.area_items || 0)} containing “${esc(area.name)}” across all topics. ${r.institution ? `${Number(r.institution)} include a college, school, hospital or estate name. ` : ""}Name counts build as feeds refresh and may include unrelated places.</small>
  <small>Archives at 30-day cutoff · ${Number(r.completed)}/${Number(r.archives)}. Public feeds can miss local incidents.</small>`;
 }
 function recentDay(h) {
@@ -96,25 +88,12 @@ function evidence(rows) {
   if (!rows.length) return "";
   return `<div class="source-info"><strong>${rows.filter(recentDay).length} with a reported date in the last 30 days</strong>${button("bulletinMap", "Map break-in mentions", "Map", "link")}</div>`;
 }
-function nearbyContext(b) {
-  const centre = { lat: -33.8144, lon: 18.5025 };
-  const wider = (b.breakins || []).filter(
-    (h) =>
-      h.area === "Western Cape" &&
-      !["Parklands", "Parklands North"].includes(h.place) &&
-      h.centre &&
-      distance(centre, h.centre)[0] <= 25,
-  );
-  return wider.length
-    ? `<details><summary>Other places within 25 km · ${wider.length} mentions</summary><small>Outside the Parklands count · Distance to public place centres</small>${mentions(wider)}</details>`
-    : "";
-}
 function mentions(rows) {
   return `<div class="scroll">${rows.map((h) => `<div class="digest"><b>${esc(h.place)} · ${esc(h.area)}</b><span>${h.residential ? "Possible residential" : "Property type unclear or non-residential"}</span><small>${esc(h.sources.join(" + "))} · Published ${stamp(h.published)} SAST · ${h.reported_day ? "Reported date " + esc(h.reported_day) : "Occurrence date unknown"}</small></div>`).join("")}</div>`;
 }
 export function breakins(card) {
   const b = card.data.briefing;
-  if (!b?.breakins || card.area === "parklands") return "";
+  if (!b?.breakins || card.area === "monitoring") return "";
   const area = card.active;
   if (area?.paused) return "";
   const hits = b.breakins.filter(
@@ -137,46 +116,42 @@ export function breakins(card) {
   ${hits.length ? mentions(hits) : "<small>Local reports may be missing. No conclusion about safety is possible.</small>"}
   </details></section>`;
 }
-export function parklands(data) {
-  const b = data.briefing;
+export function areaCoverage(data) {
+  const b = data.briefing,
+    area = data.monitoring;
   if (!b) return "<small>Enable national news to check local mentions.</small>";
   const outlets = Object.entries(b.feeds).filter(
     ([name]) => name !== "alerts.live",
   );
-  const working = outlets.filter(([, v]) => v.status === "Available");
+  const available = outlets.filter(([, v]) => v.status === "Available").length;
+  const exact = (h) => h.area === area.province && h.place === area.name;
+  const inside = (h) => h.centre && distance(area, h.centre)[0] <= area.radius;
   const local = b.groups.filter(
-    (g) =>
-      g.area === "Western Cape" &&
-      coastal.includes(g.place) &&
-      !g.sources.includes("alerts.live"),
+    (g) => !g.sources.includes("alerts.live") && (exact(g) || inside(g)),
   );
-  const retained = b.breakins?.filter(
-    (h) =>
-      h.area === "Western Cape" &&
-      ["Parklands", "Parklands North"].includes(h.place),
-  );
-  const related =
-    retained?.map((h) => ({ ...h, count: 1, latest: h.published })) ??
-    local.filter(
-      (g) =>
-        g.topic === "Housebreaking" &&
-        ["Parklands", "Parklands North"].includes(g.place),
-    );
-  const sum = (groups) => groups.reduce((s, g) => s + g.count, 0);
-  return `<div class="benchmark"><strong>Parklands break-in check</strong>
- <small>Parklands and Parklands North · RSS mentions · Published within 30 days</small>
- <div class="source-info"><b>${working.length || related.length ? sum(related) : "—"} · Break-in mentions</b><span>${working.length || related.length ? sum(related.filter((g) => g.residential)) : "—"} · Possible residential</span><span>${working.length}/${outlets.length} · RSS feeds available</span></div>
- ${working.length < outlets.length ? "<small>Unavailable sources may show cached results.</small>" : ""}
- <small>${related.length ? "Latest mention · " + stamp(related[0].latest) + " SAST" : "Local break-ins may be missing from public news."} Individual cases cannot be inferred from these counts.</small>
- ${review(b)}
- ${b.breakins ? scanNote(b) : ""}
- ${evidence(retained || [])}
- ${nearbyContext(b)}
- <small>Local cross-check · <a href="https://www.incidentwatch.co.za/week/parklands" target="_blank" rel="noopener noreferrer">IncidentWatch weekly summary ↗</a> · <a href="https://bloubergstrand.co.za/areas/western-seaboard/parklands/news/" target="_blank" rel="noopener noreferrer">Parklands news ↗</a></small>
- ${retained?.length ? mentions(retained) : ""}
- ${local.length ? `<details><summary>Wider Table View area · All topics</summary><div class="scroll">${local.map((g) => `<p>${esc(g.place)} · ${esc(g.topic)} × ${Number(g.count)}<small>${esc(g.sources.join(" + "))} · ${stamp(g.latest)} SAST</small></p>`).join("")}</div></details>` : ""}</div>`;
+  const items =
+    b.breakins ||
+    local
+      .filter((g) => g.topic === "Housebreaking")
+      .map((g) => ({ ...g, published: g.latest }));
+  const hits = items.filter(exact);
+  const nearby = items.filter((h) => !exact(h) && inside(h));
+  const count = (rows) =>
+    available || rows.length
+      ? rows.reduce((n, h) => n + (h.count || 1), 0)
+      : "—";
+  return `<div class="benchmark"><strong>Local break-in check</strong>
+  <small>${esc(area.place)} · Exact name and province · Published within 30 days</small>
+  <div class="source-info"><b>${count(hits)} · Break-in mentions</b><span>${count(hits.filter((h) => h.residential))} · Possible residential</span><span>${available}/${outlets.length} · RSS feeds available</span></div>
+  ${available < outlets.length ? "<small>Unavailable sources may show cached results.</small>" : ""}
+  <small>${hits.length ? "Latest mention · " + stamp(hits[0].published) + " SAST" : "Local break-ins may be missing from public news."} Individual cases cannot be inferred from these counts.</small>
+  ${review(b, area)}
+  ${scanNote(b)}
+  ${evidence(hits)}
+  ${hits.length ? mentions(hits) : ""}
+  <details><summary>Other places within ${Number(area.radius)} km · ${count(nearby)} ${count(nearby) === 1 ? "mention" : "mentions"}</summary><small>Separate from exact matches · Distance to public place centres</small>${mentions(nearby)}</details>
+  ${local.length ? `<details><summary>Area news · All topics</summary><div class="scroll">${local.map((g) => `<p>${esc(g.place)} · ${esc(g.topic)} × ${Number(g.count)}<small>${esc(g.sources.join(" + "))} · ${stamp(g.latest)} SAST</small></p>`).join("")}</div></details>` : ""}</div>`;
 }
-
 export function datedRows(card) {
   const start = stamp(now() - (Number(card.dateDays || 30) - 1) * day).slice(
     0,
@@ -192,7 +167,7 @@ export function dateControls(card) {
   return `<div class="split"><div><strong>FORGE Map · Date only</strong><br><small>${source ? esc(source.status) + " · Last successful check · " + stamp(source.checked) : "Disabled"} · Unverified · SAST</small></div>
  ${select("dateDays", "Calendar days including today", { 7: "7 days", 30: "30 days", 90: "90 days", 365: "365 days" }, card.dateDays || 30)}</div>
  <small>Approximate location · Unknown time · Watch radius, uncertainty, watch categories and calendar days apply. Excluded from timed reports and alerts.</small>
- <details class="dated"><summary>Matching reports · ${rows.length} / ${source?.dated?.length || 0}</summary><div class="scroll">${rows.map((r) => `<p>${esc(r.date)} · ${esc(r.province)} · ±${r.uncertainty_m} m · ${distance(card.origin, r)[0].toFixed(1)} km ${card.nearby ? "from phone" : card.area === "parklands" ? "from centre" : "from home"}</p>`).join("")}</div></details>`;
+ <details class="dated"><summary>Matching reports · ${rows.length} / ${source?.dated?.length || 0}</summary><div class="scroll">${rows.map((r) => `<p>${esc(r.date)} · ${esc(r.province)} · ±${r.uncertainty_m} m · ${distance(card.origin, r)[0].toFixed(1)} km ${card.nearby ? "from phone" : card.area === "monitoring" ? "from centre" : "from home"}</p>`).join("")}</div></details>`;
 }
 export function drawDates(card, map) {
   for (const r of datedRows(card)) {

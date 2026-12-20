@@ -17,7 +17,7 @@ python = os.getenv("HUB_PYTHON", sys.executable)
 with tempfile.TemporaryDirectory() as folder:
     root = Path(folder)
     state = root / "private"
-    with zipfile.ZipFile("dist/cwza-network-v1.8.0.zip") as z:
+    with zipfile.ZipFile("dist/cwza-network-v1.9.0.zip") as z:
         assert not any(
             x.endswith((".sqlite3", "config.json", "manifest.json")) for x in z.namelist()
         )
@@ -61,16 +61,24 @@ with tempfile.TemporaryDirectory() as folder:
             page.on("dialog", lambda dialog: dialog.accept())
             page.goto(server)
             page.locator("#province option").first.wait_for(state="attached")
-            assert page.locator("#province option").count() == 9
+            assert page.locator("#province option").count() == 10
             assert page.evaluate("document.body.scrollWidth<=innerWidth")
-            assert page.locator("#search").input_value() == "Parklands"
-            assert "Parklands" in page.locator("#place").inner_text()
+            assert page.locator("#search").input_value() == ""
+            assert page.locator("#province").input_value() == ""
+            assert page.locator("#place option").count() == 1
+            page.locator("#province").select_option("Gauteng")
+            page.locator("#search").fill("Sandton")
+            assert "Sandton" in page.locator("#place").inner_text()
             page.locator("#place").select_option(index=1)
             page.locator("#category").select_option("housebreaking")
             page.locator("#severity").select_option("Moderate")
             page.locator("#time").fill(page.locator("#time").get_attribute("max"))
             page.locator("#consent").check()
             if os.getenv("HUB_SCREENSHOT"):
+                assert not page.locator("#code").input_value()
+                page.locator("#intro").evaluate(
+                    "el=>el.textContent='DEMO · SIMULATED LOCATION AND REPORT'"
+                )
                 page.screenshot(path=os.environ["HUB_SCREENSHOT"], full_page=True)
             page.locator("#code").fill(config["contributors"][0])
             page.locator("#send").click()

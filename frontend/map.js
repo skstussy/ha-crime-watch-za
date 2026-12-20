@@ -57,7 +57,11 @@ export function draw(card, el, rows, area, overview) {
   };
   const base = L.layerGroup();
   const labels = L.layerGroup();
-  let streets = cfg.streets && !card.nearby && mode !== "wolf";
+  let streets =
+    cfg.streets &&
+    card.area !== "monitoring" &&
+    !card.nearby &&
+    mode !== "wolf";
   function fallback() {
     streets = false;
     base.addTo(map);
@@ -138,15 +142,15 @@ export function draw(card, el, rows, area, overview) {
       label();
     })
     .catch(() => notice("Local geography unavailable"));
-  if (card.nearby && mode !== "district") {
+  if ((card.nearby || card.area === "monitoring") && mode !== "district") {
     L.marker(point(center), {
-      title: card.af ? "Jou foon" : "Your phone",
+      title: card.nearby ? (card.af ? "Jou foon" : "Your phone") : center.name,
       zIndexOffset: -1000,
       interactive: false,
       keyboard: false,
       icon: L.divIcon({
-        className: "home phone",
-        html: icon("Navigation", 18),
+        className: card.nearby ? "home phone" : "home centre",
+        html: icon(card.nearby ? "Navigation" : "MapPin", 18),
         iconSize: [30, 30],
       }),
     }).addTo(map);
@@ -206,7 +210,7 @@ export function draw(card, el, rows, area, overview) {
     }
   };
   card.replay(rows);
-  if (cfg.home && !card.nearby)
+  if (cfg.home && card.area !== "monitoring" && !card.nearby)
     L.marker(point(home), {
       title: "Home",
       zIndexOffset: 900,
@@ -216,6 +220,11 @@ export function draw(card, el, rows, area, overview) {
         iconSize: [32, 32],
       }),
     }).addTo(map);
-  if (!overview && card.data.admin && !card.nearby)
+  if (
+    !overview &&
+    card.data.admin &&
+    card.area !== "monitoring" &&
+    !card.nearby
+  )
     map.on("click", (e) => card.pin(e.latlng));
 }

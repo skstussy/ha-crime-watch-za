@@ -21,8 +21,8 @@ def tracker(age=0, **options):
         state="not_home",
         last_updated=datetime.fromtimestamp(NOW - age, SAST),
         attributes={
-            "latitude": -33.814412,
-            "longitude": 18.502534,
+            "latitude": -33.900212,
+            "longitude": 18.628534,
             "source_type": "gps",
             "gps_accuracy": 15,
             **options,
@@ -51,7 +51,7 @@ def test_bad_fix(state):
 def test_proximity():
     state = initial()
     settings = {**DEFAULTS, "gps_tracker": "device_tracker.phone", "gps_alerts": True}
-    r = dict(id="r", time=NOW - 5, category="housebreaking", severity="High", lat=-33.81, lon=18.50)
+    r = dict(id="r", time=NOW - 5, category="housebreaking", severity="High", lat=-33.90, lon=18.63)
     state["reports"] = [r]
     data = snapshot(state, dict(lat=-34, lon=18), settings, NOW)
     data["briefing"] = dict(
@@ -68,7 +68,7 @@ def test_proximity():
     data["areas"][0].update(severity="Moderate")
     (event,) = monitor(data, state, [r], tracker(), NOW)
     assert event[0] == "urgent" and event[2]["area_ids"] == ["nearby"]
-    assert "latitude" not in str(event) and "814412" not in str(state)
+    assert "latitude" not in str(event) and "900212" not in str(state)
     assert not monitor(data, state, [r], tracker(), NOW)
     metrics = data["automation"]
     assert metrics["near_count"] == metrics["delayed_feeds"] == metrics["residential"] == 1
@@ -78,12 +78,12 @@ def test_proximity():
 @pytest.mark.parametrize(
     "value",
     [
-        "Parklands=Table View",
+        "Bellville=Table View",
         "Test=.*",
         "West Cape",
         "xyz=Unlisted",
-        "a+b=Parklands",
-        "Weskaap=Parklands",
+        "a+b=Bellville",
+        "Weskaap=Bellville",
     ],
 )
 def test_bad_alias(value):
@@ -93,9 +93,9 @@ def test_bad_alias(value):
 
 def test_local_terms():
     for title, topic in [
-        ("Woninginbrake in Parklandsnoord", "Housebreaking"),
-        ("Huisroof in Parklandsnoord", "Home robbery"),
-        ("House robbery in Parklandsnoord", "Home robbery"),
+        ("Woninginbrake in Bellvillesuid", "Housebreaking"),
+        ("Huisroof in Bellvillesuid", "Home robbery"),
+        ("House robbery in Bellvillesuid", "Home robbery"),
     ]:
         hits = []
         (row,) = b.news(
@@ -103,9 +103,9 @@ def test_local_terms():
             NOW,
             b.CUSTOM,
             matches=hits,
-            substitutions=aliases("Parklandsnoord=Parklands North"),
+            substitutions=aliases("Bellvillesuid=Bellville South"),
         )
-        assert row[1] == topic and row[4] == "Parklands North"
+        assert row[1] == topic and row[4] == "Bellville South"
         assert bool(hits) == (topic == "Housebreaking")
 
 

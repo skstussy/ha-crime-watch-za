@@ -22,7 +22,7 @@ async def async_setup(hass, config):
     await hass.http.async_register_static_paths(
         [StaticPathConfig(PATH, str(Path(__file__).parent / "www"), False)]
     )
-    add_extra_js_url(hass, PATH + "/crime-watch-za.js?v=1.8.0")
+    add_extra_js_url(hass, PATH + "/crime-watch-za.js?v=1.9.0")
     websocket_api.async_register_command(hass, dashboard)
 
     async def record(call):
@@ -87,7 +87,16 @@ async def async_remove_entry(hass, entry):
     {
         vol.Required("type"): DOMAIN + "/dashboard",
         vol.Required("op"): vol.In(
-            ["get", "report", "watch", "delete", "settings", "remove_report", "refresh"]
+            [
+                "get",
+                "report",
+                "watch",
+                "monitoring",
+                "delete",
+                "settings",
+                "remove_report",
+                "refresh",
+            ]
         ),
         vol.Optional("payload", default={}): dict,
     }

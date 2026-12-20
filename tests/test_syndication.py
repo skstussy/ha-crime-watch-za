@@ -20,7 +20,7 @@ def parse(title, lead="", body="", source="Cape Times", stamp=NOW):
     )
     hits = []
     meta = {}
-    rows = b.news(xml, NOW, source, meta, hits)
+    rows = b.news(xml, NOW, source, meta, hits, monitored="Bellville")
     assert "confidential" not in str(rows) + str(hits) + str(meta)
     return hits, meta
 
@@ -28,32 +28,32 @@ def parse(title, lead="", body="", source="Cape Times", stamp=NOW):
 def test_content_recovery():
     text = (
         "<p>Headline repeated.</p>" * 30
-        + "<p>Residential break-in in Parklands, Cape Town. confidential</p>"
+        + "<p>Residential break-in in Bellville, Cape Town. confidential</p>"
     )
     hits, meta = parse("Police appeal", "Public report", text)
-    assert meta["parklands_items"] == 1
-    assert hits[0]["place"] == "Parklands" and hits[0]["residential"]
+    assert meta["area_items"] == 1
+    assert hits[0]["place"] == "Bellville" and hits[0]["residential"]
     assert hits[0]["reported_day"] is None
     assert parse("Police appeal", text)[0] == hits
     assert (
-        parse("Investigation", "", "Inbraak by ’n huis in Parklands-Noord.")[0][0]["place"]
-        == "Parklands North"
+        parse("Investigation", "", "Inbraak by ’n huis in Bellville-Suid.")[0][0]["place"]
+        == "Bellville South"
     )
 
 
 @pytest.mark.parametrize(
     "body",
     [
-        "No break-ins in Parklands.",
-        "Local news from Parklands. A house was burgled elsewhere.",
-        "How to prevent housebreakings in Parklands.",
-        "Burglary in Parklands, Nairobi.",
-        "Parklands Road break-in.",
-        "Police investigated a car break-in in Parklands.",
-        "Burglary in Parklands and Table View.",
-        "Read more: home burglaries in Parklands.",
-        "Crime stats show a decrease in home burglaries in Parklands.",
-        "Home burglary in Parklands. Home burglary in Durban.",
+        "No break-ins in Bellville.",
+        "Local news from Bellville. A house was burgled elsewhere.",
+        "How to prevent housebreakings in Bellville.",
+        "Burglary in Bellville, Nairobi.",
+        "Bellville Road break-in.",
+        "Police investigated a car break-in in Bellville.",
+        "Burglary in Bellville and Table View.",
+        "Read more: home burglaries in Bellville.",
+        "Crime stats show a decrease in home burglaries in Bellville.",
+        "Home burglary in Bellville. Home burglary in Durban.",
     ],
 )
 def test_ambiguous_paragraphs(body):
@@ -61,11 +61,11 @@ def test_ambiguous_paragraphs(body):
 
 
 def test_station_and_suburb():
-    (hit,) = parse("Table View police investigate", "Burglary at a house in Parklands, Cape Town.")[
+    (hit,) = parse("Table View police investigate", "Burglary at a house in Bellville, Cape Town.")[
         0
     ]
-    assert hit["place"] == "Parklands"
-    assert not parse("Table View break-in", "Arrest made in Parklands")[0]
+    assert hit["place"] == "Bellville"
+    assert not parse("Table View break-in", "Arrest made in Bellville")[0]
 
 
 def test_blue():
@@ -120,23 +120,23 @@ def test_publisher_limits(monkeypatch):
     asyncio.run(run())
 
 
-def test_parklands_name_only_not_a_match():
-    hits, meta = parse("School event", "", "A former learner at Parklands College in Cape Town.")
+def test_bellville_name_only_not_a_match():
+    hits, meta = parse("School event", "", "A former learner at Bellville College in Cape Town.")
     assert not hits
-    assert meta["institution"] == meta["parklands_items"] == 1
+    assert meta["institution"] == meta["area_items"] == 1
     data = b.coverage(
         {"Cape Times": dict(meta, status="Available")},
         {"Example": dict(status="Window reached", recent=7)},
     )
-    assert data == dict(entries=8, parklands=1, institution=1, completed=1, archives=1)
-    assert not parse("Safety tips", "", "A house was burgled in Parklands.")[0]
-    assert not parse("News", "Also read: Burglary in Parklands")[0]
-    assert not parse("News", "", "<p>Also read</p><p>Burglary in Parklands</p>")[0]
+    assert data == dict(entries=8, area_items=1, institution=1, completed=1, archives=1)
+    assert not parse("Safety tips", "", "A house was burgled in Bellville.")[0]
+    assert not parse("News", "Also read: Burglary in Bellville")[0]
+    assert not parse("News", "", "<p>Also read</p><p>Burglary in Bellville</p>")[0]
 
 
 def test_legacy_scan_restarts_without_dropping_mentions(monkeypatch):
     async def run():
-        (hit,) = parse("Housebreaking in Parklands")[0]
+        (hit,) = parse("Housebreaking in Bellville")[0]
         state = {
             "news_window": {"rows": [hit], "scans": {b.CRIME: {"page": 18, "status": "Page limit"}}}
         }
@@ -150,7 +150,7 @@ def test_legacy_scan_restarts_without_dropping_mentions(monkeypatch):
         monkeypatch.setattr(b, "download", http)
         provider = b.Briefing()
         result = (await provider.refresh(True, None, NOW, state))["briefing"]
-        assert result["breakins"][0]["place"] == "Parklands"
+        assert result["breakins"][0]["place"] == "Bellville"
         assert result["scans"][b.CRIME]["page"] == 1
         assert len(result["scans"]) == 7
         count = http.await_count

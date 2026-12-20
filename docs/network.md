@@ -1,6 +1,6 @@
 # Community reporting network
 
-The optional portal is for an independent operator. It ships separately from Home Assistant. It starts on loopback with an empty queue, one contributor code, one moderator code and no external providers. No central service, provider partnership or automatic public registration is included. The Parklands pilot is an area preset. This project has no access to the Parklands Neighbourhood Watch database.
+The optional portal is for an independent operator. It ships separately from Home Assistant. It starts on loopback with an empty queue, one contributor code, one moderator code and no external providers. No central service, provider partnership or automatic public registration is included. Contributors choose their own province and public centre. No location is selected on first load.
 
 ## Try the portal privately
 
@@ -65,4 +65,4 @@ Leave `pre_moderated` false to require local review. Set true only for an expres
 * The private SQLite store includes a hashed contributor code for throttling. Ten distinct submissions per contributor per hour and a 1,000 pending report submission limit apply. Unreviewed entries expire after seven days. Rejected and withdrawn entries stay hidden until expiry to suppress duplicates. Records expire after 30 days. Purge old backups separately.
 * The public feed returns up to 5,000 newest entries after grouping by rounded point, time interval and category. Distinct incidents can coincide. A partner refresh can take up to 30 seconds to reach the public snapshot. Subscribers may cache data during outages for up to 24 hours. Public snapshots are unverified, display only and cannot trigger HA incident alerts.
 * The server is a single-host pilot. Plan capacity, backups and moderation staffing before increasing the number of participants. A successful check cannot demonstrate complete local coverage.
-* The offline directory is derived from [GeoNames South Africa](https://download.geonames.org/export/dump/ZA.zip), filtered and rounded under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), with the additional [Parklands suburb centre](https://en.wikipedia.org/wiki/Parklands,_Western_Cape).
+* The offline directory is derived from [GeoNames South Africa](https://download.geonames.org/export/dump/ZA.zip), filtered and rounded under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). See [map attribution](sources.md#geography).

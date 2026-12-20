@@ -185,10 +185,42 @@ async def run(path):
         assert local["online"]["Community network"]["count"] == 1
         blocked.assert_not_awaited()
         assert len(pushes) == 1
+    # Validate exact, public place labels and independent admin-only updates.
+    area_msg = dashboard._ws_schema(
+        dict(
+            id=2,
+            type=domain + "/dashboard",
+            op="monitoring",
+            payload={"place": "Pretoria, Gauteng", "radius": 100},
+        )
+    )
+    connection.user.is_admin = False
+    await dashboard.__wrapped__(hass, connection, area_msg)
+    assert connection.send_error.call_args.args[1] == "unauthorized"
+    connection.user.is_admin = True
+    assert entry.runtime_data.data["monitoring"] is None
+    for invalid in (
+        {"place": "Pretoria", "radius": 5},
+        {"place": "unlisted", "radius": 5},
+        {"place": "Pretoria, Gauteng", "radius": 5, "lat": 0},
+        *({"place": "Pretoria, Gauteng", "radius": v} for v in (0, 101, True, 2.5)),
+    ):
+        await dashboard.__wrapped__(hass, connection, {**area_msg, "payload": invalid})
+        assert connection.send_error.call_args.args[1] == "invalid"
+        assert entry.runtime_data.data["monitoring"] is None
+    await dashboard.__wrapped__(hass, connection, area_msg)
+    monitor = connection.send_result.call_args.args[1]["monitoring"]
+    assert monitor["name"] == "Pretoria" and monitor["radius"] == 100
+    assert monitor["province"] == "Gauteng" and monitor["lat"] < 0
+    assert (await entry.runtime_data.store.async_load())["monitoring"] == monitor
+    configured = await entry.runtime_data.change(
+        "monitoring", {"place": "Bellville, Western Cape", "radius": 1}
+    )
+    assert configured["monitoring"]["radius"] == 1 and configured["areas"] == local["areas"]
     # A successful local-news match must never create a case, trigger or notification.
     from email.utils import formatdate
 
-    article = f"<rss><channel><item><title>Parklands residential break-in</title><description>confidential test only</description><pubDate>{formatdate(now, usegmt=True)}</pubDate></item></channel></rss>"
+    article = f"<rss><channel><item><title>Bellville residential break-in</title><description>confidential test only</description><pubDate>{formatdate(now, usegmt=True)}</pubDate></item></channel></rss>"
 
     async def publications(url, *args, **kwargs):
         if "alerts.live" in url:
@@ -200,17 +232,27 @@ async def run(path):
     ) as http:
         context = await entry.runtime_data.change("settings", {"news": True})
         assert len(context["briefing"]["feeds"]) == 36
+        assert context["briefing"]["review"]["area_items"] == 35
         (hit,) = context["briefing"]["breakins"]
-        assert hit["place"] == "Parklands" and hit["residential"] and len(hit["sources"]) == 35
+        assert hit["place"] == "Bellville" and hit["residential"] and len(hit["sources"]) == 35
         assert "confidential" not in str(entry.runtime_data.state["news_window"])
         (group,) = context["briefing"]["groups"]
-        assert group["place"] == "Parklands" and group["count"] == 1 and group["residential"]
+        assert group["place"] == "Bellville" and group["count"] == 1 and group["residential"]
         assert "confidential" not in str(context) and "briefing" not in entry.runtime_data.state
         assert context["reports"] == local["reports"] and context["metrics"] == local["metrics"]
         await entry.runtime_data.async_refresh()
         assert http.await_count == 36 and len(pushes) == 1
+        changed = await entry.runtime_data.change(
+            "monitoring", {"place": "Kimberley, Northern Cape", "radius": 10}
+        )
+        assert changed["briefing"]["review"]["area_items"] == 0 and http.await_count == 36
+        assert changed["briefing"]["breakins"] == context["briefing"]["breakins"]
+        cleared = await entry.runtime_data.change("monitoring", {"clear": True})
+        assert cleared["monitoring"] is None and "monitoring" not in entry.runtime_data.state
+        assert cleared["areas"] == local["areas"] and len(pushes) == 1
         assert "briefing" not in await entry.runtime_data.change("settings", {"news": False})
         assert "news_window" not in entry.runtime_data.state
+    connection.user.is_admin = False
     # Exercise admin-only events with real Core service routing and duplicate suppression.
     await entry.runtime_data.change("settings", {"security": True})
     for _ in range(2):
@@ -236,7 +278,7 @@ async def run(path):
         new=AsyncMock(return_value=(b'{"success":true,"count":0,"results":[]}', "")),
     ) as lookup:
         result = await hass.config_entries.flow.async_configure(
-            flow["flow_id"], {"enable_sia": True, "place": "Parklands", "api_key": "dummy-key-test"}
+            flow["flow_id"], {"enable_sia": True, "place": "Bellville", "api_key": "dummy-key-test"}
         )
         assert result["type"] == "abort" and result["reason"] == "reconfigure_successful"
         await hass.async_block_till_done()

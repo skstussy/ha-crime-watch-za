@@ -6,52 +6,7 @@ from functools import cache
 from pathlib import Path
 
 # Each entry is a canonical gazetteer name followed by alternate spellings.
-PLACES = {
-    "Eastern Cape": ("Gqeberha|Port Elizabeth", "East London", "Mthatha"),
-    "Free State": ("Bloemfontein", "Welkom"),
-    "Gauteng": (
-        "Doornpoort",
-        "Johannesburg|Joburg|Jo burg",
-        "Pretoria",
-        "Sandton",
-        "Soweto",
-        "Meyersdal",
-    ),
-    "KwaZulu-Natal": (
-        "Durban",
-        "Pietermaritzburg",
-        "Kloof",
-    ),
-    "Limpopo": ("Polokwane", "Tzaneen"),
-    "Mpumalanga": ("Mbombela|Nelspruit", "Emalahleni|Witbank"),
-    "Northern Cape": ("Kimberley", "Upington"),
-    "North West": ("Rustenburg", "Mahikeng|Mafikeng", "Potchefstroom"),
-    "Western Cape": (
-        "Barrydale",
-        "Cape Town|Kaapstad",
-        "Stellenbosch",
-        "Paarl",
-        "Mitchells Plain|Mitchell s Plain",
-        "Bellville",
-        "Khayelitsha",
-        "Milnerton",
-        "Monte Vista",
-        "Parklands North|Parklands Noord",
-        "Parklands",
-        "Table View|Tableview",
-        "Bloubergstrand|Blouberg Strand",
-        "West Beach",
-        "Sunningdale",
-    ),
-}
-COAST = {
-    "Parklands",
-    "Parklands North",
-    "Table View",
-    "Bloubergstrand",
-    "West Beach",
-    "Sunningdale",
-}
+PLACES = json.loads(Path(__file__).with_name("place_names.json").read_text(encoding="utf8"))
 REGIONS = {
     "Eastern Cape": "oos kaap|ooskaap",
     "Free State": "vrystaat",
@@ -140,6 +95,9 @@ def expand(text, substitutions):
     return re.sub(r"\b(?:" + pattern + r")\b", lambda m: substitutions[m[0]], text)
 
 
+NON_PLACE = re.compile(r" (?:hospital|college|school|estate|road|avenue|drive|main road|street)\b")
+
+
 def indexed(text, regions):
     tokens = text.split()
     index = gazetteer()
@@ -149,7 +107,8 @@ def indexed(text, regions):
                 found = index.get(" ".join(tokens[i + 1 : i + 1 + size]))
                 if found:
                     matches = found if not regions else [p for p in found if p[0] in regions]
-                    if len(matches) == 1:
+                    following = " " + " ".join(tokens[i + 1 + size : i + 3 + size])
+                    if len(matches) == 1 and not NON_PLACE.match(following):
                         yield matches[0]
                     break
 
@@ -158,19 +117,20 @@ def locate(text, source=""):
     """Keep unresolved or contradictory place mentions out of the area layer."""
     regions = {p for p, pattern in REGION_PATTERNS.items() if pattern.search(text)}
     names = {ALIASES[m.group()] for m in NAMES.finditer(text)}
-    if not names and source:
+    if source and (not names or names == {("Western Cape", "Cape Town")}):
         names.update(indexed(text, regions))
     regions.update(p for p, _ in names)
     if len(regions) != 1:
         return "Unspecified", None
     area = regions.pop()
     places = {n for _, n in names}
-    if area == "Western Cape" and places & COAST:
-        if re.search(
-            r"\b(?:nairobi|kenya|australia|adelaide|parklands hospital|parklands college|parklands estate|zimbabwe|zambia|kitwe|canada|united states|parklands school)\b",
-            text,
-        ):
-            return "Unspecified", None
+    if any(NON_PLACE.match(text, m.end()) for m in NAMES.finditer(text)):
+        return "Unspecified", None
+    if re.search(
+        r"\b(?:nairobi|kenya|australia|adelaide|zimbabwe|zambia|kitwe|canada|united states)\b", text
+    ):
+        return "Unspecified", None
+    if area == "Western Cape" and places - {"Cape Town"}:
         if places & {"Sunningdale", "West Beach"} and not (
             source
             in {

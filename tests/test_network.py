@@ -23,8 +23,8 @@ PARTNER = dict(
 EVENT = dict(
     id="fixture",
     time=NOW - 30,
-    lat=-33.8144,
-    lon=18.5025,
+    lat=-33.9002,
+    lon=18.6285,
     severity="High",
     category="housebreaking",
 )
@@ -44,9 +44,9 @@ def test_moderation_to_dashboard(tmp_path):
             options = await (await client.get("/v1/options")).json()
             places = options["places"]
             assert {p[1] for p in places.values()} == net.PROVINCES
-            parklands = next(k for k, p in places.items() if p[:2] == ["Parklands", "Western Cape"])
+            bellville = next(k for k, p in places.items() if p[:2] == ["Bellville", "Western Cape"])
             payload = dict(
-                place=parklands,
+                place=bellville,
                 category="housebreaking",
                 severity="Moderate",
                 time=now - 1000,
@@ -94,7 +94,7 @@ def test_moderation_to_dashboard(tmp_path):
             assert await decide(uid, "approve") == 200
             assert await decide(uid, "approve") == 409
             (public,) = await published()
-            assert public["lat"] == -33.81 and public["lon"] == 18.50 and public["time"] % 900 == 0
+            assert public["lat"] == -33.90 and public["lon"] == 18.63 and public["time"] % 900 == 0
             assert set(public) == {
                 "id",
                 "category",

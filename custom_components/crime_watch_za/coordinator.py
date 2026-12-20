@@ -12,7 +12,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 
 from .briefing import Briefing
-from .config_flow import form
+from .config_flow import form, public_place
 from .connections import notification_data, sensor_feed, sync_zones, zone_point
 from .model import DEFAULTS, DOMAIN, check, evaluate, initial, merge, snapshot, watch
 from .monitor import monitor
@@ -106,6 +106,19 @@ class CrimeCoordinator(DataUpdateCoordinator):
                     areas[index] = area
                 if index == 0:
                     settings["radius"] = int(area.pop("radius"))
+        elif op == "monitoring":
+            # A public centre is independent of alert watches and the phone.
+            if payload == {"clear": True} and payload["clear"] is True:
+                state.pop("monitoring", None)
+            else:
+                check(set(payload) == {"place", "radius"})
+                label, radius = payload["place"], payload["radius"]
+                check(isinstance(label, str) and 0 < len(label) <= 200)
+                check(type(radius) is int and 1 <= radius <= 100)
+                point = await self.hass.async_add_executor_job(public_place, label)
+                check(point and point["place"] == label)
+                name, province = label.rsplit(", ", 1)
+                state["monitoring"] = dict(**point, name=name, province=province, radius=radius)
         elif op == "settings":
             check(set(payload) <= set(DEFAULTS))
             settings = form(self.hass, settings)({**settings, **payload})
@@ -174,6 +187,7 @@ class CrimeCoordinator(DataUpdateCoordinator):
         events = evaluate(state, data, added, now)
         add_online(data, state, now)
         data.update(context)
+        data["monitoring"] = state.get("monitoring")
         tracker = (
             self.hass.states.get(settings["gps_tracker"])
             if settings["gps_tracker"] != "none"

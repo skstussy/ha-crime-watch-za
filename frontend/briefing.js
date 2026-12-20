@@ -72,7 +72,7 @@ export function contextSettings(data) {
  <small>Up to 30 days of named break-in mentions are retained locally. Turn off to clear. Public place centres only. No news alerts.</small>
  <label>Authorised public RSS URL<input name="rss_url" type="url" maxlength="512" placeholder="https://example.org/feed/" value="${esc(data.settings.rss_url || "")}"></label>
  <small>Only use approved HTTPS feeds without credentials or queries. Changing the URL or aliases rebuilds the mention index.</small>
- <label>Alternate place names<input name="aliases" maxlength="320" placeholder="Parklandsnoord=Parklands North" value="${esc(data.settings.aliases || "")}"></label>
+ <label>Alternate place names<input name="aliases" maxlength="320" placeholder="Joziburg=Johannesburg" value="${esc(data.settings.aliases || "")}"></label>
  <small>Use public names only. Separate pairs with a semicolon. See the manual for supported places.</small>
  <details><summary>Source health</summary>${sources(data.briefing)}</details>
  <h3>Community Wolf · ${credit}</h3>

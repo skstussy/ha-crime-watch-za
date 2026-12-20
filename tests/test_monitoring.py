@@ -1,4 +1,4 @@
-"""Public source contracts, precision boundaries and Parklands specificity."""
+"""Public source contracts, precision boundaries and Bellville specificity."""
 
 import asyncio
 import json
@@ -18,16 +18,16 @@ from tests.test_online import ROW, T, export, view
 @pytest.mark.parametrize(
     ("text", "place", "home"),
     [
-        ("Residential break-in in Parklands, Cape Town", "Parklands", True),
-        ("Huisbraak in Parklands-Noord", "Parklands North", True),
-        ("Shop break-in in Parklands North", "Parklands North", False),
+        ("Residential break-in in Bellville, Cape Town", "Bellville", True),
+        ("Huisbraak in Bellville-Suid", "Bellville South", True),
+        ("Shop break-in in Bellville South", "Bellville South", False),
         ("Burglary in West Beach, Western Cape", "West Beach", False),
         ("Housebreaking in Sunningdale, Cape Town", "Sunningdale", True),
         ("Home burglary in Tableview", "Table View", True),
         ("Inbraak by Bloubergstrand", "Bloubergstrand", False),
-        ("Break-in in Parklands and Table View", None, False),
-        ("Break-in near Parklands, Nairobi", None, False),
-        ("Burglary near Parklands and Durban", None, False),
+        ("Break-in in Bellville and Table View", None, False),
+        ("Break-in near Bellville, Nairobi", None, False),
+        ("Burglary near Bellville and Durban", None, False),
         ("Housebreaking in Sunningdale, Durban", None, True),
         ("Residential break-in in Hermanus", None, True),
         ("Residential break-in in Hermanus, Western Cape", "Hermanus", True),
@@ -42,19 +42,19 @@ def test_locality(text, place, home):
 
 
 def test_summary_privacy_and_time_window():
-    assert not news.news(rss("A break in the talks in Parklands"), T)
+    assert not news.news(rss("A break in the talks in Bellville"), T)
     assert locate("sunningdale") == ("Unspecified", None)
-    assert news.news(rss("Armed robbery in Parklands"), T)[0][1] == "Armed robbery"
+    assert news.news(rss("Armed robbery in Bellville"), T)[0][1] == "Armed robbery"
     data = rss("Police investigate", T - 28 * DAY).replace(
         b"</item>",
-        b"<description><![CDATA[<p>Residential break-in in Parklands. confidential name</p>]]></description></item>",
+        b"<description><![CDATA[<p>Residential break-in in Bellville. confidential name</p>]]></description></item>",
     )
     meta = {}
-    rows = news.news(data, T, "Table Talk", meta)
-    assert meta == dict(items=1, recent=1, published=T - 28 * DAY, parklands_items=1)
+    rows = news.news(data, T, "Table Talk", meta, monitored="Bellville")
+    assert meta == dict(items=1, recent=1, published=T - 28 * DAY, area_items=1)
     cache = {"Table Talk": {"rows": rows, "next": T + 3600, "checked": T, "meta": meta}}
     out = news.summarise(cache, T)
-    assert out["groups"][0]["residential"] and out["groups"][0]["place"] == "Parklands"
+    assert out["groups"][0]["residential"] and out["groups"][0]["place"] == "Bellville"
     assert "confidential" not in str(cache) + json.dumps(out)
     assert not news.summarise(cache, T + 3 * DAY)["groups"]
 
@@ -110,7 +110,7 @@ def test_provider_outage(monkeypatch):
     async def run():
         async def get(url, *args, **kwargs):
             if url == news.RSS["Table Talk"]:
-                return rss("Parklands break-in"), ""
+                return rss("Bellville break-in"), ""
             return b"invalid", ""
 
         monkeypatch.setattr(news, "download", get)
@@ -122,7 +122,7 @@ def test_provider_outage(monkeypatch):
             len(sources) == len(news.RSS) + 1
             and sum(f["status"] == "Available" for f in sources.values()) == 1
         )
-        assert result["briefing"]["groups"][0]["place"] == "Parklands"
+        assert result["briefing"]["groups"][0]["place"] == "Bellville"
 
     asyncio.run(run())
 
@@ -132,7 +132,7 @@ def test_sia_access(monkeypatch, reason):
     fetch = AsyncMock(side_effect=online.ProviderAccessError(reason))
     monkeypatch.setattr(news, "download", fetch)
     app = news.Briefing()
-    wolf = {"place": "Parklands", "lat": -33.8144, "lon": 18.5025, "api_key": "test-only"}
+    wolf = {"place": "Bellville", "lat": -33.9002, "lon": 18.6285, "api_key": "test-only"}
     data = asyncio.run(app.refresh(False, wolf, T))
     assert data["wolf"]["status"] == reason
     assert not data["wolf"]["cells"] and "test-only" not in str(data)
