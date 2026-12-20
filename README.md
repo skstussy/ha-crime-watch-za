@@ -18,10 +18,10 @@ These screenshots show the actual card in a browser test harness. **Synthetic te
 
 * **35 public RSS feeds and seven archives.** The existing national news switch adds regional newspapers and public security bulletins. No key, subscription or messaging group is required. Use for personal non-commercial monitoring.
 * **Dated break-in bulletins.** The reader recognises supported security report formats, separates entries in a multi-event bulletin and checks text supplied inside RSS for place names missing from short headlines.
-* **News map filters.** Choose all break-in mentions, those with an explicit recent date or possible residential mentions. [Synthetic map example](docs/bulletin-map.png)
-* **Parklands coverage.** The panel shows how many entries mention the name, whether they include institution names and which archives reached the 30-day cutoff. The wider 25 km list stays separate from Parklands totals.
+* **News map filters.** Choose all break-in mentions, those with an explicit recent date or possible residential mentions.
+* **Local coverage.** Check which archives reached the 30-day cutoff and see when a place name might refer to an institution. The wider 25 km view is counted separately.
 
-The [live coverage check](docs/sources.md#parklands-benchmark-in-180) found **no recent Parklands break-in report**. Both raw name matches were about Parklands College. Public reporting gaps remain. [How to check coverage](docs/guide.md#checking-local-coverage)
+Public feeds can miss local incidents. [How to check coverage](docs/guide.md#checking-local-coverage)
 
 ## Features introduced in 1.7.0
 
@@ -32,14 +32,12 @@ The [live coverage check](docs/sources.md#parklands-benchmark-in-180) found **no
 
 ## Features introduced in 1.5.0
 
-* **Parklands break-in check** — Select **Watch → Parklands · 5 km**. Inspect explicit break-in mentions for Parklands and Parklands North, possible residential references, nearby suburbs and feed availability.
+* **Break-in monitoring** — Review reported break-ins, possible residential references, nearby suburbs and feed availability.
 * **Nine public RSS feeds** — The existing national news setting now includes IOL Crime & Courts, The Citizen, Gov.za, Table Talk, TygerBurger and Cape Town ETC. Enable it only for personal non-commercial use. No new account, subscription or messaging app is needed.
 * **Two distinct map layers** — **News by place** groups mentions at public place centres. **FORGE Map · Date only** shows qualifying reports with a recorded date and unknown time, separately from timed reports and notifications.
 * **Coverage and history** — Inspect source age and availability, seasonal district comparisons and provincial hotspots by recorded counts. Community Wolf shows score age and key or quota errors when configured.
 
-[News map](docs/mentions.png) · [Date-only reports](docs/dated.png) · [Historical hotspots](docs/hotspots.png) · [Live benchmark and limitations](docs/sources.md#parklands-benchmark-in-150)
-
-The development check on 19 December 2026 found **zero Parklands break-in mentions** and **zero qualifying FORGE reports within 5 km over 30 days**. These are gaps in the available evidence. The public feeds cannot measure all local crime.
+[Date-only reports](docs/dated.png) · [Historical hotspots](docs/hotspots.png) · [Source limitations](docs/sources.md)
 
 ## Features introduced in 1.4.0
 
@@ -52,23 +50,19 @@ The development check on 19 December 2026 found **zero Parklands break-in mentio
 
 Fresh installations start with online sources disabled. Upgrades retain existing choices, including the expanded list of publishers when national news is enabled. There is no live SAPS incident API connected. Missing news or reports cannot establish safety. Use regional monitoring for personal non-commercial purposes only.
 
-## Parklands and community reporting
-
-**Parklands pilot** — Select **Watch → Parklands · 5 km** for a view around the public suburb centre. Review Table View precinct burglary totals and open the independent Parklands watch reporting form. The preset never changes your Home location.
+## Community reporting
 
 **Community reporting network** — The [optional operator portal](docs/network.md) supports all nine provinces, invited contributors, moderation, withdrawals and automated polling of up to 18 authorised JSON or GeoJSON exports. Home Assistant can read a [private local mirror](docs/network.md#private-home-assistant-connection) or an approved HTTPS feed every five minutes. No reports, coordinates or credentials are uploaded by the integration.
 
-There is no hosted national inbox or connected Parklands operator in this release. The portal starts empty on loopback. Only an operator with permission can enable a partner feed. Community reports are unverified and display only. A blank map may indicate missing coverage.
+There is no hosted national inbox or preconfigured operator in this release. The portal starts empty on loopback. Only an operator with permission can enable a partner feed. Community reports are unverified and display only. A blank map may indicate missing coverage.
 
 Install **crime-watch-za-v1.8.0.zip** in Home Assistant or update with HACS, restart Core and refresh the dashboard. The [separate operator ZIP](https://github.com/skstussy/ha-crime-watch-za/releases/download/v1.8.0/cwza-network-v1.8.0.zip) runs independently on a computer with Python 3.14. Keep it outside Home Assistant.
-
-[Parklands pilot screenshot with synthetic test reports](docs/network.png) · [Portal screenshot with a synthetic test entry](docs/portal.png)
 
 ## New in 1.2.0
 
 * **Settings → Automatic incident feeds** adds optional [FORGE Map](https://forgemap.co.za/records) news reports and one authorised HTTPS JSON or GeoJSON export. Both start off. Home Assistant checks enabled sources in the background.
 * **Near me** filters these snapshots locally. Compare feed totals with matching reports, inspect the latest occurrence in each province, and widen the time window when older matches exist.
-* Search for Parklands offline. When a watch has no matches, open **Historical district statistics** for the police district containing its centre.
+* Search for a suburb offline. When a watch has no matches, open **Historical district statistics** for the police district containing its centre.
 
 **Coverage is partial.** FORGE Map is an editorial selection. It can be weeks behind and does not identify individual break-ins by category. Both online sources are unverified and display only. Incident alerts continue to use your local reports, authorised file and HA sensor.
 
