@@ -4,6 +4,10 @@
 
 [![Validate](https://github.com/skstussy/ha-crime-watch-za/actions/workflows/validate.yml/badge.svg)](https://github.com/skstussy/ha-crime-watch-za/actions/workflows/validate.yml) · [Latest release](https://github.com/skstussy/ha-crime-watch-za/releases/latest)
 
+<p align="center">
+  <strong>☕ Tip Me</strong> · <a href="https://ko-fi.com/skstussy43571">Ko-fi</a> · <a href="https://www.paypal.com/donate/?hosted_button_id=G2PU9CH6A53HU">PayPal</a>
+</p>
+
 **A South African neighbourhood watch dashboard for Home Assistant.** Review reports, monitor Home and other areas, and receive alerts even when the dashboard is closed. No YAML, subscription, API key or cloud account is needed for local operation.
 
 [User manual](docs/guide.md) · [Source assessment](docs/sources.md) · [Troubleshooting](docs/troubleshooting.md) · [MIT licence](LICENSE)
@@ -180,3 +184,7 @@ The validation workflow checks the bundle, lint, tests, archive, HACS and hassfe
 ## Licensing
 
 Original code and shield artwork are MIT licensed. [Third-party notices](custom_components/crime_watch_za/www/NOTICE.txt) cover Leaflet, Leaflet.markercluster, Leaflet.heat, Lucide and h3-js. Modified GeoNames data is CC BY 4.0. Natural Earth geography is public domain. See [source notes](docs/sources.md) for attribution and limitations.
+
+<p align="center">
+  <strong>☕ Tip Me</strong> · <a href="https://ko-fi.com/skstussy43571">Ko-fi</a> · <a href="https://www.paypal.com/donate/?hosted_button_id=G2PU9CH6A53HU">PayPal</a>
+</p>
