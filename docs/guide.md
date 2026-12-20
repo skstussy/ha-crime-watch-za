@@ -89,6 +89,10 @@ The dashboard separates two kinds of information.
 
 The selected watch limits results to its categories and radius. **All reports** removes both limits. Severity selects one level for viewing. It does not change alert thresholds. The last update is the last saved local submission or successful source update, including an unchanged file or online check. Times use South African Standard Time (UTC+2).
 
+**Serious crime** adds shortcuts for murder, home invasion / robbery, kidnapping, shooting, hijacking and armed robbery. On small screens the group opens automatically when there are matches. Tap a count to see the corresponding **News by place** filter. Each count covers mentions tied to named places in the selected area or phone radius. **All reports** shows national results. The map counts places, so several mentions can share one circle. Ambiguous places may be counted but remain unmapped.
+
+The reader groups home invasions with home robberies. Home and armed robberies also appear in the broader robbery count. Avoid adding the figures together. Murder, kidnapping, shooting and hijacking use current RSS snapshots of publications from the last 30 days. Stories can leave a feed earlier. Headlines may describe earlier events, investigations or court proceedings. These shortcuts do not create incident reports or send new alerts.
+
 **Explore** opens Crime Map. Drag or pinch, use the zoom buttons or enter fullscreen. Tap a numbered cluster to expand it and a coloured category marker for details. Toggle the radius, Home pin, incident markers and heatmap independently. The heatmap shows relative concentration in the current view. Its colours are unrelated to severity.
 
 Search at least two letters of a place name. Choose a result to centre the map and switch to All reports. The other filters remain in effect. Select Home again to return. Search and map clicks never change your HA location. **Online streets** requests map tiles from OpenStreetMap for the currently viewed area. Leaving it off keeps map requests within HA.

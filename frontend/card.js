@@ -11,6 +11,7 @@ import {
   breakins,
   dateControls,
   newsControls,
+  seriousTopics,
   contextButtons,
 } from "./coverage.js";
 import { briefing, contextSettings, wolfControls } from "./briefing.js";
@@ -158,6 +159,7 @@ class CrimeCard extends HTMLElement {
       }
       if (name === "tracker" || name === "nearRadius") {
         if (!this.nearby) return;
+        this.seriousOpen = undefined;
         if (name === "tracker") this.tracker = value;
         else if (Number.isInteger(+value) && +value >= 1 && +value <= 100)
           this.nearRadius = +value;
@@ -404,6 +406,7 @@ class CrimeCard extends HTMLElement {
   switchArea(id) {
     if (id === "nearby" && !this.nearby) this.previousWatch = this.area;
     this.area = id;
+    this.seriousOpen = undefined;
     this.view = null;
     this.tracker = "";
     this.nearRadius = 5;
@@ -1042,6 +1045,7 @@ class CrimeCard extends HTMLElement {
         return;
       case "radius":
         if (!this.nearby || ![1, 5, 10, 25, 50].includes(+id)) return;
+        this.seriousOpen = undefined;
         this.nearRadius = +id;
         this.view = null;
         if (this.rememberPhone) persist(this);
@@ -1052,9 +1056,24 @@ class CrimeCard extends HTMLElement {
         this.frame = 24;
         this.limit = 40;
         break;
+      case "toggleSerious": {
+        const toggle = this.root.querySelector('[data-a="toggleSerious"]');
+        const panel = this.root.querySelector("#seriousTopics");
+        this.seriousOpen = toggle.getAttribute("aria-expanded") !== "true";
+        toggle.setAttribute("aria-expanded", String(this.seriousOpen));
+        panel.classList.toggle("folded", !this.seriousOpen);
+        return;
+      }
+      case "seriousMap":
       case "robberyMap":
       case "bulletinMap":
-        this.newsScope = a === "robberyMap" ? "robberies" : "breakins";
+        if (a === "seriousMap" && !Object.hasOwn(seriousTopics, id)) return;
+        this.newsScope =
+          a === "seriousMap"
+            ? id
+            : a === "robberyMap"
+              ? "robberies"
+              : "breakins";
         this.mode = "news";
         this.tab = 1;
         this.view = null;

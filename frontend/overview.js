@@ -10,7 +10,7 @@ import {
   select,
   pairs,
 } from "./ui.js";
-import { inNewsArea } from "./coverage.js";
+import { inNewsArea, seriousRows, seriousTopics } from "./coverage.js";
 
 export function navigation(active) {
   const short = ["Overview", "Map", "List", "Stats", "Areas", "Settings"];
@@ -118,11 +118,21 @@ export function newsSummary(card) {
   const ok = Object.entries(b.feeds).some(
     ([name, v]) => name !== "alerts.live" && v.status === "Available",
   );
-  const chip = (type, label, rows, glyph) => {
-    const count = rows.filter(visible).length;
-    return `<button type="button" data-a="${type}" class="mention-action">${icon(glyph)}<span>${label}</span><b>${count || (ok ? 0 : "—")}</b>${icon("ChevronRight", 16)}</button>`;
-  };
-  return `<div class="news-summary"><div><strong>${icon("RadioTower")}<span>News mentions</span></strong><small>Published within 30 days · Unverified</small></div>
- ${chip("bulletinMap", "Break-in mentions", b.breakins, "House")}
- ${chip("robberyMap", "Robbery mentions", b.robberies, "ShieldAlert")}</div>`;
+  const chip = (type, label, count, glyph) =>
+    `<button type="button" data-a="${type}" class="mention-action${count ? " matched" : ""}">${icon(glyph)}<span>${label}</span><b>${count || (ok ? 0 : "—")}</b>${icon("ChevronRight", 16)}</button>`;
+  const topics = Object.entries(seriousTopics).map(([id, [, label, glyph]]) => {
+    const count = seriousRows(card, id).reduce(
+      (sum, row) => sum + row.count,
+      0,
+    );
+    return { count, html: chip("seriousMap:" + id, label, count, glyph) };
+  });
+  const open = card.seriousOpen ?? topics.some((t) => t.count > 0);
+  return `<div class="news-summary"><div class="news-heading"><strong>${icon("RadioTower")}<span>News mentions</span></strong><small>Published within 30 days · Unverified</small></div>
+ ${chip("bulletinMap", "Break-in mentions", b.breakins.filter(visible).length, "House")}
+ ${chip("robberyMap", "Robbery mentions", b.robberies.filter(visible).length, "ShieldAlert")}
+ <button type="button" class="serious-toggle" data-a="toggleSerious" aria-controls="seriousTopics" aria-expanded="${open}">${icon("ShieldCheck")}<span>Serious crime</span>${icon("ChevronDown", 16)}</button>
+ <div id="seriousTopics" class="serious-topics${open ? "" : " folded"}" role="group" aria-label="Serious crime">
+ ${topics.map((t) => t.html).join("")}
+ <small>Named places only · Home and armed robberies are included in robbery mentions.</small></div></div>`;
 }

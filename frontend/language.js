@@ -77,6 +77,13 @@ Place labels|Plekname
 Roads|Paaie
 Urban areas|Stedelike gebiede
 Home robbery|Huisroof
+Serious crime|Ernstige misdaad
+Kidnapping|Ontvoering
+Shooting|Skietery
+Home invasion / robbery|Huisinval / huisroof
+Named places only|Slegs genoemde plekke
+Home and armed robberies are included in robbery mentions.|Huisroof en gewapende roof is by roofverwysings ingesluit.
+Only named places are included. Public feeds can miss reports. Home invasions are grouped with home robberies.|Net genoemde plekke word ingesluit. Openbare bronne kan verslae mis. Huisinvalle word by huisroof ingesluit.
 News by place|Nuus volgens plek
 Map break-in mentions|Wys inbraakvermeldings op kaart
 News map filter|Nuuskaartfilter

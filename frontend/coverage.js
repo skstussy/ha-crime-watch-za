@@ -274,41 +274,74 @@ export const contextButtons = (card) => {
   if (!dates?.length && !card.data.briefing) return "";
   return `<div class="source-info">${dates?.length ? button("datedMap", "Date-only reports · " + dates.length, "Map", "link") : ""}${card.data.briefing ? button("newsMap", "News by place", "Map", "link") : ""}</div>`;
 };
+// The backend retains robbery articles individually. Other topics are
+// deduplicated groups, each of which can represent multiple publications.
+export const seriousTopics = {
+  murder: ["Murder", "Murder", "TriangleAlert"],
+  homeRobbery: ["Home robbery", "Home invasion / robbery", "House"],
+  kidnapping: ["Kidnapping", "Kidnapping", "Search"],
+  shooting: ["Shooting", "Shooting", "Crosshair"],
+  hijacking: ["Hijacking", "Hijacking", "Car"],
+  armedRobbery: ["Armed robbery", "Armed robbery", "Siren"],
+};
+
+const seriousFilters = Object.fromEntries(
+  Object.entries(seriousTopics).map(([id, [, label]]) => [id, label]),
+);
+
+function robberyRows(rows) {
+  return rows.map((h) => ({ ...h, latest: h.published, count: 1 }));
+}
+
+// Keep the count and map on the same place, topic and source rules. Never
+// infer a neighbourhood from a province-only mention or regional alert.
+export function seriousRows(card, id) {
+  const [topic] = seriousTopics[id];
+  const b = card.data.briefing;
+  const indexed = id === "homeRobbery" || id === "armedRobbery";
+  const rows = indexed && b.robberies ? robberyRows(b.robberies) : b.groups;
+  return rows.filter(
+    (g) =>
+      g.topic === topic &&
+      g.place &&
+      !g.sources.includes("alerts.live") &&
+      g.latest >= now() - 30 * day &&
+      inNewsArea(card, g),
+  );
+}
+
 export function newsControls(card) {
   return `<strong>News by place</strong>
  <small>RSS mentions · Published within 30 days · Public place centres only. Shading represents mentions, never incident locations. Uses the selected radius. Choose All reports for national coverage. Incident filters do not apply.</small>
- ${select("newsScope", "News map filter", { all: "All news topics", breakins: "Break-in mentions", robberies: "Robbery mentions", homeRobbery: "Home robbery mentions", armedRobbery: "Armed robbery mentions", dated: "Break-ins with a reported date", residential: "Possible residential break-ins" }, card.newsScope || "all")}
+ ${select("newsScope", "News map filter", { all: "All news topics", breakins: "Break-in mentions", robberies: "Robbery mentions", ...seriousFilters, dated: "Break-ins with a reported date", residential: "Possible residential break-ins" }, card.newsScope || "all")}
  ${card.newsScope === "dated" ? "<small>Reported date in the past 30 SAST calendar days. Publication time is separate.</small>" : ""}
+ ${Object.hasOwn(seriousTopics, card.newsScope) ? "<small>Only named places are included. Public feeds can miss reports. Home invasions are grouped with home robberies.</small>" : ""}
  <small id="mappedNews">Matching places…</small>`;
 }
-export async function drawNews(card, map) {
-  const [places] = await geography();
-  if (card.map !== map) return;
-  const groups =
-    card.newsScope && card.newsScope !== "all"
-      ? []
-      : card.data.briefing?.groups.filter(
-          (g) => g.place && !g.sources.includes("alerts.live"),
-        ) || [];
-  // The rolling index includes matches that have rotated out of the current snapshots.
-  const b = card.data.briefing;
-  const robberyFilter = {
-    robberies: "all",
-    homeRobbery: "Home robbery",
-    armedRobbery: "Armed robbery",
-  }[card.newsScope];
-  const all = !card.newsScope || card.newsScope === "all";
-  if (b?.robberies && (all || robberyFilter)) {
-    for (let i = groups.length - 1; i >= 0; i--)
-      if (
-        ["Robbery", "Armed robbery", "Home robbery"].includes(groups[i].topic)
+function newsGroups(card) {
+  const b = card.data.briefing,
+    scope = card.newsScope || "all";
+  if (!b) return [];
+  if (Object.hasOwn(seriousTopics, scope)) return seriousRows(card, scope);
+  const all = scope === "all";
+  // The rolling indexes replace the matching topics in current feed snapshots.
+  const groups = all
+    ? b.groups.filter(
+        (g) =>
+          g.place &&
+          !g.sources.includes("alerts.live") &&
+          !(
+            b.robberies &&
+            ["Robbery", "Armed robbery", "Home robbery"].includes(g.topic)
+          ),
       )
-        groups.splice(i, 1);
-    for (const h of b.robberies)
-      if (all || robberyFilter === "all" || h.topic === robberyFilter)
-        groups.push({ ...h, latest: h.published, count: 1 });
-  }
-  if (b?.breakins && !robberyFilter) {
+    : [];
+  if (b.robberies && (all || scope === "robberies"))
+    groups.push(...robberyRows(b.robberies));
+  if (
+    b.breakins &&
+    (all || ["breakins", "residential", "dated"].includes(scope))
+  ) {
     const retained = card.data.briefing.breakins.filter((h) =>
       card.newsScope === "dated"
         ? recentDay(h)
@@ -330,9 +363,14 @@ export async function drawNews(card, map) {
         count: 1,
       });
   }
+  return groups.filter((g) => inNewsArea(card, g));
+}
+export async function drawNews(card, map) {
+  const [places] = await geography();
+  if (card.map !== map) return;
+  const groups = newsGroups(card);
   const buckets = new Map();
   for (const g of groups) {
-    if (!inNewsArea(card, g)) continue;
     const k = g.place + "|" + g.area;
     if (!buckets.has(k)) buckets.set(k, []);
     buckets.get(k).push(g);

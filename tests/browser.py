@@ -423,12 +423,19 @@ with sync_playwright() as pw:
         setPhone({attrs:{latitude:-26.104,longitude:28.054}})
         document.querySelector("crime-watch-za").render()
     }""")
-    assert page.locator(".mention-action b").all_inner_texts() == ["2", "1"]
+    assert page.locator(".news-summary > .mention-action b").all_inner_texts() == ["2", "1"]
+    serious = page.locator("#seriousTopics")
+    assert serious.locator("b").all_inner_texts() == ["0"] * 6
     assert area.locator("option:checked").inner_text().startswith("10 km · Sandton")
     page.set_viewport_size({"width": 390, "height": 844})
     assert page.locator(".news-summary").evaluate("el=>el.scrollWidth<=el.clientWidth")
     assert page.locator("#map").evaluate("el=>el.getBoundingClientRect().top + scrollY < 730")
+    assert serious.is_hidden()
+    click("toggleSerious")
+    assert serious.is_visible()
+    click("toggleSerious")
     page.set_viewport_size({"width": 1200, "height": 900})
+    assert serious.is_visible()
     panel = page.locator(".benchmark")
     assert "1 · Break-in mentions" in panel.inner_text()
     assert "1 · Possible residential" in panel.inner_text()
@@ -496,6 +503,62 @@ with sync_playwright() as pw:
     assert not page.locator(".bulletins").count()
     tracker.select_option("device_tracker.test")
     check_phone_centre()
+    # Exercise grouped publications, not fabricated incidents, with a simulated phone.
+    page.evaluate("""()=>{
+        const b=testData.briefing, hit=b.breakins[0], latest=hit.published
+        const row={...hit,latest,count:1}
+        b.groups=[
+          {...row,topic:"Murder",count:3},
+          {...row,topic:"Kidnapping"},
+          {...row,topic:"Shooting"},
+          {...row,topic:"Hijacking",centre:b.breakins[1].centre,place:"Hurlingham"},
+          {...row,topic:"Home robbery",count:7},
+          {...row,topic:"Murder",place:null,centre:null},
+          {...row,topic:"Murder",sources:["alerts.live"]},
+          {...row,topic:"Murder",latest:latest-32*86400},
+          {...row,topic:"Kidnapping",centre:{lat:-30,lon:30},place:"Other locality"}
+        ]
+        b.robberies.push({...hit,topic:"Home robbery"},{...hit,topic:"Armed robbery"})
+        document.querySelector("crime-watch-za").render()
+    }""")
+    assert serious.is_visible()
+    assert serious.locator("b").all_inner_texts() == ["3", "1", "1", "1", "1", "1"]
+    assert page.locator(".news-summary > .mention-action b").all_inner_texts() == ["2", "3"]
+    for width in (320, 390, 768, 1200, 1440):
+        page.set_viewport_size({"width": width, "height": 850})
+        assert serious.evaluate("el=>el.scrollWidth<=el.clientWidth")
+        assert serious.locator("button").evaluate_all(
+            "es=>es.every(e=>e.scrollWidth<=e.clientWidth && e.offsetHeight>=44)"
+        )
+    page.set_viewport_size({"width": 390, "height": 850})
+    for topic in ("murder", "homeRobbery", "kidnapping", "shooting", "hijacking", "armedRobbery"):
+        click("seriousMap:" + topic)
+        assert page.locator("[name=newsScope]").input_value() == topic
+        page.locator("#mappedNews").filter(has_text="1 / 1").wait_for(timeout=5000)
+        assert page.locator(".leaflet-tooltip").count() == 1
+        assert (
+            page.locator(".leaflet-tooltip")
+            .inner_text()
+            .endswith(" · 3" if topic == "murder" else " · 1")
+        )
+        assert not page.locator(".marker").count()
+        click("tab:0")
+    radius.select_option("1")
+    assert serious.locator('[data-a="seriousMap:hijacking"] b').inner_text() == "0"
+    radius.select_option("5")
+    page.evaluate("""()=>{
+        const b=testData.briefing
+        b.groups=[]
+        b.robberies.splice(-2)
+        b.feeds.TimesLIVE.status="Unavailable"
+        document.querySelector("crime-watch-za").render()
+    }""")
+    click("toggleSerious")
+    assert serious.locator("b").all_inner_texts() == ["—"] * 6
+    page.evaluate("""()=>{
+        testData.briefing.feeds.TimesLIVE.status="Available"
+        document.querySelector("crime-watch-za").render()
+    }""")
     section = page.locator(".bulletins")
     assert "5 km of phone · 2" in section.inner_text()
     nearby_robberies = section.locator(".local-robberies")
