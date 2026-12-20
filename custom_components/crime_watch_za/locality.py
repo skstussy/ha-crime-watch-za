@@ -102,6 +102,32 @@ def gazetteer():
     return index
 
 
+def aliases(value):
+    """Only literal, distinct alternate names for curated places."""
+    if not isinstance(value, str) or len(value) > 320:
+        raise ValueError
+    result = {}
+    for pair in value.split(";") if value else ():
+        key, target = (part.strip().casefold() for part in pair.split("="))
+        if (
+            not re.fullmatch(r"[^\W\d_]{3,24}(?: [^\W\d_]{2,24}){0,2}", key)
+            or key in ALIASES
+            or target not in ALIASES
+            or key in result
+            or any(pattern.fullmatch(key) for pattern in REGION_PATTERNS.values())
+        ):
+            raise ValueError
+        result[key] = target
+    return result
+
+
+def expand(text, substitutions):
+    if not substitutions:
+        return text
+    pattern = "|".join(sorted(substitutions, key=len, reverse=True))
+    return re.sub(r"\b(?:" + pattern + r")\b", lambda m: substitutions[m[0]], text)
+
+
 def indexed(text, regions):
     tokens = text.split()
     index = gazetteer()
@@ -135,7 +161,14 @@ def locate(text, source=""):
             return "Unspecified", None
         if places & {"Sunningdale", "West Beach"} and not (
             source
-            in {"Table Talk", "Cape Town ETC", "TygerBurger", "Cape Town News", "IOL Western Cape"}
+            in {
+                "Table Talk",
+                "Cape Town ETC",
+                "Cape Town ETC News",
+                "TygerBurger",
+                "Cape Town News",
+                "IOL Western Cape",
+            }
             or places - {"Sunningdale", "West Beach"}
             or REGION_PATTERNS[area].search(text)
         ):
@@ -150,7 +183,7 @@ def residential(text):
     """A possible residential reference requires explicit wording."""
     return bool(
         re.search(
-            r"\b(?:housebreakings?|house breaking|huisbraak|huisbrake|residential|woning|huis|wonings|houses?|homes?|residence|woonhuis|flat|apartment)\b",
+            r"\b(?:housebreakings?|house breaking|huisbraak|huisbrake|huisinbrake|huisinbraak|huisbrekers?|woninginbrake|woninginbraak|residential|woning|huis|wonings|houses?|homes?|residence|woonhuis|flat|apartment)\b",
             text,
         )
     ) and not re.search(

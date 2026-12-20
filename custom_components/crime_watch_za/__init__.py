@@ -22,7 +22,7 @@ async def async_setup(hass, config):
     await hass.http.async_register_static_paths(
         [StaticPathConfig(PATH, str(Path(__file__).parent / "www"), False)]
     )
-    add_extra_js_url(hass, PATH + "/crime-watch-za.js?v=1.6.0")
+    add_extra_js_url(hass, PATH + "/crime-watch-za.js?v=1.7.0")
     websocket_api.async_register_command(hass, dashboard)
 
     async def record(call):
@@ -53,7 +53,7 @@ async def async_setup_entry(hass, entry):
     # Keep the scheduler alive even if every entity has been disabled.
     entry.async_on_unload(coordinator.async_add_listener(lambda: None))
     entry.async_on_unload(entry.add_update_listener(options_changed))
-    await hass.config_entries.async_forward_entry_setups(entry, ["sensor"])
+    await hass.config_entries.async_forward_entry_setups(entry, ["sensor", "binary_sensor"])
 
     async def on_action(event):
         action = event.data.get("action")
@@ -73,7 +73,7 @@ async def options_changed(hass, entry):
 
 
 async def async_unload_entry(hass, entry):
-    if await hass.config_entries.async_unload_platforms(entry, ["sensor"]):
+    if await hass.config_entries.async_unload_platforms(entry, ["sensor", "binary_sensor"]):
         hass.data.pop(DOMAIN, None)
         return True
     return False
@@ -87,7 +87,7 @@ async def async_remove_entry(hass, entry):
     {
         vol.Required("type"): DOMAIN + "/dashboard",
         vol.Required("op"): vol.In(
-            ["get", "report", "watch", "delete", "settings", "remove_report"]
+            ["get", "report", "watch", "delete", "settings", "remove_report", "refresh"]
         ),
         vol.Optional("payload", default={}): dict,
     }
@@ -132,7 +132,7 @@ async def dashboard(hass, connection, msg):
     connection.send_result(
         msg["id"],
         {
-            **data,
+            **{k: v for k, v in data.items() if k != "automation"},
             "admin": admin,
             "signals": data.get("signals", []) if admin else [],
             "wolf": data.get("wolf") if admin else None,

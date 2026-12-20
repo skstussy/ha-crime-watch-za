@@ -110,3 +110,20 @@ Use these feeds for personal non-commercial reading. Publisher rights remain wit
 The [Parklands watch](https://tabletalk.co.za/news/2026-02-13-parklands-neighbourhood-watch-encourages-community-involvement-in-crime-reporting/) accepts reports separately. No authorised machine-readable public export of its cases was verified. [Star Alarms](https://www.staralarms.co.za/feed/) returned an empty feed and [SRG](https://srgsecurity.co.za/feed/) returned an old item. [GDELT](https://blog.gdeltproject.org/gdelt-doc-2-0-api-debuts/) returned sparse matches and rate limiting during testing. These sources are excluded. No private groups or messaging services are used.
 
 Reproduce with `python -m tools.benchmark` in the Home Assistant development environment. This one-off test checks the same bounded history sequentially with a pause between requests. Results change as publications rotate. The regular integration spreads history checks across coordinator cycles. It uses the same fixed feeds throughout South Africa and sends no search terms, home position or phone location.
+
+## Parklands benchmark in 1.7.0
+
+On **20 December 2026** the live check returned 25 of 25 public RSS feeds, with 610 front-page entries before filtering or deduplication. [alerts.live](https://alerts.live/) returned three regional matches. FORGE was delayed and returned zero qualifying records within 5 km of the Parklands public centre over 30 days. There were **no eligible Parklands or Parklands North break-in mentions**. The two named break-in mentions were the Monte Vista and Meyersdal stories linked above. A zero count can reflect gaps in reporting, rotation, language, place resolution or delays.
+
+| Public archive | Last page checked | Result |
+| --- | ---: | --- |
+| [Accidents.co.za Crime](https://www.accidents.co.za/category/crime/feed/) | 14 | Reached the date cutoff |
+| [The Citizen](https://www.citizen.co.za/news/south-africa/crime/feed/) | 2 | Reached the date cutoff |
+| [Cape Town News](https://ctnews.co.za/category/crime-safety/feed/) | 2 | Reached the date cutoff |
+| [Cape Town ETC News](https://www.capetownetc.com/news/feed/) | 18 | Page limit, partial coverage |
+
+The five additions are Cape Town ETC News, [Fidelity Services Group](https://fidelity-services.com/feed/) and Accidents.co.za [Robbery](https://www.accidents.co.za/category/crime/robbery/feed/), [Assault](https://www.accidents.co.za/category/crime/assault/feed/) and [Murder](https://www.accidents.co.za/category/crime/murder/feed/). These feeds overlap. Some are infrequent or contain general advice. They do not give access to security dispatch logs. Only use the RSS reader for personal non-commercial purposes in accordance with publisher conditions. No WhatsApp or private group is accessed.
+
+[Official SAPS tables for July–September 2026, p. 98](https://www.saps.gov.za/services/downloads/2026/2026-2027_-_2nd_Quarter_WEB.pdf#page=98) supply the fixed residential burglary comparison. The [district series](https://github.com/afrith/crime-stats) has a different publication lag. District shading uses actual police boundaries and never distributes provincial totals into suburbs.
+
+Two approximate centres supplement the gazetteer. [Meyersdal](https://www.openstreetmap.org/node/262710078) and [Sunningdale, Western Cape](https://www.openstreetmap.org/node/9172273622) are from [© OpenStreetMap contributors, ODbL](https://www.openstreetmap.org/copyright), cross-checked through [Mapcarta](https://mapcarta.com/N262710078) and [its Sunningdale entry](https://mapcarta.com/N9172273622). No map lookup sends a user's location.

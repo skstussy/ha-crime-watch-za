@@ -40,6 +40,11 @@ DEFAULTS = dict(
     security=False,
     watch_url="",
     network_url="",
+    gps_tracker="none",
+    gps_radius=5,
+    gps_alerts=False,
+    rss_url="",
+    aliases="",
 )
 SENSORS = dict(
     recent="Recent reported incidents",

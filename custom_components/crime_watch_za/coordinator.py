@@ -15,6 +15,7 @@ from .briefing import Briefing
 from .config_flow import form
 from .connections import notification_data, sensor_feed, sync_zones, zone_point
 from .model import DEFAULTS, DOMAIN, check, evaluate, initial, merge, snapshot, watch
+from .monitor import monitor
 from .online import LOCAL_NAME, add_online, update_online
 from .providers import Household, WatchFile
 
@@ -124,7 +125,9 @@ class CrimeCoordinator(DataUpdateCoordinator):
             state.pop("signals", None)
         _, context = await asyncio.gather(
             update_online(state, settings, now, self.hass.config.path(LOCAL_NAME)),
-            self.briefing.refresh(settings["news"], self.entry.data.get("wolf"), now, state),
+            self.briefing.refresh(
+                settings["news"], self.entry.data.get("wolf"), now, state, settings, op == "refresh"
+            ),
         )
         cache = state["feed"]
         if settings["import_feed"] and now - cache.get("attempt", 0) >= 300:
@@ -171,6 +174,12 @@ class CrimeCoordinator(DataUpdateCoordinator):
         events = evaluate(state, data, added, now)
         add_online(data, state, now)
         data.update(context)
+        tracker = (
+            self.hass.states.get(settings["gps_tracker"])
+            if settings["gps_tracker"] != "none"
+            else None
+        )
+        events.extend(monitor(data, state, added, tracker, now))
         data["signals"] = state.get("signals", [])
         token = None
         if settings["alerts"] and settings["companion"].startswith("mobile_app_"):

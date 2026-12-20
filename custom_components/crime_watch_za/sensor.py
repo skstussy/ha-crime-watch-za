@@ -7,35 +7,44 @@ from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .model import DOMAIN, SENSORS
+from .monitor import EXTRA
+
+DEVICE = DeviceInfo(
+    identifiers={(DOMAIN, DOMAIN)},
+    name="Crime Watch ZA",
+    manufacturer="Crime Watch ZA",
+    model="Neighbourhood monitor",
+)
+
+ALL = {**SENSORS, **EXTRA}
 
 
 async def async_setup_entry(hass, entry, async_add_entities):
-    async_add_entities(CrimeSensor(entry.runtime_data, key) for key in SENSORS)
+    async_add_entities(CrimeSensor(entry.runtime_data, key) for key in ALL)
 
 
 class CrimeSensor(CoordinatorEntity, SensorEntity):
     _attr_has_entity_name = True
-    _attr_device_info = DeviceInfo(
-        identifiers={(DOMAIN, DOMAIN)},
-        name="Crime Watch ZA",
-        manufacturer="Crime Watch ZA",
-        model="Neighbourhood monitor",
-    )
+    _attr_device_info = DEVICE
     _attr_icon = "mdi:shield-map-marker"
 
     def __init__(self, coordinator, key):
         super().__init__(coordinator)
         self.key = key
-        self._attr_name = SENSORS[key]
+        self._attr_name = ALL[key]
         self._attr_unique_id = f"{DOMAIN}_{key}"
         if key in ("time", "updated"):
             self._attr_device_class = SensorDeviceClass.TIMESTAMP
-        if key == "nearest":
+        if key == "near_age":
+            self._attr_native_unit_of_measurement = "min"
+        if key in ("nearest", "near_distance"):
             self._attr_native_unit_of_measurement = "km"
             self._attr_device_class = SensorDeviceClass.DISTANCE
 
     @property
     def native_value(self):
+        if self.key in EXTRA:
+            return self.coordinator.data["automation"][self.key]
         value = self.coordinator.data["metrics"][self.key]
         if self.key in ("time", "updated") and value is not None:
             return datetime.fromtimestamp(value, UTC)

@@ -33,7 +33,14 @@ import {
   geography,
   day,
 } from "./ui.js";
-const themes = { dark: "Deep navy", light: "Light", auto: "Home Assistant" };
+import {
+  themes,
+  palette,
+  restore,
+  persist,
+  monitoring,
+} from "./preferences.js";
+import { feedHealth, combined } from "./coverage.js";
 const range = {
   1: "24 hours",
   7: "7 days",
@@ -58,7 +65,7 @@ class CrimeCard extends HTMLElement {
     return document.createElement("crime-watch-za-editor");
   }
   static getStubConfig() {
-    return { theme: "dark", start: "Overview", home: false, days: 7 };
+    return { theme: "auto", start: "Overview", home: false, days: 7 };
   }
   getCardSize() {
     return 12;
@@ -103,7 +110,15 @@ class CrimeCard extends HTMLElement {
       level: "all",
       period: "day",
       limit: 40,
-      layers: { radius: true, markers: true, heat: false, streets: false },
+      layers: {
+        radius: true,
+        markers: true,
+        heat: false,
+        streets: false,
+        labels: true,
+        urban: true,
+        roads: true,
+      },
     });
     this.root.addEventListener("click", (e) => {
       const a = e.target.closest?.("[data-a]")?.dataset.a;
@@ -126,16 +141,36 @@ class CrimeCard extends HTMLElement {
       if (e.target.closest("form,dialog") || name === "frame") return;
       this.stopPlayback();
       this.frame = 24;
+      if (["rememberPhone", "autoNear", "keepFilters"].includes(name)) {
+        this[name] = checked;
+        if (!this.rememberPhone) this.autoNear = false;
+        persist(this);
+        this.render();
+        return;
+      }
       if (name === "tracker" || name === "nearRadius") {
         if (!this.nearby) return;
         if (name === "tracker") this.tracker = value;
         else if (Number.isInteger(+value) && +value >= 1 && +value <= 100)
           this.nearRadius = +value;
+        if (this.rememberPhone) persist(this);
         this.view = null;
         this.limit = 40;
         this.render();
         return;
       }
+      if (name === "compareDistrict") {
+        this.compareDistrict = value;
+        this.showDistrict?.(this.districtIndex);
+        return;
+      }
+      if (name === "historyShade" && value === "burglary") this.series = "21";
+      if (
+        name === "series" &&
+        value !== "21" &&
+        this.historyShade === "burglary"
+      )
+        this.historyShade = "counts";
       if (name === "mode" || name === "quarter" || name === "series") {
         if (name === "mode" && (value === "wolf" || this.mode === "wolf"))
           this.view = null;
@@ -153,6 +188,7 @@ class CrimeCard extends HTMLElement {
           "dateDays",
           "newsTopic",
           "historyShade",
+          "compareDistrict",
           "area",
           "level",
           "cat",
@@ -165,6 +201,8 @@ class CrimeCard extends HTMLElement {
         else this[name] = name === "days" ? Number(value) : value;
         this.limit = 40;
       } else return;
+      if (this.keepFilters && ["days", "cat", "level", "source"].includes(name))
+        persist(this);
       this.render();
     });
     this.root.addEventListener("input", (e) => {
@@ -214,6 +252,13 @@ class CrimeCard extends HTMLElement {
       this.h?.states?.[this.tracker] !== h.states?.[this.tracker];
     if (changed) {
       if (this.nearby) this.switchArea("home");
+      this.restored = false;
+      this.area = "home";
+      this.keepFilters = this.rememberPhone = this.autoNear = this.fold = false;
+      this.cat = this.source = this.level = "all";
+      this.days = Object.hasOwn(range, this.config.days)
+        ? Number(this.config.days)
+        : 7;
       this.data = null;
       this.dirty = false;
       this.render();
@@ -223,7 +268,13 @@ class CrimeCard extends HTMLElement {
     else if (moved && this.data && this.isConnected) {
       this.view = null;
       this.render();
-    } else if (theme && this.config.theme === "auto") this.render();
+    } else if (theme && this.config.theme === "auto") {
+      this.root
+        .querySelector("ha-card")
+        ?.classList.toggle("light", h.themes?.darkMode === false);
+      if (!this.dirty && !this.root.querySelector("dialog[open]"))
+        this.render();
+    }
   }
   connectedCallback() {
     window.addEventListener("hashchange", this.followLink);
@@ -237,6 +288,9 @@ class CrimeCard extends HTMLElement {
     clearInterval(this.timer);
     clearTimeout(this.locationExpiry);
     if (this.nearby) {
+      this.restored = false;
+      this.loaded = false;
+      this.data = null;
       this.switchArea("home");
       this.root.replaceChildren();
     }
@@ -276,6 +330,10 @@ class CrimeCard extends HTMLElement {
         )
           return;
         this.data = data;
+        if (!this.restored) {
+          restore(this);
+          this.restored = true;
+        }
         this.error = "";
         this.render();
       }
@@ -323,6 +381,7 @@ class CrimeCard extends HTMLElement {
     this.view = null;
     this.tracker = "";
     this.nearRadius = 5;
+    if (id === "nearby") restore(this, true);
     this.location = null;
     clearTimeout(this.locationExpiry);
   }
@@ -391,11 +450,14 @@ class CrimeCard extends HTMLElement {
           : this.mode === "wolf"
             ? wolfControls(this.data.wolf)
             : this.mode === "suburb"
-              ? '<small>Unverified reports grouped by nearest indexed place within 2 km · <b id="suburbCount"></b></small>'
+              ? '<small>Unverified reports grouped by nearest indexed place within 2 km · <b id="suburbCount"></b></small><div id="suburbCompare"></div>'
               : `${timeline(this, this.rows)}<div class="tools">${Object.entries(
                   {
                     markers: "Reports",
                     heat: "Heatmap",
+                    labels: "Place labels",
+                    urban: "Urban areas",
+                    roads: "Roads",
                     radius: "Radius",
                     ...(this.nearby
                       ? {}
@@ -458,7 +520,7 @@ class CrimeCard extends HTMLElement {
     const { admin, settings: s, targets, feed } = this.data;
     if (!admin)
       return "<section>Only administrators can configure Crime Watch ZA.</section>";
-    return `<form id="settings">${onlineSettings(this.data)}${contextSettings(this.data)}<div class="split"><section><h3>Notifications</h3>
+    return `<form id="settings">${onlineSettings(this.data)}${monitoring(this)}${contextSettings(this.data)}<div class="split"><section><h3>Notifications</h3>
   ${toggle("alerts", "Send notifications", s.alerts)}
   ${select("companion", "Delivery target", Object.hasOwn(targets, s.companion) ? targets : { ...targets, [s.companion]: "Unavailable device" }, s.companion)}
   ${toggle("daily", "Daily summary", s.daily)}${toggle("weekly", "Weekly summary on Mondays", s.weekly)}
@@ -479,6 +541,7 @@ class CrimeCard extends HTMLElement {
   }
   render() {
     this.stopPlayback();
+    this.showDistrict = null;
     this.replay = null;
     this.pendingMap?.disconnect();
     this.pendingMap = null;
@@ -501,7 +564,7 @@ class CrimeCard extends HTMLElement {
     }
     const light =
       this.config.theme === "light" ||
-      (this.config.theme === "auto" && !this.h?.themes?.darkMode);
+      (this.config.theme === "auto" && this.h?.themes?.darkMode === false);
     let content = "",
       rows = [];
     if (d) {
@@ -558,11 +621,13 @@ class CrimeCard extends HTMLElement {
    ${quick}<output role="status"></output><nav>${tabs.map((t, i) => btn("tab:" + i, t, tabIcons[i], this.tab === i ? "chosen" : "")).join("")}</nav>
    ${
      this.tab < 4 && !district
-       ? `<div class="filters">${watch}
+       ? `<div class="tools">${btn("filters", this.fold ? "Show filters" : "Hide filters")}${this.config.compact ? "" : toggle("keepFilters", "Remember filters on this browser", this.keepFilters)}${this.storageError ? "<small>Browser storage unavailable</small>" : ""}</div>
+       ${this.fold ? `<small>${esc(this.active?.name || (this.nearby ? "Near me" : "All reports"))} · ${this.days} d · ${esc(d.categories[this.cat] || "All categories")} · ${esc(this.level)} · ${esc(this.source)}</small>` : ""}<div class="filters ${this.fold ? "folded" : ""}">${watch}
    ${select("days", "Period", range, this.days)}${select("cat", "Category", { all: "All categories", ...d.categories }, this.cat)}${select("level", "Severity", { all: "All levels", ...pairs(d.levels), ...(d.online?.["FORGE Map"] ? { Unrated: "Unrated" } : {}) }, this.level)}</div>
    <div class="notice">${icon("CircleAlert", 16)}<span>${Object.keys(d.online || {}).length ? "" : status === "Local only" ? "Local reports only. " : status === "Available" ? "Local and watch reports. " : "Watch feed " + status.toLowerCase() + ". Showing saved reports. "}Unverified · no live police feed.</span><span>${d.metrics.updated ? "Updated " : ""}${stamp(d.metrics.updated)} · SAST</span></div>`
        : ""
    }
+   ${this.tab === 0 ? feedHealth(this) : ""}
    ${this.tab < 4 && !district && !this.location?.paused ? confidence(this, rows) + coverage(this, all, rows) + contextButtons(this) : ""}
    ${
      this.area === "parklands" && this.tab < 4 && !district
@@ -578,7 +643,7 @@ class CrimeCard extends HTMLElement {
        : ""
    }
    ${this.nearby ? (district ? watch : "") + locationControls(this) : district && this.mode !== "wolf" ? watch : ""}
-   ${this.location?.paused ? "" : [() => this.overview(rows), () => this.mapPanel(true), () => `<section>${title("Incidents · " + rows.length)}<small>Unverified · ${this.area === "parklands" ? "distance from centre" : this.nearby ? "distance from phone" : "distance from home"}</small>${this.list(rows, this.limit)}${rows.length > this.limit ? btn("more", "Show more") : ""}</section>`, () => statistics(this, rows, all), () => this.watches(), () => this.settings()][this.tab]()}
+   ${this.location?.paused ? "" : [() => this.overview(rows), () => this.mapPanel(true), () => `${combined(this, rows)}<section>${title("Incidents · " + rows.length)}<small>Unverified · ${this.area === "parklands" ? "distance from centre" : this.nearby ? "distance from phone" : "distance from home"}</small>${this.list(rows, this.limit)}${rows.length > this.limit ? btn("more", "Show more") : ""}</section>`, () => statistics(this, rows, all), () => this.watches(), () => this.settings()][this.tab]()}
    <dialog></dialog>`;
       if (this.config.compact && !this.expanded)
         content = `<header><div class="brand">${logo}<h3>Crime Watch ZA</h3></div>${btn("expand", "Open", "Expand", "only")}</header>${quick}<output role="status"></output>${activity(this)}<small>${esc(status)} · Unverified · ${this.days} d</small>${this.list(rows, 2)}<dialog></dialog>`;
@@ -586,7 +651,7 @@ class CrimeCard extends HTMLElement {
         content = btn("expand", "Collapse", "Shrink") + content;
     } else
       content = `<section>${esc(this.error || "Loading Crime Watch ZA…")} ${btn("retry", "Retry", "RefreshCw")}</section>`;
-    this.root.innerHTML = `<style>${LEAF_CSS}${css}</style><ha-card class="${this.config.compact && !this.expanded ? "compact" : ""} ${light ? "light" : ""} ${this.full ? "full" : ""}"><main>${content}</main></ha-card>`;
+    this.root.innerHTML = `<style>${LEAF_CSS}${css}</style><ha-card class="${this.config.compact && !this.expanded ? "compact" : ""} ${light ? "light" : ""} ${Object.hasOwn(themes, this.config.theme) ? this.config.theme : "auto"} ${this.full ? "full" : ""}" style="${palette(this.config)}"><main>${content}</main></ha-card>`;
     localise(this.root, this.af);
     this.expiry =
       this.tab === 3
@@ -678,7 +743,7 @@ class CrimeCard extends HTMLElement {
   save(form) {
     const f = new FormData(form),
       p = Object.fromEntries(f);
-    for (const k of ["radius", "lat", "lon", "summary_hour"])
+    for (const k of ["radius", "gps_radius", "lat", "lon", "summary_hour"])
       if (f.has(k)) p[k] = Number(p[k]);
     for (const el of form.querySelectorAll("input[type=checkbox]"))
       p[el.name] = el.checked;
@@ -725,6 +790,27 @@ class CrimeCard extends HTMLElement {
     const home = this.data?.areas[0],
       r = this.data?.reports.find((i) => i.id === id);
     switch (a) {
+      case "comparePlaces":
+        this.comparing = !this.comparing;
+        this.showDistrict?.(this.districtIndex);
+        return;
+      case "filters":
+        this.fold = !this.fold;
+        if (this.keepFilters) persist(this);
+        break;
+      case "refresh":
+        if (this.data.admin) {
+          this.root.querySelector("output").textContent =
+            "Checking eligible feeds…";
+          return this.commit("refresh", {});
+        }
+        return;
+      case "radius":
+        if (!this.nearby || ![1, 5, 10, 25, 50].includes(+id)) return;
+        this.nearRadius = +id;
+        this.view = null;
+        if (this.rememberPhone) persist(this);
+        break;
       case "older":
         if (![7, 30, 90, 365].includes(Number(id))) return;
         this.days = Number(id);
@@ -886,6 +972,7 @@ class Editor extends HTMLElement {
             ? Number(value)
             : value,
       };
+      if (name === "theme") this.setConfig(this.config);
       this.dispatchEvent(
         new CustomEvent("config-changed", {
           detail: { config: this.config },
@@ -897,7 +984,7 @@ class Editor extends HTMLElement {
   }
   setConfig(c) {
     this.config = { ...CrimeCard.getStubConfig(), ...c };
-    this.shadowRoot.innerHTML = `<style>${css}</style><ha-card><main>${select("theme", "Colour theme", themes, this.config.theme)}${select("start", "Opening tab", pairs(tabs), this.config.start)}${select("days", "Report period", range, this.config.days)}${toggle("home", "Show home marker", this.config.home)}${toggle("one_tap", "One tap to report suspicious activity at the watch centre (sends alerts)", this.config.one_tap)}${toggle("compact", "Compact overview", this.config.compact)}${select("language", "Language", { auto: "Home Assistant", en: "English", af: "Afrikaans" }, this.config.language || "auto")}</main></ha-card>`;
+    this.shadowRoot.innerHTML = `<style>${css}</style><ha-card class="auto"><main>${select("theme", "Colour theme", themes, this.config.theme)}${palette(this.config, true)}${select("start", "Opening tab", pairs(tabs), this.config.start)}${select("days", "Report period", range, this.config.days)}${toggle("home", "Show home marker", this.config.home)}${toggle("one_tap", "One tap to report suspicious activity at the watch centre (sends alerts)", this.config.one_tap)}${toggle("compact", "Compact overview", this.config.compact)}${select("language", "Language", { auto: "Home Assistant", en: "English", af: "Afrikaans" }, this.config.language || "auto")}</main></ha-card>`;
     localise(this.shadowRoot, this.config.language === "af");
   }
 }

@@ -108,8 +108,8 @@ export function historyControls(card) {
     7200;
   const elapsed = Math.max(0, Math.floor((now() - end) / day));
   return `<div class="split">${select("quarter", "Calendar quarter", pairs(Object.keys(card.history.periods).sort().reverse()), card.quarter)}${select("series", "SAPS category", card.history.categories, card.series)}</div>
- <div class="split">${select("historyShade", "Historical shading", { counts: "Recorded counts", hotspots: "Hotspots by province" }, card.historyShade || "counts")}<small>Latest district quarter · ${latestQuarter} · ${elapsed} d since quarter end</small></div>
- ${card.historyShade === "hotspots" ? "<small>Pink · Highest 10% of reporting districts in each province by count, including positive ties. Grey · Missing data. Counts depend on population and reporting.</small>" : `<div class="legend">${["0", "1–9", "10–49", "50–99", "100+"].map((v, i) => `<span><i style="color:${palette[i]}"></i>${v}</span>`).join("")}<span><i style="color:#656d7a"></i>No data</span></div>`}
+ <div class="split">${select("historyShade", "Historical shading", { counts: "Recorded counts", burglary: "Residential burglary heatmap", hotspots: "Hotspots by province" }, card.historyShade || "counts")}<small>Latest district quarter · ${latestQuarter} · ${elapsed} d since quarter end</small></div>
+ ${card.historyShade === "burglary" ? "<small>Residential burglary counts · District polygons · Blue 0 · Yellow 1–9 · Gold 10–49 · Orange 50–99 · Red 100+ · Grey unavailable</small>" : card.historyShade === "hotspots" ? "<small>Pink · Highest 10% of reporting districts in each province by count, including positive ties. Grey · Missing data. Counts depend on population and reporting.</small>" : `<div class="legend">${["0", "1–9", "10–49", "50–99", "100+"].map((v, i) => `<span><i style="color:${palette[i]}"></i>${v}</span>`).join("")}<span><i style="color:#656d7a"></i>No data</span></div>`}
  <div id="district" aria-live="polite">Select a district</div>
  <small>Historical SAPS counts for entire police districts. Suburb search uses a place centre. Boundaries are approximate. Counts are not risk ratings.</small>
  <small>${card.historyNote} · <a href="https://github.com/afrith/crime-stats" target="_blank" rel="noopener">SAPS / Stats SA · Adrian Frith ↗</a></small>`;
@@ -178,6 +178,37 @@ function hotspots(geo, values) {
   );
 }
 
+function rolling(card, i, offset = 0) {
+  const { history, quarter, series } = card;
+  const k = +quarter.slice(0, 4) * 4 + Number(quarter.at(-1)) - 1 - offset;
+  let sum = 0;
+  for (let j = k - 3; j <= k; j++) {
+    const n =
+      history.periods[Math.floor(j / 4) + " Q" + ((j % 4) + 1)]?.[series]?.[i];
+    if (n == null) return null;
+    sum += n;
+  }
+  return sum;
+}
+function comparePlaces(card, i) {
+  const features = card.geo.features;
+  const other = card.compareDistrict;
+  const choices = (card.districtChoices ??= Object.fromEntries(
+    features
+      .map(({ properties: p }, j) => ["d" + j, p.name + " · " + p.province])
+      .sort((a, b) => a[1].localeCompare(b[1])),
+  ));
+  const j = Number(other?.slice(1));
+  const table = [i, ...(j !== i && features[j] ? [j] : [])]
+    .map(
+      (k) =>
+        `<p>${esc(features[k].properties.name)} · ${rolling(card, k, 4) ?? "—"} → ${rolling(card, k) ?? "—"}</p>`,
+    )
+    .join("");
+  if (!card.comparing)
+    return button("comparePlaces", "Compare police districts", "", "link");
+  return `${select("compareDistrict", "Compare police districts", { "": "Choose another district", ...choices }, other || "")}${button("comparePlaces", "Close comparison", "", "link")}<small>Previous → selected 12 months · Four complete quarters required · Counts only</small>${table}`;
+}
 function trend(card, i, province) {
   const { history, series, quarter, geo } = card;
   const index = Number(quarter.slice(0, 4)) * 4 + Number(quarter.at(-1)) - 1;
@@ -210,7 +241,10 @@ function trend(card, i, province) {
   }
   return `<div class="trend">${points.map(({ q, n }) => `<div title="${q} · ${n ?? "—"}"><span>${n ?? "—"}</span><i style="height:${n ? Math.max(2, Math.round((44 * n) / top)) : 0}px"></i><small>${q.slice(2)}</small></div>`).join("")}</div>
  <div class="source-info"><span>Quarter change · ${delta(points[7].n, points[6].n)}</span><span>Annual change · ${delta(points[7].n, points[3].n)}</span><span>Four quarters · ${recent ?? "—"} · ${delta(recent, previous)}</span></div>
- <small>Selected quarter · Districts reporting · ${esc(province)} · ${aggregate(true)} · ZA · ${aggregate(false)}</small>${seasonal(card, i)}`;
+ <small>Selected quarter · Districts reporting · ${esc(province)} · ${aggregate(true)} · ZA · ${aggregate(false)}</small><details><summary>Rolling 12 months</summary>${points
+   .slice(-5)
+   .map(({ q }, j) => `<small>${q} · ${rolling(card, i, 4 - j) ?? "—"}</small>`)
+   .join("")}</details>${seasonal(card, i)}${comparePlaces(card, i)}`;
 }
 
 export function districts(card, map) {
@@ -218,10 +252,27 @@ export function districts(card, map) {
   const { geo, history, quarter, series } = card;
   const values = history.periods[quarter][series];
   const colours =
-    card.historyShade === "hotspots" ? hotspots(geo, values) : values.map(band);
+    card.historyShade === "hotspots"
+      ? hotspots(geo, values)
+      : card.historyShade === "burglary"
+        ? values.map((n) =>
+            n == null
+              ? "#656d7a"
+              : n === 0
+                ? "#334b7b"
+                : n < 10
+                  ? "#fff599"
+                  : n < 50
+                    ? "#f7af42"
+                    : n < 100
+                      ? "#ec6426"
+                      : "#c01630",
+          )
+        : values.map(band);
   const layers = [];
   let selected;
-  const display = (i) => {
+  const display = (card.showDistrict = (i) => {
+    card.districtIndex = i;
     if (selected) selected.setStyle({ weight: 1, color: "#e5edf0" });
     const f = geo.features[i];
     const out = card.root.querySelector("#district");
@@ -239,7 +290,7 @@ export function districts(card, map) {
       ]?.[i];
     out.innerHTML = `<strong>${esc(f.properties.name)} · ${esc(f.properties.province)}</strong> &nbsp; ${quarter} · ${values[i] ?? "—"} <span>${prior == null ? "" : " · Prior year " + prior}</span>${trend(card, i, f.properties.province)}`;
     localise(out, card.af);
-  };
+  });
   geo.features.forEach((f, i) => {
     const polygons =
       f.geometry.type === "Polygon"
@@ -338,6 +389,18 @@ export async function suburbs(card, map, rows) {
       .addTo(map);
   }
   const note = card.root.querySelector("#suburbCount");
+  const comparison = card.root.querySelector("#suburbCompare");
+  if (comparison && buckets.size > 1)
+    comparison.innerHTML = `<details><summary>Compare suburbs</summary><small>Up to ten places by report count · Different coverage and populations</small>${[
+      ...buckets,
+    ]
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 10)
+      .map(
+        ([[name, province], n]) =>
+          `<p>${esc(name)} · ${esc(province)} · ${n}</p>`,
+      )
+      .join("")}</details>`;
   if (note) note.textContent = mapped + " / " + rows.length;
 }
 export function timeline(card, rows) {

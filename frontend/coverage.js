@@ -67,7 +67,15 @@ const coastal = [
   "West Beach",
 ];
 function scanNote(b) {
-  if (!b.scan?.page) return "<small>Crime feed history unavailable</small>";
+  if (!b.scans && !b.scan?.page)
+    return "<small>Crime feed history unavailable</small>";
+  if (b.scans)
+    return `<div class="scroll">${Object.entries(b.scans)
+      .map(
+        ([name, s]) =>
+          `<small>${esc(name)} history · ${esc(s.status || "Unavailable")} · ${Number(s.page || 0)} pages checked${s.failures ? " · Retry pending" : ""}${s.oldest ? " · Oldest publication checked " + stamp(s.oldest).slice(0, 10) : ""}</small>`,
+      )
+      .join("")}</div>`;
   const s = b.scan;
   return `<small>Accidents.co.za history · ${esc(s.status)} · ${Number(s.page)} pages checked${s.failures ? " · Retry pending" : ""}${s.oldest ? " · Oldest publication checked " + stamp(s.oldest).slice(0, 10) : ""}</small>`;
 }
@@ -250,4 +258,54 @@ export async function drawNews(card, map) {
   const out = card.root.querySelector("#mappedNews");
   if (out)
     out.textContent = `Places mapped nationwide · ${indexed.size} / ${buckets.size} · Choose All reports for the national view. Unresolved places remain in Overview.`;
+}
+
+export function feedHealth(card) {
+  const b = card.data.briefing;
+  if (!b) return "";
+  const feeds = Object.entries(b.feeds).filter(([k]) => k !== "alerts.live");
+  const working = feeds.filter(([, v]) => v.status === "Available");
+  const delayed = working.filter(
+    ([, v]) => !v.published || now() - v.published > 7 * day,
+  );
+  const eligible = b.eligible && b.eligible <= now();
+  return `<div class="scope-status"><strong>RSS · ${working.length}/${feeds.length} connected</strong><span class="${delayed.length ? "amber" : "mint"}">${delayed.length} older than 7 days or undated</span><small>Local coverage varies · ${esc(b.feeds["alerts.live"]?.status || "Unavailable")} · alerts.live</small>
+ ${card.data.admin ? (eligible ? button("refresh", "Refresh news", "RefreshCw", "link") : `<small>${b.eligible ? "Refresh available " + stamp(b.eligible) + " SAST" : "Automatic retries pending"}</small>`) : ""}</div>`;
+}
+export function combined(card, rows) {
+  const b = card.data.briefing;
+  if (!b) return "";
+  const area = card.active;
+  const news = [
+    ...(b.breakins || []).map((h) => ({
+      ...h,
+      topic: "Break-in mention",
+      latest: h.published,
+    })),
+    ...b.groups.filter(
+      (g) =>
+        g.topic !== "Housebreaking" &&
+        !g.sources.includes("alerts.live") &&
+        g.place,
+    ),
+  ];
+  const entries = news
+    .filter(
+      (h) =>
+        h.latest > now() - Math.min(30, card.days) * day &&
+        (!area || (h.centre && distance(area, h.centre)[0] <= area.radius)),
+    )
+    .map((h) => ({
+      time: h.latest,
+      html: `<div class="digest"><strong>${esc(h.topic)} · ${esc(h.place)}</strong><small>RSS · Latest publication ${stamp(h.latest)} · ${esc(h.sources.join(" + "))}</small></div>`,
+    }));
+  for (const r of rows.slice(0, 60))
+    entries.push({ time: r.time, html: card.row(r) });
+  return `<section><details><summary>Reports and news timeline</summary><small>SAST · Report occurrence or latest publication per news topic and place. RSS uses public centres and the selected period up to 30 days. Other filters apply to incidents only. Unverified.</small><div class="scroll">${
+    entries
+      .sort((a, b) => b.time - a.time)
+      .slice(0, 60)
+      .map((r) => r.html)
+      .join("") || "No matches for these filters"
+  }</div></details></section>`;
 }

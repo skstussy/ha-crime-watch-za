@@ -22,7 +22,7 @@ export function draw(card, el, rows, area, overview) {
   L.control
     .attribution({ prefix: false })
     .addAttribution(
-      '<a href="https://www.geonames.org/" target="_blank" rel="noopener">GeoNames</a> · Natural Earth',
+      '<a href="https://www.geonames.org/" target="_blank" rel="noopener">GeoNames</a> · Natural Earth · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>',
     )
     .addTo(map);
   const ring = L.circle(point(center), {
@@ -83,26 +83,32 @@ export function draw(card, el, rows, area, overview) {
   geography()
     .then(([places, geo]) => {
       if (card.map !== map) return;
+      const light = el.closest("ha-card").classList.contains("light");
       const render = L.canvas({ pane: "tilePane", padding: 0.25 });
       for (const [key, style] of Object.entries({
         admin: {
-          fillColor: "#192f45",
+          fillColor: light ? "#e8edf3" : "#192f45",
           fillOpacity: 1,
           color: "#4b657a",
           weight: 1,
         },
-        urban: { fillColor: "#223f54", fillOpacity: 0.95, stroke: false },
+        urban: {
+          fillColor: light ? "#cedbe5" : "#223f54",
+          fillOpacity: 0.95,
+          stroke: false,
+        },
         roads: { color: "#66839a", weight: 1.65, opacity: 0.62, fill: false },
       }))
-        L.geoJSON(geo[key], {
-          renderer: render,
-          interactive: false,
-          style,
-        }).addTo(base);
+        if (cfg[key] !== false)
+          L.geoJSON(geo[key], {
+            renderer: render,
+            interactive: false,
+            style,
+          }).addTo(base);
       function label() {
         if (card.map !== map || !map._mapPane) return;
         labels.clearLayers();
-        if (streets) return;
+        if (streets || !cfg.labels) return;
         const used = [],
           bounds = map.getBounds();
         for (const [name, , lat, lon, province] of places) {

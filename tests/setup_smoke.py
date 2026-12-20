@@ -199,16 +199,16 @@ async def run(path):
         "custom_components.crime_watch_za.briefing.download", side_effect=publications
     ) as http:
         context = await entry.runtime_data.change("settings", {"news": True})
-        assert len(context["briefing"]["feeds"]) == 21
+        assert len(context["briefing"]["feeds"]) == 26
         (hit,) = context["briefing"]["breakins"]
-        assert hit["place"] == "Parklands" and hit["residential"] and len(hit["sources"]) == 20
+        assert hit["place"] == "Parklands" and hit["residential"] and len(hit["sources"]) == 25
         assert "confidential" not in str(entry.runtime_data.state["news_window"])
         (group,) = context["briefing"]["groups"]
         assert group["place"] == "Parklands" and group["count"] == 1 and group["residential"]
         assert "confidential" not in str(context) and "briefing" not in entry.runtime_data.state
         assert context["reports"] == local["reports"] and context["metrics"] == local["metrics"]
         await entry.runtime_data.async_refresh()
-        assert http.await_count == 21 and len(pushes) == 1
+        assert http.await_count == 26 and len(pushes) == 1
         assert "briefing" not in await entry.runtime_data.change("settings", {"news": False})
         assert "news_window" not in entry.runtime_data.state
     # Exercise admin-only events with real Core service routing and duplicate suppression.
@@ -252,6 +252,29 @@ async def run(path):
         await hass.config_entries.flow.async_configure(flow["flow_id"], {"enable_sia": False})
         await hass.async_block_till_done()
         assert "wolf" not in entry.data and "wolf" not in entry.runtime_data.data
+    # Simulated tracker, completely outside Home. No card or real phone needed.
+    phone = "device_tracker.synthetic"
+    hass.states.async_set(
+        phone,
+        "not_home",
+        {"source_type": "gps", "latitude": -29.123456, "longitude": 27.123456, "gps_accuracy": 15},
+    )
+    gps = await entry.runtime_data.change("settings", {"gps_tracker": phone, "gps_alerts": True})
+    assert gps["automation"]["gps"] and gps["automation"]["near_count"] == 0
+    assert any(
+        s.state == "on" and "gps_available" in s.entity_id
+        for s in hass.states.async_all("binary_sensor")
+    )
+    await entry.runtime_data.change(
+        "report", dict(msg["payload"], time=int(time.time()) - 1, lat=-29.12, lon=27.12)
+    )
+    await hass.async_block_till_done()
+    assert len(pushes) == 2
+    assert "123456" not in str(entry.runtime_data.state)
+    hass.states.async_set(phone, "unavailable")
+    await entry.runtime_data.async_refresh()
+    assert entry.runtime_data.data["automation"]["near_count"] is None
+    assert len(pushes) == 2
     assert await hass.config_entries.async_unload(entry.entry_id)
     await hass.async_stop(force=True)
     print("Setup, sensors, device triggers, settings and unload passed")

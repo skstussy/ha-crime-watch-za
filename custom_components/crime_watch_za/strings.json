@@ -21,7 +21,12 @@
           "watch_url": "Authorised HTTPS watch feed URL",
           "network_url": "Community network feed",
           "news": "National news and regional alerts",
-          "security": "Private security events"
+          "security": "Private security events",
+          "gps_tracker": "Background GPS tracker",
+          "gps_radius": "GPS radius (km)",
+          "gps_alerts": "Send GPS proximity alerts",
+          "rss_url": "Authorised public RSS URL",
+          "aliases": "Alternate place names"
         },
         "data_description": {
           "import_feed": "Reads crime_watch_za.json in the configuration directory every five minutes. See the user manual for the format.",
@@ -31,8 +36,12 @@
           "forge": "Check the public JSON export every six hours. Approximate, potentially delayed news reports for display only.",
           "watch_url": "Optional public HTTPS JSON or GeoJSON file, checked every 15 minutes. Use only with permission. No credentials or queries. Display only.",
           "network_url": "Optional. Enter local for crime_watch_za_community.json or use an approved HTTPS address ending in /v1/reports.json. Display only.",
-          "news": "Hourly checks of 20 public RSS feeds and alerts.live. Personal non-commercial use only. See source list in the card settings. Local break-in mentions are retained for up to 30 days.",
-          "security": "Enable the record_signal action. Admin only. Disable to clear saved events."
+          "news": "Hourly checks of 25 public RSS feeds and alerts.live. Personal non-commercial use only. See source list in the card settings. Local break-in mentions are retained for up to 30 days.",
+          "security": "Enable the record_signal action. Admin only. Disable to clear saved events.",
+          "gps_tracker": "Off by default. Distance and count sensors are visible in HA. Only use a consenting tracker.",
+          "gps_alerts": "New local reports within 15 minutes only. Uses Home filters and quiet hours.",
+          "rss_url": "Requires news. Use only an approved HTTPS RSS feed without credentials or query.",
+          "aliases": "Example: Parklandsnoord=Parklands North. Separate entries with a semicolon."
         }
       },
       "reconfigure": {
@@ -76,7 +85,12 @@
           "watch_url": "Authorised HTTPS watch feed URL",
           "network_url": "Community network feed",
           "news": "National news and regional alerts",
-          "security": "Private security events"
+          "security": "Private security events",
+          "gps_tracker": "Background GPS tracker",
+          "gps_radius": "GPS radius (km)",
+          "gps_alerts": "Send GPS proximity alerts",
+          "rss_url": "Authorised public RSS URL",
+          "aliases": "Alternate place names"
         },
         "data_description": {
           "import_feed": "Reads crime_watch_za.json in the configuration directory every five minutes. See the user manual for the format.",
@@ -86,8 +100,12 @@
           "forge": "Check the public JSON export every six hours. Approximate, potentially delayed news reports for display only.",
           "watch_url": "Optional public HTTPS JSON or GeoJSON file, checked every 15 minutes. Use only with permission. No credentials or queries. Display only.",
           "network_url": "Optional. Enter local for crime_watch_za_community.json or use an approved HTTPS address ending in /v1/reports.json. Display only.",
-          "news": "Hourly checks of 20 public RSS feeds and alerts.live. Personal non-commercial use only. See source list in the card settings. Local break-in mentions are retained for up to 30 days.",
-          "security": "Enable the record_signal action. Admin only. Disable to clear saved events."
+          "news": "Hourly checks of 25 public RSS feeds and alerts.live. Personal non-commercial use only. See source list in the card settings. Local break-in mentions are retained for up to 30 days.",
+          "security": "Enable the record_signal action. Admin only. Disable to clear saved events.",
+          "gps_tracker": "Off by default. Distance and count sensors are visible in HA. Only use a consenting tracker.",
+          "gps_alerts": "New local reports within 15 minutes only. Uses Home filters and quiet hours.",
+          "rss_url": "Requires news. Use only an approved HTTPS RSS feed without credentials or query.",
+          "aliases": "Example: Parklandsnoord=Parklands North. Separate entries with a semicolon."
         }
       }
     }

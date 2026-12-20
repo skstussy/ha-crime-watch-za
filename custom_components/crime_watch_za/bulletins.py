@@ -22,7 +22,8 @@ BURGLARY = (
     r"(?:(?:parklands|residential|private|family) )?(?:house|home|flat|apartment|residence)|"
     r"(?:house|home|flat|apartment|residence) (?:was |has been )?broken into|"
     r"burglar(?:y|ies|s)?(?! bars?\b)|burgled|burglarised|burglarized|"
-    r"huisbrake|huisbraak|inbrake|inbraak|ingebreek|inbrekers?"
+    r"huisbrake|huisbraak|inbrake|inbraak|ingebreek|inbrekers?|woninginbrake|woninginbraak|"
+    r"huisinbrake|huisinbraak|huisbrekers?|burglaries at homes|breaking and entering"
 )
 BREAK = re.compile(rf"\b(?:{BURGLARY})\b")
 VEHICLE = re.compile(
@@ -32,7 +33,7 @@ VEHICLE = re.compile(
 EXCLUDE = re.compile(
     r"\b(?:no (?:reported )?(?:breakins?|burglaries|housebreakings?|burglary|housebreaking)|"
     r"(?:prevent|avoid|tips (?:for|to)|prevention of) (?:home |house |residential )?(?:breakins?|burglaries|housebreakings?|burglary|housebreaking)|"
-    r"crime statistics|burglary statistics|breakin prevention|geen inbrake|burglar alarms?|how to stop breakins|burglary prevention)\b"
+    r"crime statistics|burglary statistics|breakin prevention|geen (?:huisbrake|inbrake|huisbraak|inbraak)|wenke teen inbrake|inbraakvoorkoming|burglar alarms?|how to stop breakins|burglary prevention)\b"
 )
 MONTHS = (
     "january february march april may june july august september october november december".split()

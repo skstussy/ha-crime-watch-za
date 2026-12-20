@@ -26,6 +26,13 @@ places = [
 # Public suburb centre from https://en.wikipedia.org/wiki/Parklands,_Western_Cape
 if not any(p[:2] == ["Parklands", "Western Cape"] for p in places):
     places.append(["Parklands", "Western Cape", -33.8144, 18.5025, False])
+# © OpenStreetMap contributors, ODbL. Nodes 262710078 and 9172273622.
+for point in [
+    ["Meyersdal", "Gauteng", -26.2942, 28.0975, False],
+    ["Sunningdale", "Western Cape", -33.8095, 18.4888, False],
+]:
+    if not any(p[:2] == point[:2] for p in places):
+        places.append(point)
 assert len(provinces) == 9
 Path("custom_components/crime_watch_za/www/places.json").write_text(
     json.dumps(places, ensure_ascii=False, separators=(",", ":")), encoding="utf-8"

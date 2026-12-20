@@ -1,4 +1,4 @@
-import { esc, now, select, stamp } from "./ui.js";
+import { button, toggle, esc, now, select, stamp } from "./ui.js";
 
 const radii = Object.fromEntries(
   Array.from({ length: 100 }, (_, i) => [i + 1, i + 1 + " km"]),
@@ -91,11 +91,16 @@ export function locationControls(card) {
     : "Tracker updated · " +
       stamp(area.updated) +
       " SAST · " +
-      precision(area.accuracy);
+      precision(area.accuracy) +
+      " · " +
+      Math.max(0, Math.floor((now() - area.updated) / 60)) +
+      " min ago";
   return `<section class="nearby">
     <div class="split">${select("tracker", "Your phone", choices, card.tracker)}${select("nearRadius", "Nearby radius", radii, card.nearRadius)}</div>
     ${card.tracker ? `<small class="tracker-id">${esc(card.tracker)}</small>` : ""}
     <div role="status" class="${area.paused ? "amber" : "mint"}">${status}</div>
-    <small>Session only · No GPS alerts or online street tiles · Switch watches to stop</small>
+    <div class="tools">${[1, 5, 10, 25, 50].map((n) => button("radius:" + n, n + " km", "", n === card.nearRadius ? "chosen" : "")).join("")}</div>
+    ${card.config.compact ? "" : toggle("rememberPhone", "Remember phone and radius on this browser", card.rememberPhone) + (card.rememberPhone ? toggle("autoNear", "Open in Near me", card.autoNear) : "")}
+    <small>${card.rememberPhone ? "No coordinates saved" : "Session only"} · Offline map · Background alerts are configured separately</small>
     </section>`;
 }

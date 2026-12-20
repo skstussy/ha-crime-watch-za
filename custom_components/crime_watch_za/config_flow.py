@@ -8,6 +8,7 @@ from homeassistant import config_entries
 from homeassistant.core import callback
 from homeassistant.helpers import selector
 
+from .locality import aliases
 from .model import DEFAULTS, DOMAIN
 from .online import FEED_PATTERN, NETWORK_PATTERN
 
@@ -28,7 +29,25 @@ def destinations(hass):
     }
 
 
+def validate_aliases(value):
+    try:
+        aliases(value)
+    except ValueError as exc:
+        raise vol.Invalid("Use alias=place") from exc
+    return value
+
+
 def form(hass, options):
+    gps = {
+        "none": "Disabled",
+        **{
+            s.entity_id: s.entity_id
+            for s in hass.states.async_all("device_tracker")
+            if s.attributes.get("source_type") == "gps"
+        },
+    }
+    current = options.get("gps_tracker", "none")
+    gps.setdefault(current, current)
     values = {**DEFAULTS, **options}
     choices = destinations(hass)
     choices.setdefault(values["companion"], "Unavailable device")
@@ -43,13 +62,19 @@ def form(hass, options):
     feeds.setdefault(values["feed_entity"], values["feed_entity"])
     return vol.Schema(
         {
-            (vol.Optional if key in ("watch_url", "network_url") else vol.Required)(
-                key, default=value
-            ): (
+            (
+                vol.Optional
+                if key in ("watch_url", "network_url", "rss_url", "aliases")
+                else vol.Required
+            )(key, default=value): (
                 vol.All(str, vol.Match(NETWORK_PATTERN), vol.Length(max=512))
                 if key == "network_url"
                 else vol.All(str, vol.Match(FEED_PATTERN), vol.Length(max=512))
-                if key == "watch_url"
+                if key in ("watch_url", "rss_url")
+                else validate_aliases
+                if key == "aliases"
+                else vol.In(gps)
+                if key == "gps_tracker"
                 else vol.In(feeds)
                 if key == "feed_entity"
                 else vol.All(
@@ -59,7 +84,7 @@ def form(hass, options):
                 else vol.In(choices)
                 if key == "companion"
                 else vol.All(vol.Coerce(int), vol.Range(min=1, max=100))
-                if key == "radius"
+                if key in ("radius", "gps_radius")
                 else vol.All(vol.Coerce(int), vol.Range(min=0, max=23))
                 if key == "summary_hour"
                 else bool

@@ -85,6 +85,31 @@ with sync_playwright() as pw:
         page.locator('[data-a="' + a + '"]').first.click(timeout=3000)
 
     snap("overview")
+    card = page.locator("crime-watch-za")
+    card.evaluate("""el=>{
+      el.style.setProperty('--primary-color','#cc1155')
+      el.style.setProperty('--ha-card-background','#ffffff')
+      el.style.setProperty('--ha-card-border-radius','23px')
+      el.hass={...el.h,themes:{darkMode:false}}
+    }""")
+    assert (
+        page.locator("ha-card.auto.light").evaluate("el=>getComputedStyle(el).borderRadius")
+        == "23px"
+    )
+    assert (
+        page.locator("ha-card.auto.light").evaluate("el=>getComputedStyle(el).backgroundColor")
+        == "rgb(255, 255, 255)"
+    )
+    assert (
+        page.locator("header .primary").evaluate("el=>getComputedStyle(el).backgroundColor")
+        == "rgb(204, 17, 85)"
+    )
+    snap("native")
+    card.evaluate("""el=>{el.removeAttribute("style");el.hass={...el.h,themes:{darkMode:true}}}""")
+    assert not page.locator("ha-card.light").count()
+    click("filters")
+    assert page.locator(".filters").is_hidden()
+    click("filters")
     # Simulate an HA dashboard rendering the card before revealing the view.
     card = page.locator("crime-watch-za")
     card.evaluate("el => el.style.display = 'none'")
@@ -315,6 +340,15 @@ with sync_playwright() as pw:
     assert "1 · Possible residential" in panel.inner_text()
     assert "Occurrence date unknown" in panel.inner_text() and "3 pages" in panel.inner_text()
     snap("breakins")
+    page.evaluate(
+        "()=>{testData.briefing.eligible=1;document.querySelector('crime-watch-za').render()}"
+    )
+    click("refresh")
+    assert page.evaluate("last.op") == "refresh"
+    click("tab:2")
+    page.get_by_text("Reports and news timeline").click()
+    assert "RSS · Latest publication" in page.locator("main").inner_text()
+    click("tab:0")
     page.set_viewport_size({"width": 390, "height": 850})
     assert page.evaluate("document.body.scrollWidth <= innerWidth")
     area.select_option("nearby")
@@ -438,6 +472,13 @@ with sync_playwright() as pw:
     page.locator(".history-breakdown summary").click()
     assert page.locator(".seasons div").count() == 4
     snap("districts")
+    click("comparePlaces")
+    page.locator("[name=compareDistrict]").select_option("d1")
+    assert "Four complete quarters" in page.locator("#district").inner_text()
+    click("comparePlaces")
+    page.locator("[name=historyShade]").select_option("burglary")
+    assert page.locator("[name=series]").input_value() == "21"
+    assert "Residential burglary counts" in page.locator(".mapbox").inner_text()
     page.locator("[name=historyShade]").select_option("hotspots")
     check_map()
     page.locator("#district > strong").wait_for(timeout=6000)
@@ -491,7 +532,8 @@ with sync_playwright() as pw:
     assert "2024 Q1" in page.locator("#district").inner_text()
     page.locator("[name=mode]").select_option("reports")
     page.locator("[name=area]").select_option("home")
-    page.locator(".marker").first.click(timeout=2500)
+    check_map()
+    page.locator(".marker").first.click(timeout=7000)
     page.locator("dialog[open]").wait_for(timeout=2500)
     click("close")
     page.locator("#map").click(position={"x": 140, "y": 115})
@@ -515,6 +557,8 @@ with sync_playwright() as pw:
     click("close")
     click("tab:3")
     page.set_viewport_size({"width": 768, "height": 880})
+    assert page.locator(".burglary .bar").count() == 9
+    assert "5124 → 4722" in page.locator(".burglary").inner_text()
     snap("statistics")
     page.locator("[name=compare]").select_option("jan")
     assert "January" in page.locator(".saps").inner_text()
@@ -567,5 +611,33 @@ with sync_playwright() as pw:
     }""")
     page.locator("crime-watch-za-editor select[name=theme]").select_option("light")
     assert page.evaluate("saved.theme") == "light"
+    page.locator("crime-watch-za-editor select[name=theme]").select_option("custom")
+    assert page.locator("crime-watch-za-editor input[type=color]").count() == 4
+    card.evaluate("el=>el.setConfig({theme:'custom',colour_bg:'#aabbcc'})")
+    assert (
+        card.locator("ha-card").evaluate("el=>getComputedStyle(el).backgroundColor")
+        == "rgb(170, 187, 204)"
+    )
+    card.evaluate("el=>{el.setConfig({theme:'oled'});el.hass={...el.h,user:{id:'demo'}}}")
+    assert (
+        card.locator("ha-card").evaluate("el=>getComputedStyle(el).backgroundColor")
+        == "rgb(0, 0, 0)"
+    )
+    assert page.evaluate("localStorage.length") == 0
+    area.select_option("nearby")
+    tracker.select_option("device_tracker.test")
+    click("radius:25")
+    page.locator("[name=rememberPhone]").check()
+    page.locator("[name=autoNear]").check()
+    page.locator("[name=keepFilters]").check()
+    card.locator("[name=days]").select_option("30")
+    saved = page.evaluate("JSON.stringify(localStorage)")
+    assert "device_tracker.test" in saved and "latitude" not in saved and "-33." not in saved
+    card.evaluate("el=>{el.hass={...el.h,connection:{}}}")
+    assert radius.input_value() == "25" and tracker.input_value() == "device_tracker.test"
+    assert card.locator("[name=days]").input_value() == "30"
+    page.locator("[name=rememberPhone]").uncheck()
+    page.locator("[name=keepFilters]").uncheck()
+    assert page.evaluate("localStorage.length") == 0
     assert not errors, errors
     browser.close()

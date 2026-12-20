@@ -19,15 +19,16 @@ async def benchmark(now):
         provider.refresh(True, None, now),
     )
     # Advance only the page schedule while keeping the publication cutoff fixed.
-    for _ in range(MAX_PAGES - 1):
-        scan = context["briefing"]["scan"]
-        if scan.get("status") != "Scanning" or scan.get("failures"):
-            break
-        await asyncio.sleep(1)
-        window = provider.memory["news_window"]
-        scan, incoming = await read_history_page(scan, now)
-        window["rows"] = update_window(window["rows"], incoming, now)
-        context["briefing"].update(scan=scan, breakins=display(window["rows"]))
+    for source, scan in context["briefing"]["scans"].items():
+        for _ in range(MAX_PAGES - 1):
+            if scan.get("status") != "Scanning" or scan.get("failures"):
+                break
+            await asyncio.sleep(1)
+            window = provider.memory["news_window"]
+            scan, incoming = await read_history_page(scan, now, source)
+            window["rows"] = update_window(window["rows"], incoming, now)
+            context["briefing"]["scans"][source] = scan
+            context["briefing"]["breakins"] = display(window["rows"])
     data = dict(reports=[], feed={}, sensor={}, metrics={})
     add_online(data, state, now)
     forge = data["online"][FORGE]
@@ -70,11 +71,11 @@ async def benchmark(now):
         parklands_title_or_description_items=sum(
             s.get("parklands_items", 0) for s in sources.values()
         )
-        + digest["scan"].get("parklands_items", 0),
+        + sum(scan.get("parklands_items", 0) for scan in digest["scans"].values()),
         parklands_mentions=sum(g["count"] for g in local),
         parklands_break_in_mentions=len(nearby_news),
         named_break_in_mentions=len(hits),
-        archive=digest["scan"],
+        archive=digest["scans"],
         explicit_days=sum(bool(h["reported_day"]) for h in hits),
         monte_vista_mentions=sum(h["place"] == "Monte Vista" for h in hits),
         meyersdal_mentions=sum(h["place"] == "Meyersdal" for h in hits),

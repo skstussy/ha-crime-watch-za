@@ -1,6 +1,36 @@
 // Only translate rendered labels. Option values, identifiers and submitted codes stay stable.
 const af = Object.fromEntries(
   `Overview|Oorsig
+Home Assistant · Native|Home Assistant · Eie tema
+Midnight black · OLED|Middernagswart · OLED
+Custom colours|Pasgemaakte kleure
+Background|Agtergrond
+Panels|Panele
+Text|Teks
+Accent|Aksent
+Hide filters|Versteek filters
+Show filters|Wys filters
+Remember filters on this browser|Onthou filters in dié blaaier
+Remember phone and radius on this browser|Onthou foon en radius in dié blaaier
+Open in Near me|Maak Naby my oop
+GPS tracker|GPS-toestel
+Background GPS monitoring|GPS-monitering in die agtergrond
+Send proximity alerts|Stuur nabyheidswaarskuwings
+Authorised public RSS URL|Goedgekeurde openbare RSS-adres
+Alternate place names|Alternatiewe plekname
+Reports and news timeline|Tydlyn van verslae en nuus
+Refresh news|Verfris nuus
+Compare police districts|Vergelyk polisiedistrikte
+Compare suburbs|Vergelyk voorstede
+Choose another district|Kies ’n ander distrik
+Close comparison|Sluit vergelyking
+Rolling 12 months|Afgelope 12 maande
+Residential burglary heatmap|Hittekaart van huisbrake
+Residential burglaries · SAPS|Huisbrake · SAPD
+Place labels|Plekname
+Roads|Paaie
+Urban areas|Stedelike gebiede
+Home robbery|Huisroof
 News by place|Nuus volgens plek
 News topic|Nuusonderwerp
 All topics|Alle onderwerpe
