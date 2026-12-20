@@ -51,7 +51,7 @@ def test_summary_privacy_and_time_window():
     )
     meta = {}
     rows = news.news(data, T, "Table Talk", meta)
-    assert meta == dict(items=1, published=T - 28 * DAY)
+    assert meta == dict(items=1, published=T - 28 * DAY, parklands_items=1)
     cache = {"Table Talk": {"rows": rows, "next": T + 3600, "checked": T, "meta": meta}}
     out = news.summarise(cache, T)
     assert out["groups"][0]["residential"] and out["groups"][0]["place"] == "Parklands"
@@ -118,7 +118,10 @@ def test_provider_outage(monkeypatch):
         result = await app.refresh(True, None, T)
         assert set(result) == {"briefing"}
         sources = result["briefing"]["feeds"]
-        assert len(sources) == 10 and sum(f["status"] == "Available" for f in sources.values()) == 1
+        assert (
+            len(sources) == len(news.RSS) + 1
+            and sum(f["status"] == "Available" for f in sources.values()) == 1
+        )
         assert result["briefing"]["groups"][0]["place"] == "Parklands"
 
     asyncio.run(run())

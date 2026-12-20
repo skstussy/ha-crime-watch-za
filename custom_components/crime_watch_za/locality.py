@@ -9,7 +9,7 @@ from pathlib import Path
 PLACES = {
     "Eastern Cape": ("Gqeberha|Port Elizabeth", "East London", "Mthatha"),
     "Free State": ("Bloemfontein", "Welkom"),
-    "Gauteng": ("Johannesburg|Joburg|Jo burg", "Pretoria", "Sandton", "Soweto"),
+    "Gauteng": ("Johannesburg|Joburg|Jo burg", "Pretoria", "Sandton", "Soweto", "Meyersdal"),
     "KwaZulu-Natal": ("Durban", "Pietermaritzburg"),
     "Limpopo": ("Polokwane", "Tzaneen"),
     "Mpumalanga": ("Mbombela|Nelspruit", "Emalahleni|Witbank"),
@@ -23,6 +23,7 @@ PLACES = {
         "Bellville",
         "Khayelitsha",
         "Milnerton",
+        "Monte Vista",
         "Parklands North|Parklands Noord",
         "Parklands",
         "Table View|Tableview",
@@ -127,14 +128,20 @@ def locate(text, source=""):
     area = regions.pop()
     places = {n for _, n in names}
     if area == "Western Cape" and places & COAST:
-        if re.search(r"\b(?:nairobi|kenya|australia|adelaide|parklands hospital)\b", text):
+        if re.search(
+            r"\b(?:nairobi|kenya|australia|adelaide|parklands hospital|parklands college|parklands estate|zimbabwe|zambia|kitwe|canada|united states|parklands school)\b",
+            text,
+        ):
             return "Unspecified", None
         if places & {"Sunningdale", "West Beach"} and not (
-            source in {"Table Talk", "Cape Town ETC", "TygerBurger"}
+            source
+            in {"Table Talk", "Cape Town ETC", "TygerBurger", "Cape Town News", "IOL Western Cape"}
             or places - {"Sunningdale", "West Beach"}
             or REGION_PATTERNS[area].search(text)
         ):
             return "Unspecified", None
+        places.discard("Cape Town")
+    if area == "Western Cape" and "Monte Vista" in places:
         places.discard("Cape Town")
     return area, next(iter(places)) if len(places) == 1 else None
 
@@ -143,10 +150,10 @@ def residential(text):
     """A possible residential reference requires explicit wording."""
     return bool(
         re.search(
-            r"\b(?:housebreakings?|house breaking|huisbraak|huisbrake|residential|woning|huis|wonings|houses?|homes?)\b",
+            r"\b(?:housebreakings?|house breaking|huisbraak|huisbrake|residential|woning|huis|wonings|houses?|homes?|residence|woonhuis|flat|apartment)\b",
             text,
         )
     ) and not re.search(
-        r"\b(?:business|commercial|winkel|besigheid|shop|office|warehouse|factory|school|vehicle|car|non residential)\b",
+        r"\b(?:business|commercial|winkel|besigheid|shop|office|warehouse|factory|school|vehicle|car|non residential|garage|burglar bars)\b",
         text,
     )

@@ -124,7 +124,7 @@ class CrimeCoordinator(DataUpdateCoordinator):
             state.pop("signals", None)
         _, context = await asyncio.gather(
             update_online(state, settings, now, self.hass.config.path(LOCAL_NAME)),
-            self.briefing.refresh(settings["news"], self.entry.data.get("wolf"), now),
+            self.briefing.refresh(settings["news"], self.entry.data.get("wolf"), now, state),
         )
         cache = state["feed"]
         if settings["import_feed"] and now - cache.get("attempt", 0) >= 300:

@@ -941,10 +941,22 @@ header .only {
 .benchmark {
   border-left: 3px solid var(--accent);
 }
+.bulletins small {
+  display: block;
+  margin-top: 5px;
+}
+.bulletins .scroll {
+  max-height: 260px;
+}
+.benchmark .scroll {
+  width: 100%;
+  max-height: 220px;
+}
 .benchmark details,
 .benchmark small {
   width: 100%;
 }
+.bulletins summary,
 .health summary,
 .dated summary,
 .benchmark summary,

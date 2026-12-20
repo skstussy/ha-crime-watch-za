@@ -1,0 +1,142 @@
+"""Bounded local index of public break-in mentions, independent of HA incident data."""
+
+import hashlib
+import json
+import re
+from datetime import date, datetime
+from functools import cache
+from pathlib import Path
+
+from .locality import locate, residential
+from .model import DAY, SAST
+
+CRIME = "Accidents.co.za Crime"
+MAX_PAGES = 18
+LIMIT = 500
+BURGLARY = (
+    r"housebreak(?:ings?|ers?)|house breaking|breakins?|break ins|"
+    r"break in (?:at|near|overnight|outside|in|reported|suspect|attempt|spree|wave|incident|response)|"
+    r"break in (?:parklands|table view) (?:home|house|apartment)|"
+    r"(?:residential|home|house) break in|"
+    r"(?:broke|broken|breaking|breaks?) into (?:a |the |their |his |her )?"
+    r"(?:(?:parklands|residential|private|family) )?(?:house|home|flat|apartment|residence)|"
+    r"(?:house|home|flat|apartment|residence) (?:was |has been )?broken into|"
+    r"burglar(?:y|ies|s)?(?! bars?\b)|burgled|burglarised|burglarized|"
+    r"huisbrake|huisbraak|inbrake|inbraak|ingebreek|inbrekers?"
+)
+BREAK = re.compile(rf"\b(?:{BURGLARY})\b")
+VEHICLE = re.compile(
+    r"\b(?:(?:vehicles?|cars?|motors?|motorvoertuig|voertuig|auto) (?:break ins?|breakins?|burglar(?:y|ies)|inbraak|inbrake)|"
+    r"(?:breakins?|break ins?|breaking into|broke into|inbraak) (?:from |at |in |by |into )?(?:a |the |[ns] )?(?:vehicles?|cars?|motors?|voertuig))\b"
+)
+EXCLUDE = re.compile(
+    r"\b(?:no (?:reported )?(?:breakins?|burglaries|housebreakings?|burglary|housebreaking)|"
+    r"(?:prevent|avoid|tips (?:for|to)|prevention of) (?:home |house |residential )?(?:breakins?|burglaries|housebreakings?|burglary|housebreaking)|"
+    r"crime statistics|burglary statistics|breakin prevention|geen inbrake|burglar alarms?|how to stop breakins|burglary prevention)\b"
+)
+MONTHS = (
+    "january february march april may june july august september october november december".split()
+)
+
+
+def is_break(text):
+    return bool(BREAK.search(text)) and not VEHICLE.search(text) and not EXCLUDE.search(text)
+
+
+def stated_day(source, summary, stamp, place):
+    """Only this publisher's explicitly labelled incident template has a known day."""
+    if source != CRIME or not place or not summary.startswith("incident report "):
+        return None
+    dates = re.findall(r"\bdate (\d{1,2}) ([a-z]+) (\d{4})\b", summary)
+    location = re.search(r"\blocation (.+?) date \d", summary)
+    if len(dates) != 1 or not location or locate(location[1], source)[1] != place:
+        return None
+    day, month, year = dates[0]
+    try:
+        value = date(int(year), MONTHS.index(month) + 1, int(day))
+    except ValueError:
+        return None
+    published = datetime.fromtimestamp(stamp, SAST).date()
+    return value.isoformat() if 0 <= (published - value).days < 30 else None
+
+
+def extract(source, title, summary, stamp):
+    """Resolve the combined headline and short RSS lead conservatively."""
+    text = title + " " + summary
+    if (
+        not is_break(text)
+        or re.search(
+            r"\b(?:parklands road|parklands drive|parklands avenue|parklands main road)\b", text
+        )
+        and not re.search(
+            r"\b(?:in|at|near) parklands(?: north)? (?:cape town|western cape)\b", text
+        )
+    ):
+        return None
+    area, place = locate(text, source)
+    if area == "Unspecified":
+        return None
+    # A police precinct in the lead frequently differs from the suburb in the title.
+    # Never split a headline that names two suburbs into two cases.
+    if not place and is_break(title):
+        region, candidate = locate(title, source)
+        if region == area and candidate in ("Parklands", "Parklands North"):
+            rest = re.sub(r"\btable ?view (?:saps|police|precinct)\b", "", summary)
+            area, place = locate(title + " " + rest, source)
+    if not place:
+        return None
+    key = hashlib.sha256(title.encode()).hexdigest()
+    return dict(
+        key=key,
+        place=place,
+        area=area,
+        published=stamp,
+        source=source,
+        residential=residential(text),
+        reported_day=stated_day(source, summary, stamp, place),
+    )
+
+
+@cache
+def centres():
+    """Keep ambiguous public place centres out of radius results."""
+    points = {}
+    for name, province, lat, lon, region in json.loads(
+        (Path(__file__).parent / "www/places.json").read_text(encoding="utf8")
+    ):
+        if not region:
+            points.setdefault((name, province), set()).add((lat, lon))
+    return {k: next(iter(v)) for k, v in points.items() if len(v) == 1}
+
+
+def update_window(previous, incoming, now):
+    """Store only classifications and an exact-title digest. No search terms or URLs."""
+    rows = {}
+    for item in [*previous, *incoming]:
+        if not now - 30 * DAY <= item["published"] <= now + 120:
+            continue
+        rows[item["key"], item["published"], item["source"]] = item
+    return sorted(rows.values(), key=lambda i: -i["published"])[:LIMIT]
+
+
+def display(rows):
+    """Merge syndication copies without sending hashes or reader locations to the card."""
+    grouped = {}
+    results = []
+    for item in rows:
+        k = (item["key"], item["place"], item["area"])
+        if k in grouped and grouped[k]["published"] - item["published"] < DAY:
+            row = grouped[k]
+            if item["source"] not in row["sources"]:
+                row["sources"].append(item["source"])
+            continue
+        row = {
+            key: item[key] for key in ("published", "area", "place", "residential", "reported_day")
+        }
+        point = centres().get((item["place"], item["area"]))
+        if point:
+            row["centre"] = dict(zip(("lat", "lon"), point, strict=True))
+        row["sources"] = [item["source"]]
+        grouped[k] = row
+        results.append(row)
+    return results

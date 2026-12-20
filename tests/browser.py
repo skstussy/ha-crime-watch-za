@@ -299,6 +299,41 @@ with sync_playwright() as pw:
     assert not page.locator(".marker").count()
     snap("mentions")
     page.locator("[name=mode]").select_option("reports")
+    click("tab:0")
+    page.evaluate("""()=> {
+        const b=testData.briefing
+        b.scan={page:3,status:"Scanning"}
+        const hit={area:"Western Cape",place:"Parklands",published:Math.floor(Date.now()/1000)-86400,residential:true,centre:{lat:-33.8144,lon:18.5025},sources:["Accidents.co.za Crime"]}
+        b.breakins=[hit,{...hit,place:"Table View",centre:{lat:-33.83,lon:18.50},residential:false},
+            {...hit,place:"Parklands North",centre:null,residential:false}]
+        b.groups=[]
+        setPhone({attrs:{latitude:-33.8144,longitude:18.5025}})
+        document.querySelector("crime-watch-za").render()
+    }""")
+    panel = page.locator(".benchmark")
+    assert "2 · Break-in mentions" in panel.inner_text()
+    assert "1 · Possible residential" in panel.inner_text()
+    assert "Occurrence date unknown" in panel.inner_text() and "3 pages" in panel.inner_text()
+    snap("breakins")
+    page.set_viewport_size({"width": 390, "height": 850})
+    assert page.evaluate("document.body.scrollWidth <= innerWidth")
+    area.select_option("nearby")
+    assert not page.locator(".bulletins").count()
+    tracker.select_option("device_tracker.test")
+    check_phone_centre()
+    section = page.locator(".bulletins")
+    assert "5 km of phone · 2" in section.inner_text()
+    assert "1 without centres" in section.inner_text()
+    radius.select_option("1")
+    assert "1 km of phone · 1" in section.inner_text() and "Table View" not in section.inner_text()
+    assert page.evaluate("document.body.scrollWidth <= innerWidth")
+    area.select_option("all")
+    assert "National break-in mentions · 3" in section.inner_text()
+    click("newsMap")
+    page.locator("#mappedNews").filter(has_text="2 / 3").wait_for(timeout=5000)
+    assert not page.locator(".marker").count()
+    page.set_viewport_size({"width": 1200, "height": 970})
+    page.locator("[name=mode]").select_option("reports")
     area.select_option("home")
     click("tab:1")
     page.locator("[name=mode]").select_option("wolf")

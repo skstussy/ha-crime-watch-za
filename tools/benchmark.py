@@ -5,17 +5,29 @@ import json
 import time
 from datetime import datetime, timedelta
 
-from custom_components.crime_watch_za.briefing import ALERTS, Briefing
+from custom_components.crime_watch_za.briefing import ALERTS, Briefing, read_history_page
+from custom_components.crime_watch_za.bulletins import MAX_PAGES, display, update_window
 from custom_components.crime_watch_za.model import DAY, SAST, distance
 from custom_components.crime_watch_za.online import FORGE, add_online, update_online
 
 
 async def benchmark(now):
     state = {}
+    provider = Briefing()
     _, context = await asyncio.gather(
         update_online(state, dict(forge=True, watch_url=""), now),
-        Briefing().refresh(True, None, now),
+        provider.refresh(True, None, now),
     )
+    # Advance only the page schedule while keeping the publication cutoff fixed.
+    for _ in range(MAX_PAGES - 1):
+        scan = context["briefing"]["scan"]
+        if scan.get("status") != "Scanning" or scan.get("failures"):
+            break
+        await asyncio.sleep(1)
+        window = provider.memory["news_window"]
+        scan, incoming = await read_history_page(scan, now)
+        window["rows"] = update_window(window["rows"], incoming, now)
+        context["briefing"].update(scan=scan, breakins=display(window["rows"]))
     data = dict(reports=[], feed={}, sensor={}, metrics={})
     add_online(data, state, now)
     forge = data["online"][FORGE]
@@ -26,6 +38,12 @@ async def benchmark(now):
     sources = digest["feeds"]
     groups = [g for g in digest["groups"] if ALERTS not in g["sources"]]
     local = [g for g in groups if g["place"] in ("Parklands", "Parklands North")]
+    hits = digest["breakins"]
+    nearby_news = [
+        h
+        for h in hits
+        if h["area"] == "Western Cape" and h["place"] in ("Parklands", "Parklands North")
+    ]
     parklands = {"lat": -33.8144, "lon": 18.5025}
     nearby = [
         r
@@ -43,21 +61,32 @@ async def benchmark(now):
             k: dict(status=v["status"], items=v.get("items"), matches=v["matches"])
             for k, v in sources.items()
         },
+        front_page_items=sum(v.get("items", 0) for v in sources.values()),
         available_rss=sum(
             name != ALERTS and v["status"] == "Available" for name, v in sources.items()
         ),
         topics_after_dedup=sum(g["count"] for g in groups),
         place_mentions=sum(g["count"] for g in groups if g["place"]),
+        parklands_title_or_description_items=sum(
+            s.get("parklands_items", 0) for s in sources.values()
+        )
+        + digest["scan"].get("parklands_items", 0),
         parklands_mentions=sum(g["count"] for g in local),
-        parklands_break_in_mentions=sum(g["count"] for g in local if g["topic"] == "Housebreaking"),
-        parklands_possible_residential=sum(g["count"] for g in local if g["residential"]),
+        parklands_break_in_mentions=len(nearby_news),
+        named_break_in_mentions=len(hits),
+        archive=digest["scan"],
+        explicit_days=sum(bool(h["reported_day"]) for h in hits),
+        monte_vista_mentions=sum(h["place"] == "Monte Vista" for h in hits),
+        meyersdal_mentions=sum(h["place"] == "Meyersdal" for h in hits),
+        table_view_mentions=sum(g["count"] for g in groups if g["place"] == "Table View"),
+        parklands_possible_residential=sum(h["residential"] for h in nearby_news),
         forge_status=forge["status"],
         timed=forge["count"],
         dated=len(dated),
         timed_last_30_days=sum(r["time"] > now - 30 * DAY for r in data["reports"]),
         dated_last_30_calendar_days=sum(r["date"] >= start for r in dated),
         provinces=len({r["province"] for r in data["reports"] + dated}),
-        note="Current snapshots only. Missing matches do not measure the true number of burglaries.",
+        note="RSS snapshots plus bounded crime feed history. Missing matches do not measure the true number of burglaries.",
     )
 
 

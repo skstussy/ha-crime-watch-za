@@ -1,4 +1,4 @@
-"""Optional in-memory context. Never create incidents from headlines, cities or scores."""
+"""Optional news and regional context. Never create incidents from headlines, cities or scores."""
 
 import asyncio
 import hashlib
@@ -11,11 +11,20 @@ from xml.etree import ElementTree as ET
 
 import aiohttp
 
+from .bulletins import CRIME, MAX_PAGES, display, extract, is_break, update_window
 from .locality import locate, residential
 from .model import DAY, check, number
 from .online import INVALID, PROVINCES, ProviderAccessError, download
 
+XML = ("application/rss+xml", "application/xml", "text/xml")
+PROVINCIAL = {
+    "IOL " + p: "https://iol.co.za/rss/iol/news/south-africa/" + p.lower().replace(" ", "-") + "/"
+    for p in sorted(PROVINCES)
+}
 RSS = {
+    CRIME: "https://www.accidents.co.za/category/crime/feed/",
+    "Cape Town News": "https://ctnews.co.za/category/crime-safety/feed/",
+    **PROVINCIAL,
     "IOL Crime & Courts": "https://iol.co.za/rss/iol/news/crime-and-courts/",
     "The Citizen": "https://www.citizen.co.za/news/south-africa/crime/feed/",
     "Gov.za": "https://www.gov.za/speeches-feed",
@@ -29,7 +38,6 @@ RSS = {
 ALERTS = "alerts.live"
 SIA = "Community Wolf"
 TOPICS = {
-    "Housebreaking": "housebreakings?|house breaking|breakins?|break ins? at|break ins|break in reported|break in in|(?:residential|home|house) break in|broke into (?:a |the )?(?:house|home)|burglar(?:y|ies|s)?|huisbrake|huisbraak|inbrake|inbraak|ingebreek",
     "Hijacking": "hijack(?:ed|ing|ings|ers?)?|kapings?|gekaap",
     "Vehicle theft": "stolen (?:car|vehicle)s?|vehicle theft|motordiefstal|voertuigdiefstal",
     "Armed robbery": "armed robber(?:y|ies)|gewapende roof|gewapende rooftog",
@@ -84,7 +92,7 @@ def latest_publication(items, now):
     return latest
 
 
-def news(body, now, source="", meta=None):
+def news(body, now, source="", meta=None, matches=None):
     """Keep topic, coarse region, publication time and transient hashed matching tokens."""
     check(len(body) <= 1024 * 1024)
     text = body.decode("utf-8-sig")
@@ -99,8 +107,16 @@ def news(body, now, source="", meta=None):
     for item in items:
         try:
             dt = parsedate_to_datetime(item.findtext("pubDate"))
-            check(dt.tzinfo is not None and now - 30 * DAY <= dt.timestamp() <= now + 120)
-            title = headline(item.findtext("title"))
+            check(dt.tzinfo is not None and 0 < dt.timestamp() <= now + 120)
+            if meta is not None and source == CRIME:
+                meta["oldest"] = min(meta.get("oldest", dt.timestamp()), int(dt.timestamp()))
+            check(now - 30 * DAY <= dt.timestamp())
+            raw = html.unescape(item.findtext("title") or "")
+            if meta is not None and re.search(
+                r"\bparklands\b", raw + " " + (item.findtext("description") or ""), re.I
+            ):
+                meta["parklands_items"] = meta.get("parklands_items", 0) + 1
+            title = headline(raw)
             check(title)
             summary = feed_summary(item)
             topic = next(
@@ -116,9 +132,17 @@ def news(body, now, source="", meta=None):
                     ),
                     None,
                 )
+            hit = None
+            if is_break(title + " " + summary):
+                topic = "Housebreaking"
+                hit = extract(source, title, summary, int(dt.timestamp()))
+                if matches is not None and hit:
+                    matches.append(hit)
             if topic:
                 # Use the lead to resolve the place, never as coordinates or an occurrence time.
                 area, place = locate(title + " " + summary, source)
+                if hit:
+                    area, place = hit["area"], hit["place"]
                 home = topic == "Housebreaking" and residential(title + " " + summary)
                 tokens = frozenset(
                     hashlib.sha256(t.encode()).digest() for t in title.split() if len(t) > 2
@@ -176,6 +200,7 @@ async def fetch(name, now, cache, wolf):
         return cache
     interval = DAY if name == SIA else 3600
     try:
+        hits = []
         etag = cache.get("etag")
         meta = dict(cache.get("meta", {}))
         if name == SIA:
@@ -193,26 +218,28 @@ async def fetch(name, now, cache, wolf):
             )
             rows = await asyncio.to_thread(alerts, body, now)
         else:
-            body, tag = await download(
-                RSS[name], etag, types=("application/rss+xml", "application/xml", "text/xml")
-            )
-            rows = (
-                cache["rows"]
-                if body is None
-                else await asyncio.to_thread(news, body, now, name, meta)
-            )
-        return dict(rows=rows, etag=tag, checked=now, next=now + interval, meta=meta)
+            body, tag = await download(RSS[name], etag, types=XML)
+            if body is None:
+                rows, hits = cache["rows"], cache.get("hits", [])
+            else:
+                meta = {}
+                rows = await asyncio.to_thread(news, body, now, name, meta, hits)
+        return dict(rows=rows, hits=hits, etag=tag, checked=now, next=now + interval, meta=meta)
     except ProviderAccessError as exc:
         return dict(next=now + DAY, failures=1, reason=str(exc), checked=cache.get("checked"))
     except FAILURES:
-        failures = min(5, cache.get("failures", 0) + 1)
-        stale = cache if name != SIA and now - (cache.get("checked") or 0) < DAY else {}
-        return {
-            **stale,
-            "checked": cache.get("checked"),
-            "failures": failures,
-            "next": now + min(DAY, interval * 2 ** (failures - 1)),
-        }
+        return unavailable(cache, name, now, interval)
+
+
+def unavailable(cache, name, now, interval):
+    failures = min(5, cache.get("failures", 0) + 1)
+    stale = cache if name != SIA and now - (cache.get("checked") or 0) < DAY else {}
+    return {
+        **stale,
+        "checked": cache.get("checked"),
+        "failures": failures,
+        "next": now + min(DAY, interval * 2 ** (failures - 1)),
+    }
 
 
 def summarise(cache, now):
@@ -274,19 +301,93 @@ def summarise(cache, now):
     }
 
 
+async def backfill(scan, now, first):
+    """One extra public RSS page per minute at most. Never block the latest page on history."""
+    if not first.get("checked") or first.get("failures"):
+        return scan, []
+    if not scan or now >= scan.get("restart", float("inf")):
+        return dict(page=1, status="Scanning", next=now + 60, started=now), []
+    if scan["status"] != "Scanning" or now < scan["next"] or first["checked"] == now:
+        return scan, []
+    return await read_history_page(scan, now)
+
+
+async def read_history_page(scan, now):
+    """Only numbered pages on the fixed crime category feed are eligible."""
+    check(1 <= scan["page"] < MAX_PAGES)
+    page = scan["page"] + 1
+    try:
+        body, _ = await download(RSS[CRIME], None, types=XML, params={"paged": page})
+        meta, matches = {}, []
+        await asyncio.to_thread(news, body, now, CRIME, meta, matches)
+        oldest = meta.get("oldest")
+        if not meta["items"]:
+            status = "End of feed"
+        elif oldest and oldest < now - 30 * DAY:
+            status = "Window reached"
+        elif not oldest or oldest >= scan.get("oldest", now + 121):
+            status = "Partial"
+        elif page >= MAX_PAGES:
+            status = "Page limit"
+        else:
+            status = "Scanning"
+        result = dict(
+            page=page,
+            status=status,
+            next=now + 60,
+            oldest=oldest,
+            parklands_items=scan.get("parklands_items", 0) + meta.get("parklands_items", 0),
+            started=scan["started"],
+        )
+        if status != "Scanning":
+            result["restart"] = now + 7 * DAY
+        return result, matches
+    except FAILURES:
+        failures = scan.get("failures", 0) + 1
+        if failures >= 3:
+            return {**scan, "failures": 0, "status": "Partial", "restart": now + DAY}, []
+        return {**scan, "failures": failures, "next": now + 3600 * failures}, []
+
+
 class Briefing:
     def __init__(self):
         self.cache = {}
+        self.memory = {}
 
-    async def refresh(self, enabled, wolf, now):
+    async def refresh(self, enabled, wolf, now, state=None):
+        if state is None:
+            state = self.memory
         names = [*RSS, ALERTS] if enabled else []
         if wolf:
             names.append(SIA)
-        values = await asyncio.gather(*(fetch(n, now, self.cache.get(n, {}), wolf) for n in names))
+        # Keep each publisher's concurrency bounded even when HA starts cold.
+        iol = asyncio.Semaphore(2)
+
+        async def read(name):
+            if name.startswith("IOL"):
+                try:
+                    async with asyncio.timeout(15), iol:
+                        return await fetch(name, now, self.cache.get(name, {}), wolf)
+                except TimeoutError:
+                    return unavailable(self.cache.get(name, {}), name, now, 3600)
+            return await fetch(name, now, self.cache.get(name, {}), wolf)
+
+        values = await asyncio.gather(*(read(n) for n in names))
         self.cache = dict(zip(names, values, strict=True))
         output = {}
         if enabled:
-            output["briefing"] = await asyncio.to_thread(summarise, self.cache, now)
+            digest = output["briefing"] = await asyncio.to_thread(summarise, self.cache, now)
+            previous = state.get("news_window", {})
+            scan, incoming = await backfill(previous.get("scan", {}), now, self.cache[CRIME])
+            for source in self.cache.values():
+                if source.get("checked") == now:
+                    incoming.extend(source.get("hits", []))
+            rows = update_window(previous.get("rows", []), incoming, now)
+            state["news_window"] = {"scan": scan, "rows": rows}
+            digest["breakins"] = await asyncio.to_thread(display, rows)
+            digest["scan"] = scan
+        else:
+            state.pop("news_window", None)
         if wolf:
             v = self.cache[SIA]
             output["wolf"] = dict(

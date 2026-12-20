@@ -1,6 +1,7 @@
 import {
   confidence,
   parklands,
+  breakins,
   dateControls,
   newsControls,
   contextButtons,
@@ -418,7 +419,7 @@ class CrimeCard extends HTMLElement {
       ? Math.min(...rows.map((r) => distance(this.origin, r)[0])).toFixed(1) +
         " km"
       : "—";
-    return `${activity(this)}${rows.length && this.active && !this.active.paused ? btn("historyHere", "Historical district statistics", "Map", "link") : ""}<div class="metrics">${[
+    return `${breakins(this)}${activity(this)}${rows.length && this.active && !this.active.paused ? btn("historyHere", "Historical district statistics", "Map", "link") : ""}<div class="metrics">${[
       ["Radio", "Reports", rows.length, "mint"],
       ["ShieldAlert", "High priority", count, "red"],
       [

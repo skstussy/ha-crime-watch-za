@@ -14,7 +14,15 @@
 
 These screenshots show the actual card in a browser test harness. **Synthetic test reports are excluded from the installation.**
 
-## New in 1.5.0
+## New in 1.6.0
+
+* **20 automated RSS feeds** include all nine IOL provincial sections, Accidents.co.za Crime and Cape Town News Crime & Safety. Your existing national news setting carries over.
+* **30-day break-in mentions** can survive feed rotation and Home Assistant restarts. The crime feed history check runs in the background. Turning off news clears the local index.
+* **Near me** compares public place centres with the phone radius on your device. The new panel shows publication times, named places and sources separately from located incidents. Choose **All reports** to include places without a centre.
+
+The [live coverage check](docs/sources.md#parklands-benchmark-in-160) found two named break-in stories outside Parklands and none in Parklands on 20 December 2026. Public feeds miss local cases. [How to check coverage](docs/guide.md#checking-local-coverage) · [Synthetic mobile example](docs/breakins.png)
+
+## Features introduced in 1.5.0
 
 * **Parklands break-in check** — Select **Watch → Parklands · 5 km**. Inspect explicit break-in mentions for Parklands and Parklands North, possible residential references, nearby suburbs and feed availability.
 * **Nine public RSS feeds** — The existing national news setting now includes IOL Crime & Courts, The Citizen, Gov.za, Table Talk, TygerBurger and Cape Town ETC. Enable it only for personal non-commercial use. No new account, subscription or messaging app is needed.
@@ -44,7 +52,7 @@ Fresh installations start with online sources disabled. Upgrades retain existing
 
 There is no hosted national inbox or connected Parklands operator in this release. The portal starts empty on loopback. Only an operator with permission can enable a partner feed. Community reports are unverified and display only. A blank map may indicate missing coverage.
 
-Install **crime-watch-za-v1.5.0.zip** in Home Assistant or update with HACS, restart Core and refresh the dashboard. The [separate operator ZIP](https://github.com/skstussy/ha-crime-watch-za/releases/download/v1.5.0/cwza-network-v1.5.0.zip) runs independently on a computer with Python 3.14. Keep it outside Home Assistant.
+Install **crime-watch-za-v1.6.0.zip** in Home Assistant or update with HACS, restart Core and refresh the dashboard. The [separate operator ZIP](https://github.com/skstussy/ha-crime-watch-za/releases/download/v1.6.0/cwza-network-v1.6.0.zip) runs independently on a computer with Python 3.14. Keep it outside Home Assistant.
 
 [Parklands pilot screenshot with synthetic test reports](docs/network.png) · [Portal screenshot with a synthetic test entry](docs/portal.png)
 
@@ -96,7 +104,7 @@ The map covers Eastern Cape, Free State, Gauteng, KwaZulu-Natal, Limpopo, Mpumal
 
 Use Home Assistant Core 2026.12 or later. Tested with 2026.12.2. Back up your configuration before upgrading.
 
-1. Download and extract [crime-watch-za-v1.5.0.zip](https://github.com/skstussy/ha-crime-watch-za/releases/download/v1.5.0/crime-watch-za-v1.5.0.zip) into your Home Assistant configuration directory. Check that the resulting path is `/config/custom_components/crime_watch_za/manifest.json`. The source ZIP is for development.
+1. Download and extract [crime-watch-za-v1.6.0.zip](https://github.com/skstussy/ha-crime-watch-za/releases/download/v1.6.0/crime-watch-za-v1.6.0.zip) into your Home Assistant configuration directory. Check that the resulting path is `/config/custom_components/crime_watch_za/manifest.json`. The source ZIP is for development.
 2. Restart Home Assistant. Under **Settings → Devices & services → Add integration**, search for **Crime Watch ZA**. Set your Home radius and notification preferences. Leave file import off unless you have an authorised file.
 3. Refresh the browser or Companion App. Edit a dashboard, choose **Add card → Crime Watch ZA**, then select a theme, starting tab, default period and home marker preference. A wide section or panel view gives the map more space.
 4. Open **My Watch Areas**. Check Home against the location configured in Home Assistant. Choose categories, severity and quiet hours. No manual resource entry is needed.

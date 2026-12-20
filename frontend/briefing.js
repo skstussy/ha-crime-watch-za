@@ -3,6 +3,26 @@ import { cellToBoundary, isValidCell, cellToLatLng } from "h3-js";
 import { esc, pairs, select, stamp, toggle, now, day } from "./ui.js";
 
 const links = {
+  "Accidents.co.za Crime": "https://www.accidents.co.za/category/crime/",
+  "Cape Town News": "https://ctnews.co.za/category/crime-safety/",
+  ...Object.fromEntries(
+    [
+      "Western Cape",
+      "Eastern Cape",
+      "Northern Cape",
+      "Limpopo",
+      "Free State",
+      "Gauteng",
+      "Mpumalanga",
+      "KwaZulu-Natal",
+      "North West",
+    ].map((p) => [
+      "IOL " + p,
+      "https://iol.co.za/news/south-africa/" +
+        p.toLowerCase().replaceAll(" ", "-") +
+        "/",
+    ]),
+  ),
   "IOL Crime & Courts": "https://iol.co.za/news/crime-and-courts/",
   "The Citizen": "https://www.citizen.co.za/news/south-africa/crime/",
   "Gov.za": "https://www.gov.za/rss-feeds",
@@ -30,8 +50,8 @@ export function contextSettings(data) {
   return `<section class="online">
  <h3>Regional monitoring</h3>
  ${toggle("news", "National news and regional alerts", data.settings.news)}
- <small>TimesLIVE · SAnews · IOL · IOL Crime &amp; Courts · The Citizen · Gov.za · Table Talk · TygerBurger · Cape Town ETC · <a href="https://alerts.live/" target="_blank" rel="noopener noreferrer">Data: alerts.live</a> · Hourly · Personal non-commercial use only</small>
- <small>Open Overview for topic counts or News by place for public area centres. No incident pins or notifications.</small>
+ <small>20 RSS feeds · Accidents.co.za Crime · Cape Town News · IOL (all nine provincial feeds) · TimesLIVE · SAnews · IOL · IOL Crime &amp; Courts · The Citizen · Gov.za · Table Talk · TygerBurger · Cape Town ETC · <a href="https://alerts.live/" target="_blank" rel="noopener noreferrer">Data: alerts.live</a> · Hourly · Personal non-commercial use only</small>
+ <small>Up to 30 days of named break-in mentions are retained locally. Turn off to clear. Public place centres only. No news alerts.</small>
  ${sources(data.briefing)}
  <h3>Community Wolf · ${credit}</h3>
  ${wolfNote(data.wolf)}
