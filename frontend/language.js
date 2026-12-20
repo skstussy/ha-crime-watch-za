@@ -1,6 +1,25 @@
 // Only translate rendered labels. Option values, identifiers and submitted codes stay stable.
 const af = Object.fromEntries(
   `Overview|Oorsig
+High contrast|Hoë kontras
+Dashboard views|Paneelaansigte
+Jump to setting|Spring na instelling
+Map|Kaart
+List|Lys
+Stats|Syfers
+Areas|Gebiede
+Reset filters|Stel filters terug
+Filters|Filters
+Report filters|Verslagfilters
+Back to watch|Terug na waggebied
+News mentions|Nuusverwysings
+Published within 30 days|Binne 30 dae gepubliseer
+Timed reports|Verslae met tyd
+Report details|Verslagbesonderhede
+Coverage and sources|Dekking en bronne
+Unverified reports only|Slegs onbevestigde verslae
+Archive details|Argiefbesonderhede
+Map options|Kaartopsies
 Guided setup|Begeleide opstelling
 Local news alerts|Plaaslike nuuswaarskuwings
 Break-in mentions|Inbraakverwysings

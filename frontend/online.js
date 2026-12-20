@@ -1,5 +1,5 @@
 import { age } from "./coverage.js";
-import { button, esc, now, pairs, select, stamp, toggle, day } from "./ui.js";
+import { button, esc, now, stamp, toggle, day } from "./ui.js";
 
 const reference =
   '<a href="https://forgemap.co.za/records" target="_blank" rel="noopener noreferrer">FORGE Map ↗</a>';
@@ -77,7 +77,7 @@ export function coverage(card, all, rows) {
     older &&
     [7, 30, 90, 365].find((n) => n > card.days && older.time > now() - n * day);
   return `<section class="coverage">
-    ${select("source", "Report source", { all: "All sources", ...pairs(card.sources) }, card.source)}
+    <strong>Coverage and sources</strong>
     <div>${summary(feeds, rows)}
     <small>Partial coverage · Missing reports do not mean an area is safe.</small>
     ${feeds["FORGE Map"] ? "<small>News reports are unclassified. Local break-ins may be missing.</small>" : ""}

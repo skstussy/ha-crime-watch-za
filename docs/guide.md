@@ -36,12 +36,12 @@ This single monitoring area is stored in Home Assistant and visible to authorise
 
 The [operator portal](network.md) works separately. It accepts invited reports for all nine provinces. In **Settings → Approved network feed** enter `local` for the private file option or the operator's public HTTPS URL ending in `/v1/reports.json`. Save. Leave the field empty to disable community imports. No automatic upload or report forwarding takes place. The portal requires a separate invitation.
 
-After a successful import choose **Report source → Community network**. Review counts by province, the latest time and the number of unavailable partner exports. Resident reports use approximate public place centres and are hidden for radii below 2 km. Partner entries use approximate coordinates with a 1 km uncertainty label. Review dates and local coverage before interpreting any result. Community snapshots remain separate from alerts and historical statistics.
+After a successful import choose **Filters → Report source → Community network**. Review counts by province, the latest time and the number of unavailable partner exports. Resident reports use approximate public place centres and are hidden for radii below 2 km. Partner entries use approximate coordinates with a 1 km uncertainty label. Review dates and local coverage before interpreting any result. Community snapshots remain separate from alerts and historical statistics.
 
 ## Automatic incident feeds
 
 1. As administrator open **Settings → Automatic incident feeds**. Enable **FORGE Map news reports** to check the public export every six hours. Optionally enter one [authorised watch URL](watch-feed.md) to check every 15 minutes. Save settings. Checks run on the HA host even when the browser is closed. Both are optional.
-2. Open **Overview → Watch → Near me** or a saved watch. Start with **All categories** and **All levels**. Select a report source. **Feed total** counts accepted records across that snapshot. FORGE shows timed and date-only records separately. **Matching filters** counts visible matches after combining sources, removing duplicates and applying the current filters. Local reports take precedence. Expand **FORGE Map by province** for unfiltered counts and latest occurrence times in all nine provinces.
+2. Open **Overview → Near me** or a saved watch. Start with **All categories** and **All levels**. Select a report source. **Feed total** counts accepted records across that snapshot. FORGE shows timed and date-only records separately. **Matching filters** counts visible matches after combining sources, removing duplicates and applying the current filters. Local reports take precedence. Expand **FORGE Map by province** for unfiltered counts and latest occurrence times in all nine provinces.
 3. Check **Latest in feed** before interpreting a blank map. **Show older matches** widens the period when an older report fits the other filters. **Historical district statistics** opens recorded residential burglary totals for the district at the selected watch centre. These are historical counts. A district may include several suburbs.
 4. Open a report for its source, occurrence, receipt time and location precision. FORGE only supplies a broad stream. Accepted items appear as **Other reported incidents** and **Unrated**. Selecting Housebreaking or a specific severity excludes them. A reported uncertainty greater than your watch radius also excludes the record. The approximate point and estimated time can still put an incident on the wrong side of a boundary.
 5. Clear the URL or disable the source and save to remove its snapshot. A failed update keeps the previous accepted snapshot marked **Unavailable**. Backoff increases up to a day. A successful check can still return old reports.
@@ -53,7 +53,7 @@ The provider sees the HA host's public IP address and HTTP request. The integrat
 ## Near me
 
 1. If you want to share location with Home Assistant, enable [Companion App location sharing](https://companion.home-assistant.io/docs/core/location/) on your phone. Use only a device you have permission to use. A zone name alone cannot supply distances.
-2. Open **Overview → Watch → Near me**. Select your phone from the GPS trackers visible to your HA account. Choose **Nearby radius** from 1 to 100 km. The default is 5 km.
+2. Open **Overview → Near me**. Select your phone from the GPS trackers visible to your HA account. Choose **Nearby radius** from 1 to 100 km. The default is 5 km. Use **Back to watch** to return to the previous area.
 3. If several phones have the same name, match the first part of the label to the text after `device_tracker.` in **Settings → Devices & services → Entities**. The picker also shows reported accuracy and the last update time in SAST for recent trackers. A smaller error estimate alone cannot identify your phone. Check the full entity ID below the picker after selecting.
 4. Open **Crime Map** or **Incidents**. The radius, distance and compass direction use the latest phone position reported to HA. Period, severity and category filters still apply. As the tracker changes, the map recentres. The historical layer always shows whole police districts.
 5. Select **Home** or another watch to stop. Opening Settings, opening My Watch Areas, choosing a search result, or reloading the dashboard also ends the current view. Auto-open can resume Near me on reload.
@@ -72,13 +72,22 @@ News adds five sensors. **Nearby robbery mentions 30d** counts separate robbery 
 
 ### Card appearance and history
 
-In the visual editor choose **Home Assistant · Native** for live HA colours, fonts, borders and shadows. A previously chosen theme remains selected. **Custom colours** offers background, panel, text and accent controls. Check contrast on the device. In **Crime Map** you can hide roads, urban areas or place labels on the offline map. **Incidents → Reports and news timeline** interleaves the latest 60 report and news entries by occurrence or publication time. News topics may group several stories.
+In the visual editor choose **Home Assistant · Native** for live HA colours, fonts, borders and shadows. A previously chosen theme remains selected. Choose **High contrast** for brighter text, stronger outlines and underlined links. The card follows the reduced motion preference on your device. **Custom colours** offers background, panel, text and accent controls. Check contrast on the device. In **Crime Map** you can hide roads, urban areas or place labels on the offline map. **Incidents → Reports and news timeline** interleaves the latest 60 report and news entries by occurrence or publication time. News topics may group several stories.
 
 Choose **Historical SAPS districts → Historical shading → Residential burglary heatmap** to display recorded counts over whole district polygons. Choose **Compare police districts** for the previous and selected 12 months. Each total requires four consecutive complete quarters. **Rolling 12 months** shows five end quarters. The separate suburb density layer compares up to ten nearest-place groups. Counts have different populations and reporting coverage.
 
 ## Overview and Crime Map
 
-Choose a watch, period, category and severity. The selected watch limits results to its categories and radius. **All reports** removes both limits. Severity selects one level for viewing. It does not change alert thresholds. The cards count matching reports and High or Critical reports, and show the shortest distance to Home. The last update is the last saved local submission or successful source update, including an unchanged file or online check. Times use South African Standard Time (UTC+2).
+Choose a watch and period. Open **Filters** for category, severity and, when online incident feeds are enabled, report source. Closing the filters keeps active choices visible. **Reset filters** clears those choices and returns to the card’s configured period. It keeps the selected watch and radius.
+
+On phones, **Map**, **List**, **Stats** and **Areas** open Crime Map, Incidents, Statistics and My Watch Areas. In **Settings**, use **Jump to setting** to reach a section or the save button. Changes take effect when you select **Save settings**.
+
+The dashboard separates two kinds of information.
+
+* **Reports** uses the selected period. On larger cards, each bar counts reports in one of 12 equal intervals, oldest first. The ring shows the share marked High or Critical. The nearest report shows distance and direction from home, the monitoring centre or the selected phone.
+* **News mentions** uses a separate 30-day publication window. Choose a count to open the break-in or robbery map for the selected area. A dash means no matches were saved and no news outlet was available. Zero means no matches were found in available coverage. Both can miss incidents. Publication dates may be much later than the events.
+
+The selected watch limits results to its categories and radius. **All reports** removes both limits. Severity selects one level for viewing. It does not change alert thresholds. The last update is the last saved local submission or successful source update, including an unchanged file or online check. Times use South African Standard Time (UTC+2).
 
 **Explore** opens Crime Map. Drag or pinch, use the zoom buttons or enter fullscreen. Tap a numbered cluster to expand it and a coloured category marker for details. Toggle the radius, Home pin, incident markers and heatmap independently. The heatmap shows relative concentration in the current view. Its colours are unrelated to severity.
 

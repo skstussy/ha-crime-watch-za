@@ -38,6 +38,12 @@ import {
   Navigation,
   Target,
   RefreshCw,
+  SlidersHorizontal,
+  Crosshair,
+  RotateCcw,
+  ChevronDown,
+  RadioTower,
+  Radar,
 } from "lucide";
 const icons = {
   LayoutDashboard,
@@ -79,6 +85,12 @@ const icons = {
   Navigation,
   Target,
   RefreshCw,
+  SlidersHorizontal,
+  Crosshair,
+  RotateCcw,
+  ChevronDown,
+  RadioTower,
+  Radar,
 };
 export const tabs = [
   "Overview",
@@ -119,8 +131,8 @@ export const esc = (s) =>
     .replaceAll("<", "&lt;")
     .replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;");
-export const button = (a, label, i = "", cls = "") =>
-  `<button type="button" data-a="${a}" class="${cls}" aria-label="${esc(label)}" title="${esc(label)}">${i ? icon(i) : ""}${cls.includes("only") ? "" : esc(label)}</button>`;
+export const button = (a, label, i = "", cls = "", pressed) =>
+  `<button type="button" data-a="${a}" class="${cls}"${pressed === undefined ? "" : ` aria-pressed="${pressed}"`} aria-label="${esc(label)}" title="${esc(label)}">${i ? icon(i) : ""}${cls.includes("only") ? "" : esc(label)}</button>`;
 export const opts = (obj, value) =>
   Object.entries(obj)
     .map(
@@ -130,7 +142,7 @@ export const opts = (obj, value) =>
     .join("");
 export const pairs = (list) => Object.fromEntries(list.map((v) => [v, v]));
 export const select = (name, label, obj, value) =>
-  `<label>${label}<select name="${name}">${opts(obj, value)}</select></label>`;
+  `<label><span>${label}</span><select name="${name}">${opts(obj, value)}</select></label>`;
 export const input = (name, label, type, value, extra = "") =>
   `<label>${label}<input name="${name}" type="${type}" value="${esc(value)}" required ${extra}></label>`;
 export const toggle = (name, label, checked, value = "1") =>

@@ -19,12 +19,13 @@ import { loadHistory, historyControls, timeline, activity } from "./history.js";
 import { locationArea, locationControls } from "./nearby.js";
 import { onlineSettings, coverage, recordNote } from "./online.js";
 import { draw } from "./map.js";
+import { navigation, filters, metrics, newsSummary } from "./overview.js";
 import css from "./style.css";
+import layout from "./layout.css";
 import logo from "./shield.svg";
 import { statistics } from "./stats.js";
 import {
   tabs,
-  tabIcons,
   icon,
   esc,
   button as btn,
@@ -262,7 +263,9 @@ class CrimeCard extends HTMLElement {
       if (this.nearby) this.switchArea("home");
       this.restored = false;
       this.area = "home";
-      this.keepFilters = this.rememberPhone = this.autoNear = this.fold = false;
+      this.keepFilters = this.rememberPhone = this.autoNear = false;
+      this.fold = true;
+      this.previousWatch = "home";
       this.cat = this.source = this.level = "all";
       this.days = Object.hasOwn(range, this.config.days)
         ? Number(this.config.days)
@@ -367,12 +370,19 @@ class CrimeCard extends HTMLElement {
         this.switchArea(this.data.monitoring ? "monitoring" : "home");
         this.tab = this.data.monitoring ? 0 : 4;
         this.mode = "reports";
-        this.fold = false;
+        this.fold = true;
         this.limit = 40;
       }
       this.dirty = false;
       this.error = "";
       this.render();
+      if (op === "settings") {
+        const result = this.root.querySelector(".save-bar output");
+        if (result)
+          result.textContent = this.af
+            ? "Instellings gestoor"
+            : "Settings saved";
+      }
       if (op === "report")
         this.root.querySelector("output").textContent = this.af
           ? "Plaaslike verslag gestoor"
@@ -380,7 +390,7 @@ class CrimeCard extends HTMLElement {
     } catch (e) {
       const out =
         this.root.querySelector("dialog[open] output") ||
-        this.root.querySelector("#settings output") ||
+        this.root.querySelector("#settings .save-bar output") ||
         this.root.querySelector("output");
       if (out)
         out.textContent = e.message || "Unable to save. Check connection.";
@@ -392,6 +402,7 @@ class CrimeCard extends HTMLElement {
     return this.area === "nearby";
   }
   switchArea(id) {
+    if (id === "nearby" && !this.nearby) this.previousWatch = this.area;
     this.area = id;
     this.view = null;
     this.tracker = "";
@@ -437,7 +448,7 @@ class CrimeCard extends HTMLElement {
   }
   row(r) {
     const [km, dir] = distance(this.origin, r);
-    return `<button class="report" data-a="detail:${r.id}">${dot(r, this.data.levels)}<span><strong>${this.data.categories[r.category]}</strong><small>${r.approx_time ? "≈ " : ""}${stamp(r.time)} · ${r.source}</small></span><span class="right"><strong class="l${this.data.levels.indexOf(r.severity)}">${r.severity}</strong><small>${km.toFixed(1)} km ${dir}</small></span></button>`;
+    return `<button class="report" data-a="detail:${esc(r.id)}">${dot(r, this.data.levels)}<span><strong>${esc(this.data.categories[r.category])}</strong><small>${r.approx_time ? "≈ " : ""}${stamp(r.time)} · ${esc(r.source)}</small></span><span class="right"><strong class="severity l${this.data.levels.indexOf(r.severity)}">${r.severity}</strong><small>${km.toFixed(1)} km ${dir}</small></span></button>`;
   }
   list(rows, n) {
     return rows.length
@@ -445,7 +456,7 @@ class CrimeCard extends HTMLElement {
           .slice(0, n)
           .map((r) => this.row(r))
           .join("")
-      : `<div class="empty">${icon("ClipboardList", 32)}<strong>No matching reports</strong><span>Reports may be missing. This does not establish safety.</span>${this.active && !this.active.paused ? btn("historyHere", "Historical district statistics", "Map", "link") : ""}</div>`;
+      : `<div class="empty"><div class="empty-icon">${icon("Radar", 38)}</div><strong>No matching reports</strong><span>Reports may be missing. This does not establish safety.</span>${this.active && !this.active.paused ? btn("historyHere", "Historical district statistics", "Map", "link") : ""}</div>`;
   }
   mapPanel(full) {
     const l = this.layers;
@@ -484,38 +495,12 @@ class CrimeCard extends HTMLElement {
   }`
       : ""
   }
-  <div class="canvas"><div id="map"></div>${btn("full", this.full ? "Exit fullscreen" : "Fullscreen", this.full ? "Shrink" : "Expand", "only float")}<div class="mapnote"></div></div>
+  <div class="canvas"><div id="map" role="region" aria-label="Crime map"></div>${btn("full", this.full ? "Exit fullscreen" : "Fullscreen", this.full ? "Shrink" : "Expand", "only float")}<div class="mapnote"></div></div>
   ${full && this.mode !== "reports" ? "" : `<div class="legend">${this.data.levels.map((level, i) => `<span><i class="l${i}"></i>${level}</span>`).join("")}${this.data.online?.["FORGE Map"] ? '<span><i class="l-1"></i>Unrated</span>' : ""}<span>Approximate</span></div>`}</section>`;
   }
   overview(rows) {
-    const count = rows.filter(
-      (r) => this.data.levels.indexOf(r.severity) > 1,
-    ).length;
-    const near = rows.length
-      ? Math.min(...rows.map((r) => distance(this.origin, r)[0])).toFixed(1) +
-        " km"
-      : "—";
-    return `${breakins(this)}${this.config.hide_activity ? "" : activity(this)}${rows.length && this.active && !this.active.paused ? btn("historyHere", "Historical district statistics", "Map", "link") : ""}<div class="metrics">${[
-      ["Radio", "Reports", rows.length, "mint"],
-      ["ShieldAlert", "High priority", count, "red"],
-      [
-        "Navigation",
-        this.area === "monitoring"
-          ? "Nearest to centre"
-          : this.nearby
-            ? "Nearest to phone"
-            : "Nearest to home",
-        near,
-        "amber",
-      ],
-      ["Target", "Watch areas", this.data.areas.length, "blue"],
-    ]
-      .map(
-        ([ic, label, n, c]) =>
-          `<section><span class="tile ${c}">${icon(ic, 22)}</span><div><small>${label}</small><b>${n}</b></div></section>`,
-      )
-      .join("")}</div>
-  <div class="main ${this.config.layout === "stack" ? "stack" : this.config.layout === "list" ? "list-first" : ""} ${this.config.hide_map ? "no-map" : ""}">${this.config.hide_map ? "" : this.mapPanel(false)}<section>${title("Recent incidents", btn("tab:2", "View all", "ChevronRight", "link"))}<small>Unverified · ${this.area === "monitoring" ? "distance from centre" : this.nearby ? "distance from phone" : "distance from home"}</small>${this.list(rows, this.config.dense ? 3 : 5)}</section></div>${this.config.hide_news ? "" : briefing(this)}`;
+    return `${metrics(this, rows)}${newsSummary(this)}
+  <div class="main ${this.config.layout === "stack" ? "stack" : this.config.layout === "list" ? "list-first" : ""} ${this.config.hide_map ? "no-map" : ""}">${this.config.hide_map ? "" : this.mapPanel(false)}<section class="recent">${title("Recent incidents", btn("tab:2", "View all", "ChevronRight", "link"))}<small>Unverified · ${this.area === "monitoring" ? "distance from centre" : this.nearby ? "distance from phone" : "distance from home"}</small>${this.list(rows, this.config.dense ? 3 : 5)}</section></div>`;
   }
   watches() {
     const { admin, areas } = this.data;
@@ -546,7 +531,10 @@ class CrimeCard extends HTMLElement {
     const { admin, settings: s, targets, feed } = this.data;
     if (!admin)
       return "<section>Only administrators can configure Crime Watch ZA.</section>";
-    return `<form id="settings">${newsOptions(this.data)}${onlineSettings(this.data)}${monitoring(this)}${contextSettings(this.data)}<div class="split"><section><h3>Notifications</h3>
+    return `<div class="settings-tools">
+  <label>${icon("Settings")}<select id="jump" aria-label="Jump to setting"><option value="">Jump to setting</option></select></label>
+  <output role="status" id="changes"></output>
+  </div><form id="settings">${newsOptions(this.data)}${onlineSettings(this.data)}${monitoring(this)}${contextSettings(this.data)}<div class="split"><section><h3>Notifications</h3>
   ${toggle("alerts", "Send notifications", s.alerts)}
   ${select("companion", "Delivery target", Object.hasOwn(targets, s.companion) ? targets : { ...targets, [s.companion]: "Unavailable device" }, s.companion)}
   ${btn("testDelivery", "Send test notification", "ShieldCheck", "link")}<output id="testResult" role="status"></output><small>Uses the saved destination. No coordinates or incident will be sent. One test per minute.</small>
@@ -564,10 +552,21 @@ class CrimeCard extends HTMLElement {
   ${toggle("shared", "Share dashboard with all HA users", s.shared)}
   <p>Includes watch names, coordinates and home location. Sensor access follows Home Assistant permissions.</p>
   <p>Never enter personal details. Reports are retained for up to 365 days or 5,000 records.</p></section></div>
-  <output role="alert"></output><button class="primary">Save settings</button></form>`;
+  <div class="save-bar"><output role="alert"></output><button class="primary">${icon("Check")}Save settings</button></div></form>`;
   }
   render() {
     this.stopPlayback();
+    const focused = this.root.activeElement;
+    const focusKey = focused?.name
+      ? ["name", focused.name]
+      : focused?.dataset.a
+        ? ["data-a", focused.dataset.a]
+        : null;
+    const openDetails = new Set(
+      [...this.root.querySelectorAll("details[open] > summary")].map(
+        (n) => n.textContent,
+      ),
+    );
     this.showDistrict = null;
     this.replay = null;
     this.pendingMap?.disconnect();
@@ -646,11 +645,10 @@ class CrimeCard extends HTMLElement {
             ? [
                 [
                   "monitoring",
-                  "Monitoring area · " +
+                  d.monitoring.radius +
+                    " km · " +
                     d.monitoring.place +
-                    " · " +
-                    d.monitoring.radius +
-                    " km",
+                    " · Monitoring area",
                 ],
               ]
             : []),
@@ -658,30 +656,54 @@ class CrimeCard extends HTMLElement {
         ]),
         this.area,
       );
-      content = `<header><div class="brand">${logo}<div><h2>Crime Watch <span>ZA</span></h2><small>Neighbourhood monitoring</small></div></div><div class="status ${["Available", "Local only"].includes(status) ? "mint" : "amber"}"><i></i>${d.briefing || d.wolf ? "Reports · " : ""}${status}</div>
-   ${d.admin && !this.nearby && this.area !== "monitoring" ? btn("quick", "Quick report", "Siren") : ""}${d.admin && !this.nearby && this.area !== "monitoring" ? btn("report", "Add report", "Plus", "primary") : ""}</header>
-   ${quick}<output role="status"></output><nav>${tabs.map((t, i) => btn("tab:" + i, t, tabIcons[i], this.tab === i ? "chosen" : "")).join("")}</nav>
-   ${
-     this.tab < 4 && !district
-       ? `<div class="tools">${btn("filters", this.fold ? "Show filters" : "Hide filters")}${this.config.compact ? "" : toggle("keepFilters", "Remember filters on this browser", this.keepFilters)}${this.storageError ? "<small>Browser storage unavailable</small>" : ""}</div>
-       ${this.fold ? `<small>${esc(this.active?.name || (this.nearby ? "Near me" : "All reports"))} · ${this.days} d · ${esc(d.categories[this.cat] || "All categories")} · ${esc(this.level)} · ${esc(this.source)}</small>` : ""}<div class="filters ${this.fold ? "folded" : ""}">${watch}
-   ${select("days", "Period", range, this.days)}${select("cat", "Category", { all: "All categories", ...d.categories }, this.cat)}${select("level", "Severity", { all: "All levels", ...pairs(d.levels), ...(d.online?.["FORGE Map"] ? { Unrated: "Unrated" } : {}) }, this.level)}</div>
-   <div class="notice">${icon("CircleAlert", 16)}<span>${Object.keys(d.online || {}).length ? "" : status === "Local only" ? "Local reports only. " : status === "Available" ? "Local and watch reports. " : "Watch feed " + status.toLowerCase() + ". Showing saved reports. "}Unverified · no live police feed.</span><span>${d.metrics.updated ? "Updated " : ""}${stamp(d.metrics.updated)} · SAST</span></div>`
-       : ""
-   }
+      const timed = this.tab < 4 && !district;
+      const reporting = d.admin && !this.nearby && this.area !== "monitoring";
+      content = `<header><div class="brand">${logo}<div><h2>Crime Watch <span>ZA</span></h2><small>Neighbourhood monitoring</small></div></div>
+       <div class="status ${["Available", "Local only"].includes(status) ? "mint" : "amber"}"><i></i>${d.briefing || d.wolf ? "Reports · " : ""}${esc(status)}</div>
+       ${reporting ? `<div class="actions">${btn("quick", "Quick report", "Siren")}${btn("report", "Add report", "Plus", "primary")}</div>` : ""}</header>
+       ${quick}<output role="status"></output>${navigation(this.tab)}
+       ${
+         timed
+           ? filters(
+               this,
+               watch,
+               select("days", "Period", range, this.days),
+               select(
+                 "cat",
+                 "Category",
+                 { all: "All categories", ...d.categories },
+                 this.cat,
+               ),
+               select(
+                 "level",
+                 "Severity",
+                 {
+                   all: "All levels",
+                   ...pairs(d.levels),
+                   ...(d.online?.["FORGE Map"] ? { Unrated: "Unrated" } : {}),
+                 },
+                 this.level,
+               ),
+             )
+           : ""
+       }
+       ${timed ? `<div class="notice">${icon("CircleAlert", 16)}<span>${Object.keys(d.online || {}).length ? "" : status === "Local only" ? "Local reports only. " : status === "Available" ? "Local and watch reports. " : "Watch feed " + status.toLowerCase() + ". Showing saved reports. "}Unverified · no live police feed.</span><span>${d.metrics.updated ? "Updated " : ""}${stamp(d.metrics.updated)} · SAST</span></div>` : ""}
+   ${this.nearby ? (district ? watch : "") + locationControls(this) : district && this.mode !== "wolf" ? watch : ""}
+   ${this.location?.paused ? "" : [() => this.overview(rows), () => this.mapPanel(true), () => `${combined(this, rows)}<section>${title("Incidents · " + rows.length)}<small>Unverified · ${this.area === "monitoring" ? "distance from centre" : this.nearby ? "distance from phone" : "distance from home"}</small>${this.list(rows, this.limit)}${rows.length > this.limit ? btn("more", "Show more") : ""}</section>`, () => statistics(this, rows, all), () => this.watches(), () => this.settings()][this.tab]()}
+   ${timed && !this.location?.paused ? `<div class="secondary-actions">${this.active && rows.length ? btn("historyHere", "Historical district statistics", "Map", "link") : ""}${contextButtons(this)}</div>` : ""}
+   ${this.tab === 0 && !this.location?.paused && !this.config.hide_activity ? activity(this) : ""}
    ${this.tab === 0 && d.admin && !d.monitoring ? `<section class="source-info"><strong>Choose your area and optional news alerts</strong>${btn("startGuide", "Guided setup", "Settings", "link")}</section>` : ""}
    ${this.tab === 0 && !this.config.hide_health ? feedHealth(this) : ""}
-   ${this.tab < 4 && !district && !this.location?.paused ? confidence(this, rows) + coverage(this, all, rows) + contextButtons(this) : ""}
+   ${this.tab < 4 && !district && !this.location?.paused ? confidence(this, rows) + coverage(this, all, rows) : ""}
    ${
-     this.area === "monitoring" && this.tab < 4 && !district
+     this.area === "monitoring" && timed
        ? `<section class="area-check"><strong>${esc(d.monitoring.place)} · ${Number(d.monitoring.radius)} km</strong><small>Public place centre · Separate news alert settings</small>
     ${d.admin ? btn("configureCentre", "Edit monitoring area", "Settings", "link") : ""}
     ${areaCoverage(d)}
     </section>`
        : ""
    }
-   ${this.nearby ? (district ? watch : "") + locationControls(this) : district && this.mode !== "wolf" ? watch : ""}
-   ${this.location?.paused ? "" : [() => this.overview(rows), () => this.mapPanel(true), () => `${combined(this, rows)}<section>${title("Incidents · " + rows.length)}<small>Unverified · ${this.area === "monitoring" ? "distance from centre" : this.nearby ? "distance from phone" : "distance from home"}</small>${this.list(rows, this.limit)}${rows.length > this.limit ? btn("more", "Show more") : ""}</section>`, () => statistics(this, rows, all), () => this.watches(), () => this.settings()][this.tab]()}
+   ${this.tab === 0 && !this.location?.paused ? breakins(this) + (this.config.hide_news ? "" : briefing(this)) : ""}
    <dialog></dialog>`;
       if (this.config.compact && !this.expanded)
         content = `<header><div class="brand">${logo}<h3>Crime Watch ZA</h3></div>${btn("expand", "Open", "Expand", "only")}</header>${quick}<output role="status"></output>${activity(this)}<small>${esc(status)} · Unverified · ${this.days} d</small>${this.list(rows, 2)}<dialog></dialog>`;
@@ -689,8 +711,25 @@ class CrimeCard extends HTMLElement {
         content = btn("expand", "Collapse", "Shrink") + content;
     } else
       content = `<section>${esc(this.error || "Loading Crime Watch ZA…")} ${btn("retry", "Retry", "RefreshCw")}</section>`;
-    this.root.innerHTML = `<style>${LEAF_CSS}${css}</style><ha-card class="${this.config.dense ? "dense" : ""} ${this.config.compact && !this.expanded ? "compact" : ""} ${light ? "light" : ""} ${Object.hasOwn(themes, this.config.theme) ? this.config.theme : "auto"} ${this.full ? "full" : ""}" style="${palette(this.config)}"><main>${content}</main></ha-card>`;
+    this.root.innerHTML = `<style>${LEAF_CSS}${css}${layout}</style><ha-card class="${this.config.dense ? "dense" : ""} ${this.config.compact && !this.expanded ? "compact" : ""} ${light ? "light" : ""} ${Object.hasOwn(themes, this.config.theme) ? this.config.theme : "auto"} ${this.full ? "full" : ""}" style="${palette(this.config)}"><main>${content}</main></ha-card>`;
     localise(this.root, this.af);
+    for (const summary of this.root.querySelectorAll("details > summary")) {
+      if (openDetails.has(summary.textContent))
+        summary.parentElement.open = true;
+    }
+    if (focusKey) {
+      const [key, value] = focusKey;
+      // HA may attach the ha-card content slot after the render.
+      const target =
+        this.root.querySelector(`[${key}="${CSS.escape(value)}"]`) ||
+        (value === "resetFilters" &&
+          this.root.querySelector('[data-a="filters"]'));
+      if (target && !target.closest("dialog"))
+        queueMicrotask(() => {
+          if (target.isConnected && !this.root.activeElement)
+            target.focus({ preventScroll: true });
+        });
+    }
     this.expiry =
       this.tab === 3
         ? now() + 60
@@ -724,9 +763,31 @@ class CrimeCard extends HTMLElement {
         time.textContent = stamp(this.end) + " SAST · " + rows.length;
     }
     this.followLink();
-    this.root
-      .querySelector("#settings")
-      ?.addEventListener("input", () => (this.dirty = true));
+    const settings = this.root.querySelector("#settings");
+    if (settings) {
+      const jump = this.root.querySelector("#jump");
+      const headings = [...settings.querySelectorAll("section > h3")];
+      headings.push(settings.querySelector(".save-bar button"));
+      headings.forEach((heading, i) => {
+        jump.add(new Option(heading.textContent.trim(), String(i)));
+      });
+      jump.addEventListener("change", () => {
+        if (jump.value === "") return;
+        const heading = headings[Number(jump.value)];
+        jump.value = "";
+        if (heading.tagName === "H3") heading.tabIndex = -1;
+        heading.focus({ preventScroll: true });
+        heading.scrollIntoView({ block: "start" });
+      });
+      settings.addEventListener("input", () => {
+        if (this.dirty) return;
+        this.dirty = true;
+        this.root.querySelector("#changes").textContent = this.af
+          ? "Ongestoorde veranderinge"
+          : "Unsaved changes";
+        this.root.querySelector(".save-bar output").textContent = "";
+      });
+    }
   }
   modal(name, body) {
     const dlg = this.root.querySelector("dialog");
@@ -735,6 +796,7 @@ class CrimeCard extends HTMLElement {
       body +
       '<output role="alert"></output>';
     localise(dlg, this.af);
+    dlg.setAttribute("aria-label", dlg.querySelector("h3").textContent);
     if (!dlg.open) dlg.showModal();
   }
   detail(r) {
@@ -953,6 +1015,20 @@ class CrimeCard extends HTMLElement {
         this.comparing = !this.comparing;
         this.showDistrict?.(this.districtIndex);
         return;
+      case "nearShortcut":
+        this.switchArea(this.nearby ? this.previousWatch || "home" : "nearby");
+        this.limit = 40;
+        this.frame = 24;
+        break;
+      case "resetFilters":
+        this.cat = this.level = this.source = "all";
+        this.days = Object.hasOwn(range, this.config.days)
+          ? Number(this.config.days)
+          : 7;
+        this.limit = 40;
+        this.frame = 24;
+        if (this.keepFilters) persist(this);
+        break;
       case "filters":
         this.fold = !this.fold;
         if (this.keepFilters) persist(this);
@@ -1161,7 +1237,7 @@ class Editor extends HTMLElement {
   }
   setConfig(c) {
     this.config = { ...CrimeCard.getStubConfig(), ...c };
-    this.shadowRoot.innerHTML = `<style>${css}</style><ha-card class="auto"><main>${select("theme", "Colour theme", themes, this.config.theme)}${palette(this.config, true)}${select("start", "Opening tab", pairs(tabs), this.config.start)}${select("days", "Report period", range, this.config.days)}${toggle("home", "Show home marker", this.config.home)}${toggle("one_tap", "One tap to report suspicious activity at the watch centre (sends alerts)", this.config.one_tap)}${toggle("compact", "Compact overview", this.config.compact)}
+    this.shadowRoot.innerHTML = `<style>${css}${layout}</style><ha-card class="auto"><main>${select("theme", "Colour theme", themes, this.config.theme)}${palette(this.config, true)}${select("start", "Opening tab", pairs(tabs), this.config.start)}${select("days", "Report period", range, this.config.days)}${toggle("home", "Show home marker", this.config.home)}${toggle("one_tap", "One tap to report suspicious activity at the watch centre (sends alerts)", this.config.one_tap)}${toggle("compact", "Compact overview", this.config.compact)}
  <h3>Overview widgets</h3>${select("layout", "Layout", { map: "Map first", list: "Recent incidents first", stack: "Single column" }, this.config.layout || "map")}
  ${toggle("dense", "Compact mobile spacing", this.config.dense)}
  ${toggle("hide_health", "Hide feed health", this.config.hide_health)}

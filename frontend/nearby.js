@@ -99,7 +99,7 @@ export function locationControls(card) {
     <div class="split">${select("tracker", "Your phone", choices, card.tracker)}${select("nearRadius", "Nearby radius", radii, card.nearRadius)}</div>
     ${card.tracker ? `<small class="tracker-id">${esc(card.tracker)}</small>` : ""}
     <div role="status" class="${area.paused ? "amber" : "mint"}">${status}</div>
-    <div class="tools">${[1, 5, 10, 25, 50].map((n) => button("radius:" + n, n + " km", "", n === card.nearRadius ? "chosen" : "")).join("")}</div>
+    <div class="tools">${[1, 5, 10, 25, 50].map((n) => button("radius:" + n, n + " km", "", n === card.nearRadius ? "chosen" : "", n === card.nearRadius)).join("")}</div>
     ${card.config.compact ? "" : toggle("rememberPhone", "Remember phone and radius on this browser", card.rememberPhone) + (card.rememberPhone ? toggle("autoNear", "Open in Near me", card.autoNear) : "")}
     <small>${card.rememberPhone ? "No coordinates saved" : "Session only"} · Offline map · Background alerts are configured separately</small>
     </section>`;

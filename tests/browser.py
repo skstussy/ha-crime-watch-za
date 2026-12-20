@@ -97,6 +97,18 @@ with sync_playwright() as pw:
         page.locator('[data-a="' + a + '"]').first.click(timeout=3000)
 
     snap("overview")
+    assert page.get_by_role("combobox", name="Watch", exact=True).count() == 1
+    assert page.get_by_role("combobox", name="Period", exact=True).count() == 1
+    page.set_viewport_size({"width": 390, "height": 844})
+    check_map()
+    assert page.locator("#map").bounding_box()["y"] < 620
+    for width in (320, 390, 768, 1050):
+        page.set_viewport_size({"width": width, "height": 844})
+        assert page.evaluate("document.body.scrollWidth <= innerWidth")
+        assert page.locator("nav button").evaluate_all(
+            "els=>els.every(el=>el.clientHeight>=42 && el.scrollWidth<=el.clientWidth)"
+        )
+    page.set_viewport_size({"width": 1200, "height": 900})
     card = page.locator("crime-watch-za")
     card.evaluate("""el=>{
       el.style.setProperty('--primary-color','#cc1155')
@@ -117,10 +129,45 @@ with sync_playwright() as pw:
         == "rgb(204, 17, 85)"
     )
     snap("native")
+    card.evaluate("el=>el.setConfig({theme:'contrast',home:true})")
+    assert card.locator("ha-card.contrast").count()
+    # Check key text pairs in the high contrast preset using rendered CSS.
+    ratios = card.evaluate("""el=>{
+      const pick=s=>el.shadowRoot.querySelector(s)
+      const luma=rgb=>rgb.match(/[0-9.]+/g).slice(0,3).reduce((sum,n,i)=>{
+        const v=Number(n)/255
+        return sum+[.2126,.7152,.0722][i]*(v<=.04045?v/12.92:((v+.055)/1.055)**2.4)
+      },0)
+      const contrast=(text,panel)=>{
+        const a=luma(getComputedStyle(pick(text)).color)
+        const b=luma(getComputedStyle(pick(panel)).backgroundColor)
+        return (Math.max(a,b)+.05)/(Math.min(a,b)+.05)
+      }
+      return [contrast('h2','ha-card'),contrast('.notice','ha-card'),
+        contrast('.report small','.recent'),contrast('.link','.mapbox'),
+        contrast('.primary','.primary'),contrast('.metrics b','.metrics section')]
+    }""")
+    assert min(ratios) >= 7, ratios
+    card.evaluate("el=>el.setConfig({theme:'auto',home:true})")
     card.evaluate("""el=>{el.removeAttribute("style");el.hass={...el.h,themes:{darkMode:true}}}""")
     assert not page.locator("ha-card.light").count()
-    click("filters")
     assert page.locator(".filters").is_hidden()
+    filters = page.locator('[data-a="filters"]')
+    filters.focus()
+    page.keyboard.press("Enter")
+    assert filters.get_attribute("aria-expanded") == "true"
+    assert filters.evaluate("el=>el.matches(':focus')")
+    page.locator("[name=level]").select_option("High")
+    assert page.locator(".metrics b").first.inner_text() == "1"
+    click("filters")
+    assert "High" in page.locator(".active-filters").inner_text()
+    click("resetFilters")
+    assert filters.evaluate("el=>el.matches(':focus')")
+    assert page.locator(".metrics b").first.inner_text() == "7"
+    click("nearShortcut")
+    assert page.locator("[name=area]").input_value() == "nearby"
+    click("nearShortcut")
+    assert page.locator("[name=area]").input_value() == "home"
     click("filters")
     # Simulate an HA dashboard rendering the card before revealing the view.
     card = page.locator("crime-watch-za")
@@ -376,6 +423,12 @@ with sync_playwright() as pw:
         setPhone({attrs:{latitude:-26.104,longitude:28.054}})
         document.querySelector("crime-watch-za").render()
     }""")
+    assert page.locator(".mention-action b").all_inner_texts() == ["2", "1"]
+    assert area.locator("option:checked").inner_text().startswith("10 km · Sandton")
+    page.set_viewport_size({"width": 390, "height": 844})
+    assert page.locator(".news-summary").evaluate("el=>el.scrollWidth<=el.clientWidth")
+    assert page.locator("#map").evaluate("el=>el.getBoundingClientRect().top + scrollY < 730")
+    page.set_viewport_size({"width": 1200, "height": 900})
     panel = page.locator(".benchmark")
     assert "1 · Break-in mentions" in panel.inner_text()
     assert "1 · Possible residential" in panel.inner_text()
@@ -396,6 +449,7 @@ with sync_playwright() as pw:
     assert "1 without a date" in dates.inner_text() and "Sandton" in dates.inner_text()
     assert "Hurlingham" not in dates.inner_text()
     dates.locator("summary").click()
+    panel.locator(".archive-info summary").click()
     assert "Reported date" in panel.inner_text() and "3 pages" in panel.inner_text()
     assert "50 qualifying entries" in panel.inner_text() and "3/7" in panel.inner_text()
     assert "1 with a reported date" in panel.inner_text()
@@ -416,7 +470,7 @@ with sync_playwright() as pw:
     panel.locator("summary").filter(has_text="Other places within").click()
     assert "Occurrence date unknown" in panel.inner_text()
     snap("breakins")
-    click("bulletinMap")
+    page.locator('.news-summary [data-a="bulletinMap"]').click()
     assert page.locator("[name=newsScope]").input_value() == "breakins"
     page.locator("[name=newsScope]").select_option("dated")
     page.locator("#mappedNews").filter(has_text="1 / 1").wait_for(timeout=5000)
@@ -528,6 +582,8 @@ with sync_playwright() as pw:
     page.locator("[name=mode]").select_option("reports")
     click("tab:0")
     snap("feeds")
+    if page.locator(".filters").is_hidden():
+        click("filters")
     page.locator("[name=source]").select_option("FORGE Map")
     assert not page.locator(".report").count()
     assert "Outdated data" in page.locator(".scope-status").inner_text()
@@ -546,11 +602,15 @@ with sync_playwright() as pw:
     assert page.locator("[name=series]").input_value() == "21"
     page.locator("[name=mode]").select_option("reports")
     click("tab:5")
+    page.locator("#jump").select_option(label="Background GPS monitoring")
+    assert page.locator("#settings h3:focus").inner_text() == "Background GPS monitoring"
     page.locator("[name=forge]").check()
+    assert page.locator("#changes").inner_text() == "Unsaved changes"
     page.locator("[name=news]").check()
     page.locator("[name=security]").check()
     page.locator("[name=watch_url]").fill("https://example.org/reports.json")
     page.locator("#settings button.primary").click()
+    assert page.locator(".save-bar output").inner_text() == "Settings saved"
     assert page.evaluate(
         "last.payload.forge && last.payload.news && last.payload.security && last.payload.watch_url==='https://example.org/reports.json'"
     )
@@ -682,6 +742,8 @@ with sync_playwright() as pw:
     click("tab:0")
     page.locator("[name=area]").select_option("home")
     page.set_viewport_size({"width": 390, "height": 844})
+    if page.locator(".filters").is_visible():
+        click("filters")
     snap("mobile")
     click("quick")
     click("quickSave:other")
@@ -707,7 +769,7 @@ with sync_playwright() as pw:
     assert "Onvoldoende geskiedenis" in page.locator("main").inner_text()
     snap("compact")
     click("expand")
-    assert "Misdaadkaart" in page.locator("nav").inner_text()
+    assert page.locator('nav [data-a="tab:1"]').get_attribute("aria-label") == "Misdaadkaart"
     area.select_option("nearby")
     assert "Verouderde opdatering" in tracker.locator("option").all_text_contents()[3]
     tracker.select_option("device_tracker.test")
@@ -719,6 +781,8 @@ with sync_playwright() as pw:
     document.body.appendChild(editor)
     editor.addEventListener('config-changed',e=>window.saved=e.detail.config)
     }""")
+    page.locator("crime-watch-za-editor select[name=theme]").select_option("contrast")
+    assert page.evaluate("saved.theme") == "contrast"
     page.locator("crime-watch-za-editor select[name=theme]").select_option("light")
     assert page.evaluate("saved.theme") == "light"
     page.locator("crime-watch-za-editor select[name=theme]").select_option("custom")
@@ -737,8 +801,11 @@ with sync_playwright() as pw:
     area.select_option("nearby")
     tracker.select_option("device_tracker.test")
     click("radius:25")
+    assert card.locator('[data-a="radius:25"]').get_attribute("aria-pressed") == "true"
     page.locator("[name=rememberPhone]").check()
     page.locator("[name=autoNear]").check()
+    if page.locator(".filters").is_hidden():
+        click("filters")
     page.locator("[name=keepFilters]").check()
     card.locator("[name=days]").select_option("30")
     saved = page.evaluate("JSON.stringify(localStorage)")

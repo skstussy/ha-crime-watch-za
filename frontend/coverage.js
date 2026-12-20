@@ -97,6 +97,17 @@ function robberyList(rows, available, label, context) {
   ${rows.length ? button("robberyMap", "Map robbery mentions", "Map", "link") : "<small>Public feeds may miss local robberies.</small>"}
   <div class="scroll">${rows.map((h) => `<div class="digest"><b>${esc(h.place)} · ${esc(h.topic)}</b><small>${esc(context(h))} · ${esc(h.sources.join(" + "))} · Published ${stamp(h.published)} SAST</small></div>`).join("")}</div></details>`;
 }
+export function inNewsArea(card, item) {
+  const area = card.active;
+  return (
+    !area ||
+    (!area.paused &&
+      ((item.centre && distance(area, item.centre)[0] <= area.radius) ||
+        (card.area === "monitoring" &&
+          item.area === area.province &&
+          item.place === area.name)))
+  );
+}
 export function breakins(card) {
   const b = card.data.briefing;
   if (!b?.breakins || card.area === "monitoring") return "";
@@ -120,7 +131,7 @@ export function breakins(card) {
   );
   return `<section class="bulletins"><details ${hits.length ? "open" : ""}><summary>${title} · ${hits.length || (available ? "0" : "—")}</summary>
   <small>Published in the past 30 days · Unverified · Independent of incident filters. News alerts are optional. ${area ? "Distance uses public place centres only. " + (missing ? missing + " without centres nationwide. Choose All reports to review them." : "") : "A mention may refer to an older event."}</small>
-  ${scanNote(b)}
+  <details class="archive-info"><summary>Archive details</summary>${scanNote(b)}</details>
   ${evidence(hits)}
   ${hits.length ? mentions(hits) : "<small>Local reports may be missing. No conclusion about safety is possible.</small>"}
   </details>
@@ -212,7 +223,7 @@ export function areaCoverage(data) {
   ${coverageNote(b, [...hits, ...nearby, ...robberies], available)}
   ${localDates(hits, nearby, available)}
   ${review(b, area)}
-  ${scanNote(b)}
+  <details class="archive-info"><summary>Archive details</summary>${scanNote(b)}</details>
   ${evidence(hits)}
   ${hits.length ? mentions(hits) : ""}
   <details><summary>Other places within ${Number(area.radius)} km · ${count(nearby)} ${count(nearby) === 1 ? "mention" : "mentions"}</summary><small>Separate from exact matches · Distance to public place centres</small>${mentions(nearby)}</details>
@@ -320,19 +331,8 @@ export async function drawNews(card, map) {
       });
   }
   const buckets = new Map();
-  const area = card.active;
   for (const g of groups) {
-    if (
-      area &&
-      (area.paused ||
-        (!(g.centre && distance(area, g.centre)[0] <= area.radius) &&
-          !(
-            card.area === "monitoring" &&
-            g.area === area.province &&
-            g.place === area.name
-          )))
-    )
-      continue;
+    if (!inNewsArea(card, g)) continue;
     const k = g.place + "|" + g.area;
     if (!buckets.has(k)) buckets.set(k, []);
     buckets.get(k).push(g);
@@ -379,7 +379,7 @@ export async function drawNews(card, map) {
   }
   const out = card.root.querySelector("#mappedNews");
   if (out)
-    out.textContent = `Places mapped ${area ? "in selected area" : "nationwide"} · ${indexed.size} / ${buckets.size} · Choose All reports for the national view. Unresolved places remain in Overview.`;
+    out.textContent = `Places mapped ${card.active ? "in selected area" : "nationwide"} · ${indexed.size} / ${buckets.size} · Choose All reports for the national view. Unresolved places remain in Overview.`;
 }
 
 export function feedHealth(card) {
@@ -391,7 +391,7 @@ export function feedHealth(card) {
     ([, v]) => !v.published || now() - v.published > 7 * day,
   );
   const eligible = b.eligible && b.eligible <= now();
-  return `<div class="scope-status"><strong>RSS · ${working.length}/${feeds.length} connected</strong><span class="${delayed.length ? "amber" : "mint"}">${delayed.length} older than 7 days or undated</span><small>Local coverage varies · ${esc(b.feeds["alerts.live"]?.status || "Unavailable")} · alerts.live</small>
+  return `<div class="scope-status rss-health"><strong>RSS · ${working.length}/${feeds.length} connected</strong><span class="${delayed.length ? "amber" : "mint"}">${delayed.length} older than 7 days or undated</span><small>Local coverage varies · ${esc(b.feeds["alerts.live"]?.status || "Unavailable")} · alerts.live</small>
  ${card.data.admin ? (eligible ? button("refresh", "Refresh news", "RefreshCw", "link") : `<small>${b.eligible ? "Refresh available " + stamp(b.eligible) + " SAST" : "Automatic retries pending"}</small>`) : ""}</div>`;
 }
 export function combined(card, rows) {

@@ -18,7 +18,16 @@
 
 All screenshots use a local test harness with simulated locations, reports and devices. **Synthetic test reports are excluded from the installation.**
 
-## New in 1.12.0
+## New in 1.13.0
+
+* **Overview** brings the map and recent incidents closer to the top. The report cards show activity, priority, distance and direction. Break-in and robbery counts open separate news map views for the selected area.
+* **Near me** switches from a watch to the phone view. **Back to watch** returns to the previous area. **Filters** keeps active choices visible when collapsed.
+* **High contrast** joins the existing colour themes. The dashboard supports keyboard focus during refresh, reduced motion and shorter tab labels on small cards.
+* **Settings** includes a section menu and feedback for unsaved and saved changes.
+
+Restart Home Assistant after updating and refresh the dashboard. Existing settings carry over. [Dashboard guide](docs/guide.md#overview-and-crime-map)
+
+## Features introduced in 1.12.0
 
 * **Local crime coverage** now draws on 70 free public RSS feeds, with 19 supporting archive checks. The reader looks for break-ins and robberies in English and Afrikaans in the text publishers include with their feeds. [Coverage test and sources](docs/sources.md#national-feed-check-in-1120)
 * **Near me** lists robbery mentions separately from break-ins. On **Crime Map → News by place**, select all robberies, home robberies or armed robberies. Choose **All reports** for national coverage. Circles show public place centres. A publication may refer to an older event.
@@ -94,7 +103,7 @@ Fresh installations start with online sources disabled. Upgrades retain existing
 
 There is no hosted national inbox or preconfigured operator in this release. The portal starts empty on loopback. Only an operator with permission can enable a partner feed. Community reports are unverified and display only. A blank map may indicate missing coverage.
 
-Install **crime-watch-za-v1.12.0.zip** in Home Assistant or update with HACS, restart Core and refresh the dashboard. The [separate operator ZIP](https://github.com/skstussy/ha-crime-watch-za/releases/download/v1.12.0/cwza-network-v1.12.0.zip) runs independently on a computer with Python 3.14. Keep it outside Home Assistant.
+Install **crime-watch-za-v1.13.0.zip** in Home Assistant or update with HACS, restart Core and refresh the dashboard. The [separate operator ZIP](https://github.com/skstussy/ha-crime-watch-za/releases/download/v1.13.0/cwza-network-v1.13.0.zip) runs independently on a computer with Python 3.14. Keep it outside Home Assistant.
 
 ## New in 1.2.0
 
@@ -144,7 +153,7 @@ The map covers Eastern Cape, Free State, Gauteng, KwaZulu-Natal, Limpopo, Mpumal
 
 Use Home Assistant Core 2026.12 or later. Tested with 2026.12.2. Back up your configuration before upgrading.
 
-1. Download and extract [crime-watch-za-v1.12.0.zip](https://github.com/skstussy/ha-crime-watch-za/releases/download/v1.12.0/crime-watch-za-v1.12.0.zip) into your Home Assistant configuration directory. Check that the resulting path is `/config/custom_components/crime_watch_za/manifest.json`. The source ZIP is for development.
+1. Download and extract [crime-watch-za-v1.13.0.zip](https://github.com/skstussy/ha-crime-watch-za/releases/download/v1.13.0/crime-watch-za-v1.13.0.zip) into your Home Assistant configuration directory. Check that the resulting path is `/config/custom_components/crime_watch_za/manifest.json`. The source ZIP is for development.
 2. Restart Home Assistant. Under **Settings → Devices & services → Add integration**, search for **Crime Watch ZA**. Set your Home radius and notification preferences. Leave file import off unless you have an authorised file.
 3. Refresh the browser or Companion App. Edit a dashboard, choose **Add card → Crime Watch ZA**, then select a theme, starting tab, default period and home marker preference. A wide section or panel view gives the map more space.
 4. Open **My Watch Areas**. Check Home against the location configured in Home Assistant. Choose categories, severity and quiet hours. No manual resource entry is needed.
@@ -155,7 +164,7 @@ Add `https://github.com/skstussy/ha-crime-watch-za` under **HACS → Custom repo
 
 ## Features
 
-* Six responsive tabs, a visual editor, five colour themes, and a local map with pan, zoom, fullscreen, clustering, heatmap, approximate pins and filters.
+* Six responsive tabs, a visual editor, six colour themes including High contrast, and a local map with pan, zoom, fullscreen, clustering, heatmap, approximate pins and filters.
 * Eleven incident categories, four severity levels, a 1–100 km radius per area, and up to 25 areas including Home. Distance and bearing use Home unless you select Near me.
 * Day, week and month charts, rolling comparisons, day of week, time of day, hotspots, and count comparisons for areas with sufficient reports.
 * Home Assistant persistent notifications or a registered Companion App target, plus daily and Monday summaries and unusual activity alerts.

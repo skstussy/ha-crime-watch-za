@@ -17,7 +17,9 @@ python = os.getenv("HUB_PYTHON", sys.executable)
 with tempfile.TemporaryDirectory() as folder:
     root = Path(folder)
     state = root / "private"
-    with zipfile.ZipFile("dist/cwza-network-v1.12.0.zip") as z:
+    manifest = Path("custom_components/crime_watch_za/manifest.json")
+    version = json.loads(manifest.read_text(encoding="utf-8"))["version"]
+    with zipfile.ZipFile(f"dist/cwza-network-v{version}.zip") as z:
         assert not any(
             x.endswith((".sqlite3", "config.json", "manifest.json")) for x in z.namelist()
         )

@@ -24,7 +24,7 @@ async def async_setup(hass, config):
     await hass.http.async_register_static_paths(
         [StaticPathConfig(PATH, str(Path(__file__).parent / "www"), False)]
     )
-    add_extra_js_url(hass, PATH + "/crime-watch-za.js?v=1.12.0")
+    add_extra_js_url(hass, PATH + "/crime-watch-za.js?v=1.13.0")
     websocket_api.async_register_command(hass, dashboard)
 
     async def record(call):

@@ -12,6 +12,9 @@ export function draw(card, el, rows, area, overview) {
     minZoom: 5,
     maxZoom: 18,
     zoomControl: false,
+    zoomSnap: 0.25,
+    zoomAnimation: !window.matchMedia("(prefers-reduced-motion: reduce)")
+      .matches,
     scrollWheelZoom: false,
     preferCanvas: true,
     attributionControl: false,
@@ -27,7 +30,9 @@ export function draw(card, el, rows, area, overview) {
     .addTo(map);
   const ring = L.circle(point(center), {
     radius: center.radius * 1000,
-    color: "#36d6b3",
+    color: el.closest("ha-card").classList.contains("light")
+      ? "#006758"
+      : "#52ecbf",
     dashArray: "7 6",
     weight: 2,
     fillOpacity: 0.06,
@@ -91,17 +96,17 @@ export function draw(card, el, rows, area, overview) {
       const render = L.canvas({ pane: "tilePane", padding: 0.25 });
       for (const [key, style] of Object.entries({
         admin: {
-          fillColor: light ? "#e8edf3" : "#192f45",
+          fillColor: light ? "#e8edf3" : "#152c40",
           fillOpacity: 1,
           color: "#4b657a",
           weight: 1,
         },
         urban: {
-          fillColor: light ? "#cedbe5" : "#223f54",
+          fillColor: light ? "#cedbe5" : "#203b4f",
           fillOpacity: 0.95,
           stroke: false,
         },
-        roads: { color: "#66839a", weight: 1.65, opacity: 0.62, fill: false },
+        roads: { color: "#66839a", weight: 1.45, opacity: 0.54, fill: false },
       }))
         if (cfg[key] !== false)
           L.geoJSON(geo[key], {
@@ -114,10 +119,35 @@ export function draw(card, el, rows, area, overview) {
         labels.clearLayers();
         if (streets || !cfg.labels) return;
         const used = [],
-          bounds = map.getBounds();
+          bounds = map.getBounds(),
+          size = map.getSize();
+        // Reserve space for the pins and clusters Leaflet actually drew.
+        const frame = el.getBoundingClientRect();
+        const pins = Array.from(
+          el.querySelectorAll(".leaflet-marker-pane .leaflet-marker-icon"),
+          (pin) => {
+            const rect = pin.getBoundingClientRect();
+            return L.bounds(
+              [rect.left - frame.left, rect.top - frame.top],
+              [rect.right - frame.left, rect.bottom - frame.top],
+            );
+          },
+        );
         for (const [name, , lat, lon, province] of places) {
           if (province || !bounds.contains([lat, lon])) continue;
           const p = map.latLngToContainerPoint([lat, lon]);
+          const margin = Math.min(82, name.length * 3.8 + 6);
+          if (
+            p.x < margin ||
+            p.x > size.x - margin ||
+            p.y < 16 ||
+            p.y > size.y - 32 ||
+            (p.y < 92 && p.x < margin + 46) ||
+            (p.y < 58 && p.x > size.x - margin - 46)
+          )
+            continue;
+          const box = L.bounds(p.subtract([margin, 13]), p.add([margin, 13]));
+          if (pins.some((pin) => pin.intersects(box))) continue;
           if (
             used.some(
               (q) => Math.abs(p.x - q.x) < 105 && Math.abs(p.y - q.y) < 36,
@@ -139,6 +169,7 @@ export function draw(card, el, rows, area, overview) {
         }
       }
       map.on("moveend", label);
+      map.on("reportschanged", label);
       label();
     })
     .catch(() => notice("Local geography unavailable"));
@@ -208,6 +239,7 @@ export function draw(card, el, rows, area, overview) {
       );
       group.addTo(events);
     }
+    map.fire("reportschanged");
   };
   card.replay(rows);
   if (cfg.home && card.area !== "monitoring" && !card.nearby)

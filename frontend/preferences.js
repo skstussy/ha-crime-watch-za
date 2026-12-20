@@ -3,6 +3,7 @@ export const themes = {
   auto: "Home Assistant · Native",
   dark: "Deep navy",
   light: "Light",
+  contrast: "High contrast",
   oled: "Midnight black · OLED",
   custom: "Custom colours",
 };
@@ -116,5 +117,5 @@ export function monitoring(c) {
  <p>Separate from Near me. Choose a consenting phone. HA can record proximity counts and distances. GPS stays in HA.</p>
  <div class="split">${select("gps_tracker", "GPS tracker", { none: "Disabled", ...pairs(ids) }, s.gps_tracker || "none")}${input("gps_radius", "Radius · km", "number", s.gps_radius || 5, 'min="1" max="100"')}</div>
  ${toggle("gps_alerts", "Send proximity alerts", s.gps_alerts)}
- <small>New local, file or sensor reports up to 15 minutes old. Uses Home categories, severity, watch alerts and quiet hours. Requires notifications on and a GPS update under 30 minutes with known accuracy inside the radius. News is excluded.</small></section>`;
+ <small>New local, file or sensor reports up to 15 minutes old. Uses Home categories, severity, watch alerts and quiet hours. Requires notifications on and a GPS update under 30 minutes with known accuracy inside the radius. For news mentions, use Local news alerts.</small></section>`;
 }
