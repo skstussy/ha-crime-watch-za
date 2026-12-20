@@ -17933,8 +17933,7 @@ nav .chosen {
     animation: route 2.8s ease-out;
   }
   .enter :is(.metrics section, .mention-action, .report, .news-story),
-  .enter .filters:not(.folded),
-  dialog[open] .line {
+  .enter .filters:not(.folded) {
     animation: rise 0.38s cubic-bezier(0.2, 0.8, 0.3, 1) backwards;
     animation-delay: calc(42ms * var(--i, 0));
   }

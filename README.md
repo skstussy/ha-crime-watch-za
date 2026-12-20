@@ -18,7 +18,17 @@
 
 All screenshots use a local test harness with simulated locations, reports and devices. **Synthetic test reports are excluded from the installation.**
 
-## New in 1.14.0
+## New in 1.15.0
+
+* **Overview** adds a skyline, animated report charts and a radar sweep. Hover over a recent report or focus it using the keyboard to highlight its marker or cluster on the map.
+* **News mentions** has eight illustrated shortcuts. Choose a topic to see the matching places. On phones, expand **Serious crime** to see the six additional categories.
+* **Latest news by place** appears when there are matching publications but no timed reports for your selection. It shows up to three entries with sources and publication times in SAST. The **Delayed** label marks publications older than 24 hours. A publication date does not establish when an incident happened.
+
+[Watch the animated preview with simulated data](docs/visual-overview.gif) · [Dashboard guide](docs/guide.md#overview-and-crime-map)
+
+The dashboard follows your device’s reduced motion setting. Existing watches, feed schedules and alert rules carry over. Restart Home Assistant Core after updating and refresh the dashboard.
+
+## Features introduced in 1.14.0
 
 **Serious crime** adds six shortcuts under **Overview → News mentions** for murder, home invasion / robbery, kidnapping, shooting, hijacking and armed robbery. Select a count to open its map. Choose a watch, a monitoring area or **Near me** to filter by radius. On small screens, expand **Serious crime** to see all six categories.
 
@@ -113,7 +123,7 @@ Fresh installations start with online sources disabled. Upgrades retain existing
 
 There is no hosted national inbox or preconfigured operator in this release. The portal starts empty on loopback. Only an operator with permission can enable a partner feed. Community reports are unverified and display only. A blank map may indicate missing coverage.
 
-Install **crime-watch-za-v1.14.0.zip** in Home Assistant or update with HACS, restart Core and refresh the dashboard. The [separate operator ZIP](https://github.com/skstussy/ha-crime-watch-za/releases/download/v1.14.0/cwza-network-v1.14.0.zip) runs independently on a computer with Python 3.14. Keep it outside Home Assistant.
+Install **crime-watch-za-v1.15.0.zip** in Home Assistant or update with HACS, restart Core and refresh the dashboard. The [separate operator ZIP](https://github.com/skstussy/ha-crime-watch-za/releases/download/v1.15.0/cwza-network-v1.15.0.zip) runs independently on a computer with Python 3.14. Keep it outside Home Assistant.
 
 ## New in 1.2.0
 
@@ -163,7 +173,7 @@ The map covers Eastern Cape, Free State, Gauteng, KwaZulu-Natal, Limpopo, Mpumal
 
 Use Home Assistant Core 2026.12 or later. Tested with 2026.12.2. Back up your configuration before upgrading.
 
-1. Download and extract [crime-watch-za-v1.14.0.zip](https://github.com/skstussy/ha-crime-watch-za/releases/download/v1.14.0/crime-watch-za-v1.14.0.zip) into your Home Assistant configuration directory. Check that the resulting path is `/config/custom_components/crime_watch_za/manifest.json`. The source ZIP is for development.
+1. Download and extract [crime-watch-za-v1.15.0.zip](https://github.com/skstussy/ha-crime-watch-za/releases/download/v1.15.0/crime-watch-za-v1.15.0.zip) into your Home Assistant configuration directory. Check that the resulting path is `/config/custom_components/crime_watch_za/manifest.json`. The source ZIP is for development.
 2. Restart Home Assistant. Under **Settings → Devices & services → Add integration**, search for **Crime Watch ZA**. Set your Home radius and notification preferences. Leave file import off unless you have an authorised file.
 3. Refresh the browser or Companion App. Edit a dashboard, choose **Add card → Crime Watch ZA**, then select a theme, starting tab, default period and home marker preference. A wide section or panel view gives the map more space.
 4. Open **My Watch Areas**. Check Home against the location configured in Home Assistant. Choose categories, severity and quiet hours. No manual resource entry is needed.

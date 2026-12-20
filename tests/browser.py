@@ -91,7 +91,7 @@ with sync_playwright() as pw:
           return c.data===testData && testData.areas[0].lat===-25.75 &&
             Object.keys(c.h.states||{}).every(id=>id.startsWith("device_tracker.test")||id==="device_tracker.router")
         }""")
-        page.screenshot(path="docs/" + name + ".png", full_page=True)
+        page.screenshot(path="docs/" + name + ".png", full_page=True, animations="disabled")
 
     def click(a):
         page.locator('[data-a="' + a + '"]').first.click(timeout=3000)
@@ -546,6 +546,7 @@ with sync_playwright() as pw:
         assert serious.locator("button").evaluate_all(
             "es=>es.every(e=>e.scrollWidth<=e.clientWidth && e.offsetHeight>=44)"
         )
+    snap("serious-crime")
     page.set_viewport_size({"width": 390, "height": 850})
     for topic in ("murder", "homeRobbery", "kidnapping", "shooting", "hijacking", "armedRobbery"):
         click("seriousMap:" + topic)
