@@ -39,6 +39,7 @@ import {
   dragEditor,
 } from "./insights.js";
 import extras from "./insights.css";
+import { intelligence, discoverySettings } from "./live.js";
 import css from "./style.css";
 import layout from "./layout.css";
 import motion from "./motion.css";
@@ -255,6 +256,7 @@ class CrimeCard extends HTMLElement {
           "dateDays",
           "newsTopic",
           "newsScope",
+          "liveScope",
           "historyShade",
           "compareDistrict",
           "area",
@@ -648,7 +650,7 @@ class CrimeCard extends HTMLElement {
     return `<div class="settings-tools">
   <label>${icon("Settings")}<select id="jump" aria-label="Jump to setting"><option value="">Jump to setting</option></select></label>
   <output role="status" id="changes"></output>
-  </div><form id="settings">${newsOptions(this.data)}${onlineSettings(this.data)}${monitoring(this)}${preferences(this)}${contextSettings(this.data)}<div class="split"><section><h3>Notifications</h3>
+  </div><form id="settings">${newsOptions(this.data)}${onlineSettings(this.data)}${monitoring(this)}${preferences(this)}${contextSettings(this.data)}${discoverySettings(this.data)}<div class="split"><section><h3>Notifications</h3>
   ${toggle("alerts", "Send notifications", s.alerts)}
   ${select("companion", "Delivery target", Object.hasOwn(targets, s.companion) ? targets : { ...targets, [s.companion]: "Unavailable device" }, s.companion)}
   ${btn("testDelivery", "Send test notification", "ShieldCheck", "link")}<output id="testResult" role="status"></output><small>Uses the saved destination. No coordinates or incident will be sent. One test per minute.</small>
@@ -802,8 +804,8 @@ class CrimeCard extends HTMLElement {
            : ""
        }
        ${timed ? `<div class="notice">${icon("CircleAlert", 16)}<span>${Object.keys(d.online || {}).length ? "" : status === "Local only" ? "Local reports only. " : status === "Available" ? "Local and watch reports. " : "Watch feed " + status.toLowerCase() + ". Showing saved reports. "}Unverified · no live police feed.</span><span>${d.metrics.updated ? "Updated " : ""}${stamp(d.metrics.updated)} · SAST</span></div>` : ""}
-   ${this.nearby ? (district ? watch : "") + locationControls(this) : district && this.mode !== "wolf" ? watch : ""}
-   ${this.location?.paused ? "" : [() => this.overview(rows), () => this.mapPanel(true), () => `${combined(this, rows)}<section>${title("Incidents · " + rows.length)}<small>Unverified · ${this.area === "monitoring" ? "distance from centre" : this.nearby ? "distance from phone" : "distance from home"}</small>${this.list(rows, this.limit)}${rows.length > this.limit ? btn("more", "Show more") : ""}</section>`, () => statistics(this, rows, all), () => this.watches(), () => this.settings()][this.tab]()}
+   ${this.nearby ? (district || this.tab === 6 ? watch : "") + locationControls(this) : district && this.mode !== "wolf" ? watch : ""}
+   ${this.location?.paused ? "" : [() => this.overview(rows), () => this.mapPanel(true), () => `${combined(this, rows)}<section>${title("Incidents · " + rows.length)}<small>Unverified · ${this.area === "monitoring" ? "distance from centre" : this.nearby ? "distance from phone" : "distance from home"}</small>${this.list(rows, this.limit)}${rows.length > this.limit ? btn("more", "Show more") : ""}</section>`, () => statistics(this, rows, all), () => this.watches(), () => this.settings(), () => intelligence(this, watch)][this.tab]()}
    ${timed && !this.location?.paused ? `<div class="secondary-actions">${this.active && rows.length ? btn("historyHere", "Historical district statistics", "Map", "link") : ""}${contextButtons(this)}</div>` : ""}
    ${this.tab === 0 && !this.location?.paused && !this.config.hide_activity ? activity(this) : ""}
    ${this.tab === 0 && d.admin && !d.monitoring ? `<section class="source-info"><strong>Choose your area and optional news alerts</strong>${btn("startGuide", "Guided setup", "Settings", "link")}</section>` : ""}
@@ -1289,7 +1291,7 @@ class CrimeCard extends HTMLElement {
         return this.refresh();
       case "tab":
         this.tab = Number(id);
-        if (this.tab >= 4 && this.nearby) this.switchArea("home");
+        if ([4, 5].includes(this.tab) && this.nearby) this.switchArea("home");
         this.frame = 24;
         if (this.tab === 1 && this.mode === "district") loadHistory(this);
         this.dirty = false;
@@ -1334,6 +1336,9 @@ class CrimeCard extends HTMLElement {
         break;
       case "locate":
         this.view = null;
+        break;
+      case "liveMore":
+        this.limit += 40;
         break;
       case "show":
         this.mode = "reports";

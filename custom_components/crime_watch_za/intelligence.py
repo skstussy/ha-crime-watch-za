@@ -33,6 +33,18 @@ DEFAULT_POLICY = dict(
     weekly_hour=-1,
     weekly_minute=0,
     coverage_warning=False,
+    adaptive=False,
+    window=6,
+    gdelt=False,
+    mail_entry="",
+    mail_sender="",
+    mail_folder="",
+    mail_alerts=False,
+    entry_alerts=False,
+    reminder=False,
+    proximity=0,
+    destination="",
+    destination_radius=5,
 )
 NEW_METRICS = dict(
     gps_accuracy="GPS accuracy",
@@ -50,7 +62,22 @@ def validate(policy, settings, targets, trackers):
     p = {**DEFAULT_POLICY, **policy}
     for k in ("history", "profiles", "arrival", "stale", "coverage_warning", "independent"):
         check(type(p[k]) is bool)
+    for k in ("adaptive", "gdelt", "entry_alerts", "reminder", "mail_alerts"):
+        check(type(p[k]) is bool)
+    check(type(p["window"]) is int and p["window"] in (6, 12, 24, 48))
+    for k in ("mail_entry", "mail_folder", "mail_sender", "destination"):
+        check(type(p[k]) is str and len(p[k]) <= 160 and p[k].isprintable())
+        p[k] = p[k].strip()
+    if p["mail_entry"]:
+        check(
+            p["mail_folder"] and re.fullmatch(r"[\w.+-]+@[\w.-]+\.[a-zA-Z]{2,63}", p["mail_sender"])
+        )
+        p["mail_sender"] = p["mail_sender"].casefold()
+    else:
+        p.update(mail_folder="", mail_sender="", mail_alerts=False)
     for k, lo, hi in (
+        ("destination_radius", 1, 100),
+        ("proximity", 0, 5),
         ("travel", 1, 100),
         ("weekly_hour", -1, 23),
         ("daily_minute", 0, 59),

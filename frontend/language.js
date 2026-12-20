@@ -184,6 +184,17 @@ Incidents|Voorvalle
 Statistics|Statistiek
 My Watch Areas|My waggebiede
 Settings|Instellings
+Live Intelligence|Aktuele inligting
+Live|Nou
+Publication window|Publikasietydperk
+Source performance|Bronprestasie
+Discovery and freshness|Ontdekking en tydigheid
+Timeline|Tydlyn
+Today|Vandag
+Yesterday|Gister
+Previous 7 days|Vorige 7 dae
+Previous 30 days|Vorige 30 dae
+Private bulletins|Privaat berigte
 Neighbourhood monitoring|Buurtmonitering
 Local only|Slegs plaaslik
 Quick report|Vinnige verslag

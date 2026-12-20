@@ -85,7 +85,7 @@ def aliases(value):
     for pair in value.split(";") if value else ():
         key, target = (part.strip().casefold() for part in pair.split("="))
         if (
-            not re.fullmatch(r"[^\W\d_]{3,24}(?: [^\W\d_]{2,24}){0,2}", key)
+            not re.fullmatch(r"[^\W\d_]{3,24}(?: [^\W\d_]{2,24}){0,4}", key)
             or key in ALIASES
             or target not in ALIASES
             or key in result
@@ -97,6 +97,11 @@ def aliases(value):
 
 
 def expand(text, substitutions):
+    # Public landmarks resolve only to a named locality, never to building coordinates.
+    text = re.sub(
+        r"\btyger ?valley (?:shopping (?:centre|center)|centre|mall)\b", "bellville", text
+    )
+    text = re.sub(r"\bsandton city(?: shopping centre| mall)?\b", "sandton", text)
     if not substitutions:
         return text
     pattern = "|".join(sorted(substitutions, key=len, reverse=True))
@@ -130,6 +135,14 @@ def indexed(text, regions):
             "inbraak",
             "rooftog",
             "huisroof",
+            "murder",
+            "kidnapping",
+            "shooting",
+            "hijacking",
+            "moord",
+            "ontvoering",
+            "skietery",
+            "kaping",
         }:
             end = (
                 i - 1

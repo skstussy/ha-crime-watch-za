@@ -349,3 +349,223 @@ dialog.drawer::before {
     padding-top: 6px;
   }
 }
+
+.intelligence,
+.intel-grid,
+.intel-stats,
+.source-row summary,
+.intel-entry {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+  align-items: start;
+}
+.intelligence {
+  overflow-wrap: anywhere;
+}
+.intel-grid {
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+}
+.intel-stats {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 15px 0;
+}
+.live-banner {
+  background: linear-gradient(
+    115deg,
+    color-mix(in srgb, var(--ink) 9%, var(--panel)),
+    var(--panel) 68%
+  );
+}
+.intelligence .line {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.intelligence .line label {
+  max-width: 100%;
+}
+.intelligence .line select {
+  max-width: 100%;
+}
+.intel-stats > div {
+  background: var(--subtle);
+  border: 1px solid var(--edge);
+  border-radius: 13px;
+  padding: 14px;
+  min-height: 95px;
+}
+.intel-stats strong {
+  font-size: clamp(18px, 2cqw, 27px);
+  font-variant-numeric: tabular-nums;
+}
+.intelligence small {
+  display: block;
+  color: var(--muted);
+  line-height: 1.55;
+  font-size: 12px;
+}
+.intel-stats svg {
+  color: var(--ink);
+  float: right;
+}
+.intel-stats small {
+  margin-bottom: 10px;
+}
+.intelligence h4 {
+  color: var(--ink);
+  font-size: 13px;
+  margin: 19px 0 5px;
+}
+.intel-entry {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  padding: 15px 0;
+  border-top: 1px solid var(--edge);
+  font-size: 14px;
+  align-items: center;
+}
+.intel-entry > svg,
+.source-row strong,
+.intelligence h3 svg {
+  color: var(--ink);
+}
+.intel-entry.news > svg {
+  color: var(--amber);
+}
+.intel-entry small {
+  margin-top: 4px;
+}
+.intel-entry.search > svg,
+.intel-entry.mail > svg {
+  color: var(--muted);
+}
+.source-row summary {
+  grid-template-columns: minmax(0, 1fr) 18% 44px 58px;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+  min-height: 52px;
+  font-size: 13px;
+  padding: 9px 0;
+  border-top: 1px solid var(--edge);
+  font-variant-numeric: tabular-nums;
+}
+.source-row summary::-webkit-details-marker {
+  display: none;
+}
+.source-row summary > span:first-child::before {
+  content: "› ";
+  color: var(--ink);
+}
+.source-row[open] summary > span:first-child::before {
+  content: "⌄ ";
+}
+.source-row b {
+  text-align: right;
+}
+.source-row div {
+  padding: 11px;
+  background: var(--subtle);
+  border-radius: 9px;
+  margin-bottom: 9px;
+}
+.source-row div small + small {
+  margin-top: 6px;
+}
+.meter {
+  height: 6px;
+  background: var(--edge);
+  border-radius: 9px;
+  overflow: hidden;
+}
+.meter i {
+  display: block;
+  background: var(--ink);
+  height: 100%;
+  border-radius: 9px;
+}
+@container (max-width:1080px) {
+  nav .wide {
+    display: none;
+  }
+  nav .short {
+    display: inline;
+  }
+}
+@container (max-width:850px) {
+  .intel-grid {
+    grid-template-columns: 1fr;
+  }
+  .intel-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container (max-width:700px) {
+  nav {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 3px;
+  }
+  nav button:last-child {
+    grid-column: span 2;
+  }
+  nav button,
+  .auto nav button {
+    padding: 5px 0;
+    gap: 3px;
+    font-size: 11px;
+  }
+}
+@container (max-width:520px) {
+  .intel-stats {
+    gap: 7px;
+  }
+  .intel-stats > div {
+    padding: 10px;
+  }
+  .intel-entry {
+    gap: 8px;
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .intel-entry > :last-child {
+    grid-column: 2;
+    justify-self: start;
+  }
+  .intelligence .line label {
+    width: 100%;
+    min-width: 0;
+  }
+  .source-row summary {
+    grid-template-columns: minmax(0, 1fr) 40px 55px;
+  }
+  .meter {
+    display: none;
+  }
+}
+@container (max-width:390px) {
+  nav button svg {
+    display: none;
+  }
+  .intel-stats svg {
+    display: none;
+  }
+}
+
+@container (min-width:361px) and (max-width:700px) {
+  nav {
+    display: grid;
+    grid-template-columns: 1.22fr 1fr 1fr 1fr 1fr 1.18fr 1fr;
+    gap: 1px;
+  }
+  nav button:last-child {
+    grid-column: auto;
+  }
+  nav button,
+  .auto nav button {
+    flex-direction: column;
+    font-size: 11px;
+    letter-spacing: -0.02em;
+  }
+  nav button svg {
+    display: block;
+  }
+}

@@ -18,7 +18,21 @@
 
 All screenshots use a local test harness with simulated locations, reports and devices. **Synthetic test reports are excluded from the installation.**
 
-## New in 1.16.0
+## New in 1.17.0
+
+**How recent is the information near you?** Open **Live Intelligence** (Live on a phone) to see when reports occurred, when news was published and when Crime Watch first saw it. Switch between Home, a monitored area, a saved watch, Near me and the national view.
+
+* **Fresher news.** Choose adaptive checks, a 6–48 hour publication window and separate delayed notices. All eight topics now have a rolling 30-day index including supported archives. Older archive pages stay silent.
+* **Better local matching.** The reader understands more English and Afrikaans phrases, structured security bulletins and public landmarks. A better location can qualify after an earlier unmatched story.
+* **Optional discovery.** Try nationwide GDELT search or connect a dedicated Home Assistant IMAP folder for approved bulletins. These channels have separate administrator-only timelines. Search is experimental and can time out.
+* **GPS controls.** Set a destination radius, distance-based priority, entry alerts and a single reminder for eligible recent timed reports.
+* **Source performance.** Inspect feed delays, unplaced matches, exclusions and local yield over 30 and 90 days. Tracking begins on upgrade.
+
+[Live Intelligence preview with simulated data](docs/intelligence.png) · [Configuration and limits](docs/guide.md#live-intelligence) · [Installation ZIP](https://github.com/skstussy/ha-crime-watch-za/releases/download/v1.17.0/crime-watch-za-v1.17.0.zip)
+
+New external sources and notification behaviours are opt-in. Local news can be delayed or incomplete. Nothing in the feed establishes that a neighbourhood is safe.
+
+## Features introduced in 1.16.0
 
 * **Choose alerts for eight news topics.** Set separate choices for the monitoring area and phone, choose priority and allow specific topics through quiet hours. Alerts label news as unverified. New subscriptions start off.
 * **See what the feeds cover.** Expand Monitoring status for seven-day and 30-day matches, publishers, freshness and gaps. English and Afrikaans matching filters more follow-ups and repeated headlines.
@@ -26,7 +40,7 @@ All screenshots use a local test harness with simulated locations, reports and d
 * **Customise Overview and the map.** Reorder widgets, adjust motion and map layers, try wall display mode or add small GPS, coverage and alert cards.
 * **Review Home briefings and alert decisions.** Compare daily and weekly counts, use new automation entities and run a GPS simulation without sending a notification. Optional private history expires after seven days.
 
-[Configure monitoring and alerts](docs/guide.md#monitoring-and-alerts) · [Download installation ZIP](https://github.com/skstussy/ha-crime-watch-za/releases/download/v1.16.0/crime-watch-za-v1.16.0.zip)
+[Configure monitoring and alerts](docs/guide.md#monitoring-and-alerts) · [Download installation ZIP](https://github.com/skstussy/ha-crime-watch-za/releases/download/v1.17.0/crime-watch-za-v1.17.0.zip)
 
 ## Features introduced in 1.15.0
 
@@ -133,7 +147,7 @@ Fresh installations start with online sources disabled. Upgrades retain existing
 
 There is no hosted national inbox or preconfigured operator in this release. The portal starts empty on loopback. Only an operator with permission can enable a partner feed. Community reports are unverified and display only. A blank map may indicate missing coverage.
 
-Install **crime-watch-za-v1.16.0.zip** in Home Assistant or update with HACS, restart Core and refresh the dashboard. The [separate operator ZIP](https://github.com/skstussy/ha-crime-watch-za/releases/download/v1.16.0/cwza-network-v1.16.0.zip) runs independently on a computer with Python 3.14. Keep it outside Home Assistant.
+Install **crime-watch-za-v1.17.0.zip** in Home Assistant or update with HACS, restart Core and refresh the dashboard. The [separate operator ZIP](https://github.com/skstussy/ha-crime-watch-za/releases/download/v1.17.0/cwza-network-v1.17.0.zip) runs independently on a computer with Python 3.14. Keep it outside Home Assistant.
 
 ## New in 1.2.0
 
@@ -183,7 +197,7 @@ The map covers Eastern Cape, Free State, Gauteng, KwaZulu-Natal, Limpopo, Mpumal
 
 Use Home Assistant Core 2026.12 or later. Tested with 2026.12.2. Back up your configuration before upgrading.
 
-1. Download and extract [crime-watch-za-v1.16.0.zip](https://github.com/skstussy/ha-crime-watch-za/releases/download/v1.16.0/crime-watch-za-v1.16.0.zip) into your Home Assistant configuration directory. Check that the resulting path is `/config/custom_components/crime_watch_za/manifest.json`. The source ZIP is for development.
+1. Download and extract [crime-watch-za-v1.17.0.zip](https://github.com/skstussy/ha-crime-watch-za/releases/download/v1.17.0/crime-watch-za-v1.17.0.zip) into your Home Assistant configuration directory. Check that the resulting path is `/config/custom_components/crime_watch_za/manifest.json`. The source ZIP is for development.
 2. Restart Home Assistant. Under **Settings → Devices & services → Add integration**, search for **Crime Watch ZA**. Set your Home radius and notification preferences. Leave file import off unless you have an authorised file.
 3. Refresh the browser or Companion App. Edit a dashboard, choose **Add card → Crime Watch ZA**, then select a theme, starting tab, default period and home marker preference. A wide section or panel view gives the map more space.
 4. Open **My Watch Areas**. Check Home against the location configured in Home Assistant. Choose categories, severity and quiet hours. No manual resource entry is needed.

@@ -5,7 +5,7 @@ import hashlib
 import html
 import json
 import re
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from email.utils import parsedate_to_datetime
 from urllib.parse import urlsplit
 from xml.etree import ElementTree as ET
@@ -18,14 +18,13 @@ from .bulletins import (
     KNIGHT,
     MAX_PAGES,
     centres,
-    display,
     extract,
     is_break,
-    update_window,
 )
+from .freshness import assemble, cadence
 from .intelligence import KEYS
 from .locality import aliases, expand, locate, residential
-from .model import DAY, check, number
+from .model import DAY, SAST, check, number
 from .online import INVALID, PROVINCES, ProviderAccessError, download
 from .syndication import ENCODED, OMIT, ROBBERY, digest_entries, passage, plain, robbery_mention
 
@@ -141,7 +140,7 @@ PROVINCE_ARCHIVES = {
         "Smile FM",
     ),
 }
-PARSER_VERSION = 6
+PARSER_VERSION = 7
 HISTORY_BATCH = 4
 PAGE_LIMITS = {
     "NovaNews Crime": 24,
@@ -154,7 +153,7 @@ QUERY = {KNIGHT: {"format": "feed", "type": "rss"}}
 ALERTS = "alerts.live"
 SIA = "Community Wolf"
 TOPICS = {
-    "Hijacking": "hijack(?:ed|ing|ings|ers?)?|(?:motor|voertuig)?kapings?|gekaap|carjack(?:ed|ing|ings)",
+    "Hijacking": "hijack(?:ed|ing|ings|ers?)?|(?:motor|voertuig)?kapings?|gekaap|carjack(?:ed|ing|ings)|(?:motorist|driver) (?:was )?ordered out of (?:a |the |his |her )?(?:car|vehicle) at gunpoint",
     "Vehicle theft": "stolen (?:car|vehicle)s?|vehicle theft|motordiefstal|voertuigdiefstal",
     **ROBBERY,
     "Theft from vehicles": "theft from (?:a |motor )?vehicles?|car breakins?|diefstal uit (?:n )?(?:motor|voertuig)",
@@ -209,7 +208,7 @@ def latest_publication(items, now):
 
 
 FOLLOW_UP = re.compile(
-    r"\b(?:sentenc(?:e|ed|ing)|convicted|bail|court appearance|trial|appears? in court|years? ago|last (?:month|year)|verlede (?:jaar|maand)|hofverskyning|gevonnis|borgtog|skuldig bevind|anniversary|cold case|acquitted|last week|verlede week|the day before yesterday|eergister|(?:[2-9]|\d{2,}|two|three|four|five|six|seven|several|a few) days ago|(?:[2-9]|\d{2,}|twee|drie|vier|vyf|ses|sewe) dae gelede|(?:weeks?|months?) ago|(?:weke|maande) gelede)\b"
+    r"\b(?:sentenc(?:e|ed|ing)|convicted|bail|court appearance|trial|appears? in court|years? ago|last (?:month|year)|verlede (?:jaar|maand)|hofverskyning|gevonnis|borgtog|skuldig bevind|anniversary|arrested for|arrested in connection with|in hegtenis geneem|cold case|acquitted|last week|verlede week|the day before yesterday|eergister|(?:[2-9]|\d{2,}|two|three|four|five|six|seven|several|a few) days ago|(?:[2-9]|\d{2,}|twee|drie|vier|vyf|ses|sewe) dae gelede|(?:weeks?|months?) ago|(?:weke|maande) gelede)\b"
 )
 NEGATED = re.compile(
     r"\b(?:no|false|fake|geen|vals|hoax|denies|ontken|simulated|mock|drill|attempted|poging tot)\b.{0,24}\b(?:murder|moord|kidnapping|ontvoering|shooting|skietery|hijacking|kaping|robbery)\b"
@@ -223,7 +222,6 @@ def classify(title, summary, stamp):
     dated = re.search(r"\b(?:on|op) (\d{1,2}) ([a-z]+) (20\d{2})\b", text)
     if dated:
         from .bulletins import MONTHS
-        from .model import SAST
 
         try:
             af = "januarie februarie maart april mei junie julie augustus september oktober november desember".split()
@@ -256,6 +254,26 @@ def classify(title, summary, stamp):
     return {"follow_up": old, "story": key}
 
 
+def segments(item, source, title):
+    """Split only clearly structured bulletins. Each line must stand alone."""
+    if source == KNIGHT or not re.search(
+        r"\b(?:bulletin|crime report|incident summary|crime roundup|incident report|voorvalle|crime digest|incidents)\b",
+        title,
+    ):
+        return []
+    for tag in (ENCODED, "description"):
+        parts = plain(item.findtext(tag)).splitlines()[:80]
+        lines = [
+            v.strip()
+            for v in parts
+            if 10 <= len(v.strip()) <= 560
+            and re.match(r"^\s*(?:[-•*]|\d{1,2}[.)] |\d{1,2}:\d{2}\b|\d{4}-\d\d-\d\d\b)", v)
+        ]
+        if len(lines) >= 2:
+            return lines[:40]
+    return []
+
+
 def news(
     body,
     now,
@@ -266,6 +284,7 @@ def news(
     monitored="",
     robberies=None,
     serious=None,
+    split=True,
 ):
     """Keep topic, coarse region, publication time and transient hashed matching tokens."""
     check(len(body) <= 1024 * 1024)
@@ -285,7 +304,12 @@ def news(
     check(len(items) <= 250)
     if meta is not None:
         meta.update(items=len(items), published=latest_publication(items, now))
+        ttl = (root.findtext("channel/ttl") or "").strip()
+        if re.fullmatch(r"[0-9]{1,6}", ttl) and int(ttl):
+            meta["ttl"] = int(ttl) * 60
     rows = []
+    rejected_dates = 0
+    excluded_terms = 0
     for item in items:
         try:
             dt = parsedate_to_datetime(item.findtext("pubDate"))
@@ -313,6 +337,27 @@ def news(
                         meta["area_items"] = meta.get("area_items", 0) + 1
                         if any(m[1] for m in area_pattern.finditer(fields)):
                             meta["institution"] = meta.get("institution", 0) + 1
+            if split and (lines := segments(item, source, title)):
+                channel = ET.Element("channel")
+                for line in lines:
+                    part = ET.SubElement(channel, "item")
+                    ET.SubElement(part, "pubDate").text = item.findtext("pubDate")
+                    ET.SubElement(part, "title").text = line
+                rows.extend(
+                    news(
+                        b"<rss>" + ET.tostring(channel) + b"</rss>",
+                        now,
+                        source,
+                        None,
+                        matches,
+                        substitutions,
+                        monitored,
+                        robberies,
+                        serious,
+                        False,
+                    )
+                )
+                continue
             if source == KNIGHT and title.startswith("kss incidents"):
                 for hit in digest_entries(item, int(dt.timestamp()), now):
                     if matches is not None:
@@ -342,7 +387,14 @@ def news(
                     None,
                 )
             info = classify(title, summary, int(dt.timestamp()))
+            # An ISO date heading in a structured bulletin is evidence of a day only.
+            if not split and (prefix := re.match(r"^(\d{4}-\d\d-\d\d)\b", raw.strip())):
+                day = date.fromisoformat(prefix[1])
+                check(0 <= (dt.astimezone(SAST).date() - day).days < 30)
+                info["reported_day"] = day.isoformat()
+                info["follow_up"] |= (dt.astimezone(SAST).date() - day).days > 1
             if topic in KEYS and NEGATED.search(title + " " + summary):
+                excluded_terms += 1
                 continue
             hit = None
             if is_break(title + " " + summary):
@@ -414,7 +466,17 @@ def news(
                 )
                 rows.append((area, topic, int(dt.timestamp()), tokens, place, home))
         except (*INVALID, IndexError):
+            rejected_dates += 1
             continue
+    if meta is not None:
+        if rejected_dates:
+            meta["invalid"] = rejected_dates
+        if excluded_terms:
+            meta["negated"] = excluded_terms
+        if len(rows) > len(set(rows)):
+            meta["duplicates"] = len(rows) - len(set(rows))
+        if len(items) > len(rows):
+            meta["excluded"] = len(items) - len(rows)
     return rows
 
 
@@ -511,19 +573,25 @@ async def fetch(name, now, cache, wolf, url="", substitutions=None, monitored=""
             meta=meta,
         )
     except ProviderAccessError as exc:
-        return dict(next=now + DAY, failures=1, reason=str(exc), checked=cache.get("checked"))
+        return dict(
+            next=now + max(DAY, getattr(exc, "delay", 0)),
+            failures=cache.get("failures", 0) + 1,
+            reason=str(exc),
+            checked=cache.get("checked"),
+        )
     except FAILURES:
         return unavailable(cache, name, now, interval)
 
 
 def unavailable(cache, name, now, interval):
-    failures = min(5, cache.get("failures", 0) + 1)
+    failures = cache.get("failures", 0) + 1
     stale = cache if name != SIA and now - (cache.get("checked") or 0) < DAY else {}
     return {
         **stale,
         "checked": cache.get("checked"),
         "failures": failures,
-        "next": now + min(DAY, interval * 2 ** (failures - 1)),
+        "next": now
+        + max(cache.get("meta", {}).get("ttl", 0), min(DAY, interval * 2 ** min(5, failures - 1))),
     }
 
 
@@ -609,7 +677,7 @@ async def backfill(
 
 
 async def read_history_page(
-    scan, now, source=CRIME, substitutions=None, monitored="", robberies=None
+    scan, now, source=CRIME, substitutions=None, monitored="", robberies=None, serious=None
 ):
     """Only numbered pages on the allowlisted feeds are eligible."""
     check(source in ARCHIVES and 1 <= scan["page"] < PAGE_LIMITS.get(source, MAX_PAGES))
@@ -618,7 +686,7 @@ async def read_history_page(
         body, _ = await download(RSS[source], None, types=XML, params={"paged": page})
         meta, matches = {}, []
         await asyncio.to_thread(
-            news, body, now, source, meta, matches, substitutions, monitored, robberies
+            news, body, now, source, meta, matches, substitutions, monitored, robberies, serious
         )
         oldest = meta.get("oldest")
         if not meta["items"]:
@@ -644,6 +712,12 @@ async def read_history_page(
         if status != "Scanning":
             result["restart"] = now + 7 * DAY
         return result, matches
+    except ProviderAccessError as error:
+        return {
+            **scan,
+            "status": "Partial",
+            "restart": now + max(DAY, getattr(error, "delay", 0)),
+        }, []
     except FAILURES:
         failures = scan.get("failures", 0) + 1
         if failures >= 3:
@@ -672,7 +746,7 @@ class Briefing:
         self.config = None
         self.area_name = ""
 
-    async def refresh(self, enabled, wolf, now, state=None, settings=None, manual=False):
+    async def refresh(self, enabled, wolf, now, state=None, settings=None, manual=False, home=None):
         if state is None:
             state = self.memory
         disabled = set(state.get("news_options", {}).get("disabled", []))
@@ -701,13 +775,19 @@ class Briefing:
                 names.append(CUSTOM)
         if wolf:
             names.append(SIA)
+        regional = (
+            *PROVINCE_ARCHIVES.get(state.get("monitoring", {}).get("province"), ()),
+            "IOL " + state.get("monitoring", {}).get("province", ""),
+        )
+        adaptive = state.get("policy", {}).get("adaptive", False)
         if manual:
             for name, item in list(self.cache.items()):
                 if (
                     name in names
                     and name != SIA
                     and not item.get("failures")
-                    and now - (item.get("checked") or 0) >= 900
+                    and now - (item.get("checked") or 0)
+                    >= max(900, item.get("meta", {}).get("ttl", 0))
                 ):
                     self.cache[name] = {**item, "next": now}
         # Keep each publisher's concurrency bounded even when HA starts cold.
@@ -733,6 +813,11 @@ class Briefing:
 
         values = await asyncio.gather(*(read(n) for n in names))
         self.cache = dict(zip(names, values, strict=True))
+        publishers = [n for n in names if n not in (ALERTS, SIA)]
+        for name in publishers:
+            item = self.cache[name]
+            if not item.get("failures") and item.get("checked") == now:
+                item["next"] = now + cadence(name, item, now, regional, adaptive)
         output = {}
         if enabled:
             digest = output["briefing"] = await asyncio.to_thread(summarise, self.cache, now)
@@ -755,6 +840,7 @@ class Briefing:
             )
             incoming = []
             robberies = []
+            serious = []
             # One archive page per host, at most four hosts each minute.
             pace = state.get("news_options", {}).get("pace", "gentle")
             interval, limit = {"gentle": (120, 1), "fast": (60, HISTORY_BATCH), "paused": (120, 0)}[
@@ -796,33 +882,36 @@ class Briefing:
 
             async def older(name):
                 extra = []
+                additional = []
                 scan, hits = await read_history_page(
-                    scans[name], now, name, substitutions, monitored, extra
+                    scans[name], now, name, substitutions, monitored, extra, additional
                 )
-                return name, scan, hits, extra
+                return name, scan, hits, extra, additional
 
             if due:
                 paged = now
                 prefer = not prefer
-                for name, scan, hits, extra in await asyncio.gather(*(older(name) for name in due)):
+                for name, scan, hits, extra, additional in await asyncio.gather(
+                    *(older(name) for name in due)
+                ):
                     scans[name] = scan
                     incoming.extend(hits)
                     robberies.extend(extra)
+                    serious.extend(additional)
             scan = scans.get(CRIME, {})
-            for source in self.cache.values():
-                if source.get("checked") == now:
-                    incoming.extend(source.get("hits", []))
-                    robberies.extend(source.get("robberies", []))
-
-            def retained(key):
-                return [h for h in previous.get(key, []) if h["source"] in names]
-
-            robbery_rows = update_window(retained("robberies"), robberies, now)
-            rows = update_window(retained("rows"), incoming, now)
+            windows = await asyncio.to_thread(
+                assemble,
+                digest,
+                previous,
+                self.cache,
+                publishers,
+                state.get("monitoring") or home,
+                now,
+                (incoming, robberies, serious),
+            )
             state["news_window"] = {
+                **windows,
                 "scan": scan,
-                "rows": rows,
-                "robberies": robbery_rows,
                 "scans": scans,
                 "parser": PARSER_VERSION,
                 "regional_turn": prefer,
@@ -830,14 +919,12 @@ class Briefing:
                 "config": fingerprint,
                 "paged": paged,
             }
-            digest["breakins"] = await asyncio.to_thread(display, rows)
-            digest["robberies"] = await asyncio.to_thread(display, robbery_rows, robbery=True)
             digest["scan"] = scan
             digest["scans"] = scans
             digest["review"] = coverage(digest["feeds"], scans)
             digest["eligible"] = min(
                 (
-                    s["checked"] + 900
+                    s["checked"] + max(900, s.get("meta", {}).get("ttl", 0))
                     for k, s in self.cache.items()
                     if k != SIA and s.get("checked") and not s.get("failures")
                 ),

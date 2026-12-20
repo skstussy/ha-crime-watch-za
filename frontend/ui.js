@@ -99,6 +99,7 @@ export const tabs = [
   "Statistics",
   "My Watch Areas",
   "Settings",
+  "Live Intelligence",
 ];
 export const icon = (name, size = 18) =>
   `<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.9" fill="none">${(icons[
@@ -111,7 +112,7 @@ export const icon = (name, size = 18) =>
           .join(" ")}/>`,
     )
     .join("")}</svg>`;
-export const tabIcons = Object.keys(icons).slice(0, 6);
+export const tabIcons = [...Object.keys(icons).slice(0, 6), "RadioTower"];
 export const cats = {
   housebreaking: "House",
   armed_robbery: "Siren",

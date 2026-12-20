@@ -16,7 +16,7 @@ import { illustration, radar } from "./illustrations.js";
 import { inNewsArea, seriousRows, seriousTopics } from "./coverage.js";
 
 export function navigation(active) {
-  const short = ["Overview", "Map", "List", "Stats", "Areas", "Settings"];
+  const short = ["Home", "Map", "List", "Stats", "Areas", "Setup", "Live"];
   return `<nav aria-label="Dashboard views">${tabs.map((name, i) => `<button type="button" data-a="tab:${i}" class="${active === i ? "chosen" : ""}" ${active === i ? 'aria-current="page"' : ""} title="${name}" aria-label="${name}">${icon(tabIcons[i], 19)}<span class="wide">${name}</span><span class="short" aria-hidden="true">${short[i]}</span></button>`).join("")}</nav>`;
 }
 

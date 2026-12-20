@@ -110,3 +110,66 @@ def monitor(data, state, added, tracker, now):
             )
         )
     return events
+
+
+def proximity_alerts(data, state, memory, point, now, events):
+    """Track only report IDs across consecutive usable fixes. No past phone coordinates."""
+    settings = data["settings"]
+    policy = state.get("policy", {})
+    home = data["areas"][0]
+    if not (
+        point
+        and settings["gps_alerts"]
+        and settings["alerts"]
+        and home["alerts"]
+        and not quiet(home, datetime.fromtimestamp(now, SAST))
+        and any(policy.get(k) for k in ("entry_alerts", "reminder", "proximity"))
+    ):
+        memory.pop("nearby", None)
+        return []
+    previous = memory.get("nearby")
+    current = {}
+    notices = []
+    area = {**home, **point, "radius": settings["gps_radius"]}
+    for row in state["reports"]:
+        if (
+            not 0 <= now - row["time"] <= 900
+            or not matches(area, row)
+            or LEVELS.index(row["severity"]) < LEVELS.index(home["severity"])
+        ):
+            continue
+        uid = row["id"]
+        near = distance(area, row) <= policy.get("proximity", 0) and bool(policy.get("proximity"))
+        for _, _, fields in events:
+            if near and fields.get("report_id") == uid:
+                fields["priority"] = "High"
+        current[uid] = (previous or {}).get(uid, now)
+        if previous is None:
+            continue
+        sent = state["sent"].get(uid)
+        if not sent and policy.get("entry_alerts") and uid not in previous:
+            kind = "entry"
+            state["sent"][uid] = now
+        elif (
+            sent
+            and policy.get("reminder")
+            and now - max(sent, current[uid]) >= 300
+            and "remind/" + uid not in state["sent"]
+        ):
+            kind = "reminder"
+            state["sent"]["remind/" + uid] = now
+        else:
+            continue
+        notices.append(
+            (
+                kind,
+                f"{'Reminder' if kind == 'reminder' else 'Entered radius'} · {CATEGORIES[row['category']]} · unverified report within 15 minutes.",
+                dict(
+                    report_id=uid,
+                    severity=row["severity"],
+                    priority="High" if near or LEVELS.index(row["severity"]) >= 2 else "Normal",
+                ),
+            )
+        )
+    memory["nearby"] = current
+    return notices

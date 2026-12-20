@@ -253,9 +253,24 @@ export function policy(form, p) {
     "stale",
     "history",
     "coverage_warning",
+    "gdelt",
+    "adaptive",
+    "entry_alerts",
+    "reminder",
+    "mail_alerts",
   ])
     result[k] = has(k);
-  for (const k of ["daily_minute", "weekly_minute", "weekly_hour", "travel"])
+  for (const k of ["mail_entry", "mail_folder", "mail_sender", "destination"])
+    result[k] = val(k) || "";
+  for (const k of [
+    "window",
+    "destination_radius",
+    "proximity",
+    "daily_minute",
+    "weekly_minute",
+    "weekly_hour",
+    "travel",
+  ])
     result[k] = +val(k);
   for (const k of ["fixed", "critical", "during_quiet", "phone"])
     result[k] = all(k);

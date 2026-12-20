@@ -14,6 +14,7 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 from .briefing import Briefing
 from .config_flow import destinations, form, public_place
 from .connections import notification_data, sensor_feed, sync_zones, zone_point
+from .discovery import private_view, refresh_discovery
 from .intelligence import DEFAULT_POLICY, metrics, phone_state, record, summary_text, validate
 from .local_news import local_news, validate_options
 from .model import (
@@ -22,6 +23,7 @@ from .model import (
     DOMAIN,
     SAST,
     check,
+    distance,
     evaluate,
     initial,
     matches,
@@ -30,7 +32,7 @@ from .model import (
     snapshot,
     watch,
 )
-from .monitor import fix, monitor
+from .monitor import fix, monitor, proximity_alerts
 from .online import LOCAL_NAME, add_online, update_online
 from .providers import Household, WatchFile
 
@@ -171,11 +173,36 @@ class CrimeCoordinator(DataUpdateCoordinator):
                 }
                 trackers.update(row["tracker"] for row in old.get("phones", []))
                 prefs = validate(policy, settings, destinations(self.hass), trackers)
+                check(
+                    not prefs["destination"]
+                    or any(a["id"] == prefs["destination"] for a in state["areas"])
+                )
+                check(
+                    not prefs["mail_entry"]
+                    or any(
+                        e.entry_id == prefs["mail_entry"]
+                        for e in self.hass.config_entries.async_entries("imap")
+                    )
+                )
                 if prefs != {**DEFAULT_POLICY, **old}:
+                    if any(
+                        prefs[k] != old.get(k, "")
+                        for k in ("mail_entry", "mail_folder", "mail_sender")
+                    ):
+                        state["discovery"] = {
+                            k: v for k, v in state.get("discovery", {}).items() if k != "mail"
+                        }
                     state["policy"] = prefs
                     if any(
                         prefs[k] != old.get(k, DEFAULT_POLICY[k])
-                        for k in ("fixed", "phone", "independent", "phones", "during_quiet")
+                        for k in (
+                            "fixed",
+                            "phone",
+                            "independent",
+                            "phones",
+                            "during_quiet",
+                            "window",
+                        )
                     ):
                         state.pop("news_delivery", None)
                         state.pop("household", None)
@@ -195,10 +222,21 @@ class CrimeCoordinator(DataUpdateCoordinator):
             state["signals"] = signals[:100]
         else:
             state.pop("signals", None)
-        _, context = await asyncio.gather(
+        discovery_messages, _, context = await asyncio.gather(
+            refresh_discovery(state, settings, now, payload if op == "mail" else None),
             update_online(state, settings, now, self.hass.config.path(LOCAL_NAME)),
             self.briefing.refresh(
-                settings["news"], self.entry.data.get("wolf"), now, state, settings, op == "refresh"
+                settings["news"],
+                self.entry.data.get("wolf"),
+                now,
+                state,
+                settings,
+                op == "refresh",
+                home=dict(
+                    lat=self.hass.config.latitude,
+                    lon=self.hass.config.longitude,
+                    radius=settings["radius"],
+                ),
             ),
         )
         cache = state["feed"]
@@ -244,6 +282,7 @@ class CrimeCoordinator(DataUpdateCoordinator):
                 s for s in ("Unavailable", "Delayed", "Available") if s in statuses
             )
         events = evaluate(state, data, added, now)
+        events.extend(discovery_messages)
         add_online(data, state, now)
         data.update(context)
         data["monitoring"] = state.get("monitoring")
@@ -279,6 +318,14 @@ class CrimeCoordinator(DataUpdateCoordinator):
                 now,
                 fix(device, row["radius"], now) if device else None,
             )
+            if not index and (dest := policy["destination"]):
+                watch_area = next(
+                    (a for a in data["areas"] if a["id"] == dest and not a.get("paused")), None
+                )
+                current = fix(device, row["radius"], now) if device else None
+                if watch_area and current and distance(watch_area, current) <= watch_area["radius"]:
+                    radius = policy["destination_radius"]
+                    profile = "Destination"
             point = fix(device, radius, now) if device else None
             if tid != "none":
                 profiles.append(dict(profile=profile if point else "Paused", radius=radius))
@@ -286,6 +333,7 @@ class CrimeCoordinator(DataUpdateCoordinator):
             if not index:
                 events.extend(notices)
                 events.extend(monitor(working, state, added, device, now))
+                events.extend(proximity_alerts(working, state, memory, point, now, events))
                 data["automation"] = working["automation"]
                 events.extend(
                     await self.hass.async_add_executor_job(
@@ -305,6 +353,7 @@ class CrimeCoordinator(DataUpdateCoordinator):
                         "phone": row["topics"],
                         "during_quiet": policy["during_quiet"],
                         "critical": policy["critical"],
+                        "window": policy["window"],
                     },
                     **ledger,
                 }
@@ -326,6 +375,7 @@ class CrimeCoordinator(DataUpdateCoordinator):
             }
         if (
             self.profiles != profiles
+            or state.get("discovery") != self.state.get("discovery")
             or state.get("policy") != self.state.get("policy")
             or state.get("decisions") != self.state.get("decisions")
         ):
@@ -435,6 +485,11 @@ class CrimeCoordinator(DataUpdateCoordinator):
             policy={**DEFAULT_POLICY, **self.state.get("policy", {})},
             decisions=self.state.get("decisions", []),
             profiles=self.profiles,
+            discovery=private_view(self.state),
+            inboxes={
+                e.entry_id: "IMAP · " + str(i + 1) + " · " + e.entry_id[-5:]
+                for i, e in enumerate(self.hass.config_entries.async_entries("imap"))
+            },
             last=self.state.get("last_alert"),
             gps=self.data["automation"].get("gps"),
             accuracy=self.data["automation"].get("gps_accuracy"),

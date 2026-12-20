@@ -13,6 +13,7 @@ from homeassistant.helpers.storage import Store
 from .briefing import CUSTOM, RSS
 from .config_flow import destinations, vol
 from .coordinator import CrimeCoordinator
+from .discovery import accept_mail
 from .local_news import OPTIONS
 from .model import DOMAIN
 
@@ -24,7 +25,7 @@ async def async_setup(hass, config):
     await hass.http.async_register_static_paths(
         [StaticPathConfig(PATH, str(Path(__file__).parent / "www"), False)]
     )
-    add_extra_js_url(hass, PATH + "/crime-watch-za.js?v=1.16.0")
+    add_extra_js_url(hass, PATH + "/crime-watch-za.js?v=1.17.0")
     websocket_api.async_register_command(hass, dashboard)
 
     async def record(call):
@@ -65,6 +66,11 @@ async def async_setup_entry(hass, entry):
             except ValueError:
                 return
 
+    async def on_mail(event):
+        if accept_mail(coordinator.state.get("policy", {}), event.data):
+            await coordinator.change("mail", event.data)
+
+    entry.async_on_unload(hass.bus.async_listen("imap_content", on_mail))
     entry.async_on_unload(hass.bus.async_listen("mobile_app_notification_action", on_action))
     hass.data[DOMAIN] = coordinator
     return True

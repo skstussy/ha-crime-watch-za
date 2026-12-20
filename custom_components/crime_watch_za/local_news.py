@@ -143,7 +143,11 @@ def local_news(data, state, cache_rows, tracker, now):
     # Persist only digests and clocks. No coordinates, labels or article text in the ledger.
     history = state.get("news_delivery", {})
     ready = set(history.get("ready", [])).intersection(cache_rows)
-    seen = {k: v for k, v in history.get("seen", {}).items() if now - v < DAY}
+    window = policy["window"] * 3600
+    seen = {k: v for k, v in history.get("seen", {}).items() if now - v < max(DAY, window)}
+    processed = {
+        k: v for k, v in history.get("processed", {}).items() if now - v < max(DAY, window)
+    }
     cooldown = {k: v for k, v in history.get("cooldown", {}).items() if now - v < 3600}
     radius = settings["gps_radius"]
     point = (
@@ -169,15 +173,20 @@ def local_news(data, state, cache_rows, tracker, now):
                 def skip(reason, topic=specific):
                     record(state, now, topic, reason)
 
-                if not 0 <= now - h["published"] <= 21600:
-                    if source in ready and 21600 < now - h["published"] <= 25200:
+                if not 0 <= now - h["published"] <= window:
+                    if source in ready and window < now - h["published"] <= window + 3600:
                         skip("Outside publication window")
                     continue
                 fingerprint = h.get("story", h["key"])
-                if fingerprint in seen:
+                # Reject the same evidence after GPS changes. A more precise publication
+                # can still qualify if the first one was outside the area.
+                item_key = hashlib.sha256(
+                    f"{fingerprint}/{specific}/{h['place']}/{h['area']}/{bool(h.get('follow_up'))}".encode()
+                ).hexdigest()
+                if fingerprint in seen or item_key in processed:
                     skip("Duplicate story")
                     continue
-                seen[fingerprint] = now
+                processed[item_key] = now
                 if source not in ready:
                     skip("Silent first check")
                     continue
@@ -214,12 +223,17 @@ def local_news(data, state, cache_rows, tracker, now):
                     skip("Same topic and place within an hour")
                     continue
                 cooldown[bucket] = now
+                seen[fingerprint] = now
                 stamp = datetime.fromtimestamp(h["published"], SAST).strftime("%d %b %H:%M")
-                priority = "Critical" if chosen in policy["critical"] else "High"
+                delayed = now - h["published"] > 21600
+                priority = (
+                    "Delayed" if delayed else "Critical" if chosen in policy["critical"] else "High"
+                )
+                prefix = "Delayed · " if delayed else ""
                 events.append(
                     (
                         "news",
-                        f"Unverified news · {TOPICS[chosen]} mention · Published {stamp} SAST. Occurrence may be older.",
+                        f"{prefix}Unverified news · {TOPICS[chosen]} mention · Published {stamp} SAST. Occurrence may be older.",
                         {"topic": chosen, "priority": priority},
                     )
                 )
@@ -227,6 +241,7 @@ def local_news(data, state, cache_rows, tracker, now):
     state["news_delivery"] = dict(
         ready=sorted(ready),
         seen=dict(sorted(seen.items(), key=lambda x: -x[1])[:2000]),
+        processed=dict(sorted(processed.items(), key=lambda x: -x[1])[:4000]),
         cooldown=cooldown,
     )
     return events

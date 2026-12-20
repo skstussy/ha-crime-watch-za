@@ -95,13 +95,13 @@ def passage(item, title, summary, stamp, source, substitutions, normalise):
 
 
 ROBBERY = {
-    "Home robbery": r"(?:house|home) robber(?:y|ies)|home invasions?|huisroof|huisrooftog(?:te)?|woningroof|huisrowers|huisrooftogte|woningrooftog(?:te)?",
-    "Armed robbery": r"armed (?:business )?robber(?:y|ies)|robbed (?:at|with) (?:gunpoint|knifepoint)|gewapende (?:roof|rooftog(?:te)?)",
+    "Home robbery": r"(?:residents?|family|couple|homeowners?) (?:were |was )?held at gunpoint (?:in|inside) (?:their |the |a |his |her )?(?:home|house)|(?:house|home) robber(?:y|ies)|home invasions?|huisroof|huisrooftog(?:te)?|woningroof|huisrowers|huisrooftogte|woningrooftog(?:te)?",
+    "Armed robbery": r"gewapende (?:mans|rowers) het (?:die |n )?(?:gesin|familie) oorval|armed (?:business )?robber(?:y|ies)|robbed (?:at|with) (?:gunpoint|knifepoint)|gewapende (?:roof|rooftog(?:te)?)",
     "Robbery": r"robbery|robberies|robbed|rooftog(?:te)?|beroof|(?:robbers|rowers) (?:target|strike|slaan toe)",
 }
 ROB_PATTERNS = {k: re.compile(rf"\b(?:{v})\b") for k, v in ROBBERY.items()}
 ROB_HINT = re.compile(
-    r"\b(?:robb\w+|huisroof\w*|woningroof|gewapende|rooftog\w*|beroof|rowers|home invasion\w*)\b",
+    r"\b(?:robb\w+|huisroof\w*|woningroof|gewapende|rooftog\w*|beroof|rowers|home invasion\w*|gunpoint|oorval)\b",
     re.I,
 )
 ROB_SKIP = re.compile(

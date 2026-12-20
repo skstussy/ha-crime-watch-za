@@ -560,6 +560,28 @@ with sync_playwright() as pw:
             "es=>es.every(e=>e.scrollWidth<=e.clientWidth && e.offsetHeight>=44)"
         )
     snap("serious-crime")
+    page.evaluate("""()=>{
+        const b=testData.briefing,t=Math.floor(Date.now()/1000)
+        b.serious=[{...b.breakins[0],topic:"Shooting",found:t}]
+        b.quality=[{name:"Demo Bulletin",local30:2,local90:4,classified:5,items:10,matches:5,located:4,checked:t,latest:t,published:t-3600,next:t+1800,follow:1,failures:0,duplicates:0,excluded:5,delay:30}]
+        testData.insights.discovery={search:{status:"Unavailable",rows:[]}}
+    }""")
+    click("tab:6")
+    assert page.locator("[name=area]").input_value() == "nearby"
+    assert page.locator(".intel-entry.news").count() >= 2
+    page.locator(".source-row summary").click()
+    assert "80%" in page.locator(".source-row").inner_text()
+    snap("intelligence")
+    for width in (320, 390, 768, 1200):
+        page.set_viewport_size({"width": width, "height": 850})
+        assert page.evaluate("document.body.scrollWidth<=innerWidth")
+        assert page.locator(".intelligence").evaluate("el=>el.scrollWidth<=el.clientWidth")
+    page.locator("[name=liveScope]").select_option("search")
+    assert "No matching updates" in page.locator(".intelligence").inner_text()
+    page.evaluate(
+        "()=>{delete testData.insights.discovery;delete testData.briefing.serious;delete testData.briefing.quality}"
+    )
+    click("tab:0")
     page.evaluate("location.hash='cwza-brief-murder'")
     page.locator("dialog[open]").filter(has_text="Nationwide").wait_for(timeout=4000)
     click("close")
@@ -926,6 +948,7 @@ with sync_playwright() as pw:
       el.setConfig({dense:true,hide_map:true,layout:"stack",language:"en"})
     }""")
     assert not card.locator("#map").count()
+    page.evaluate("()=>{testData.insights.inboxes={fake:'Simulated mail'}}")
     click("tab:5")
     click("simulate")
     assert "passed" in card.locator("#simResult").inner_text()
@@ -934,12 +957,19 @@ with sync_playwright() as pw:
     card.locator("summary").filter(has_text="Additional fixed area topics").click()
     card.locator("[name=cw_fixed][value=murder]").check()
     card.locator("[name=cw_history]").check()
+    card.locator("[name=cw_mail_entry]").select_option("fake")
+    card.locator("[name=cw_mail_folder]").fill("Bulletins")
+    card.locator("[name=cw_mail_sender]").fill("demo@example.org")
+    card.locator("[name=cw_adaptive]").check()
+    card.locator("[name=cw_window]").select_option("24")
+    card.locator("[name=cw_entry_alerts]").check()
+    card.locator("[name=cw_destination]").select_option("home")
     card.locator("[name=newsBreakins]").check()
     card.locator("[name=newsPace]").select_option("paused")
     card.locator("[name=newsScopeMode]").select_option("precinct")
     card.locator("#settings button.primary").click()
     assert page.evaluate(
-        "last.payload.policy.fixed.includes('murder') && last.payload.policy.history && last.payload.news_options.breakins && last.payload.news_options.pace==='paused' && last.payload.news_options.disabled[0]==='The Post'"
+        "last.payload.policy.mail_sender==='demo@example.org' && last.payload.policy.mail_entry==='fake' && last.payload.policy.window===24 && last.payload.policy.adaptive && last.payload.policy.entry_alerts && last.payload.policy.destination==='home' && last.payload.policy.fixed.includes('murder') && last.payload.policy.history && last.payload.news_options.breakins && last.payload.news_options.pace==='paused' && last.payload.news_options.disabled[0]==='The Post'"
     )
     click("tab:4")
     click("startGuide")

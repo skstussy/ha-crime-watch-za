@@ -103,12 +103,12 @@ export function contextSettings(data) {
   return `<section class="online">
  <h3>Regional monitoring</h3>
  ${toggle("news", "National news and regional alerts", data.settings.news)}
- <small>70 RSS feeds · All nine provinces · National and local news, police coverage and security bulletins · <a href="https://alerts.live/" target="_blank" rel="noopener noreferrer">Data: alerts.live</a> · Hourly · Personal non-commercial use only</small>
- <small>Up to 30 days of named break-in and robbery mentions are retained locally. Turn off to clear. Public place centres only. News notifications require separate opt-in.</small>
+ <small>70 RSS feeds · All nine provinces · National and local news, police coverage and security bulletins · <a href="https://alerts.live/" target="_blank" rel="noopener noreferrer">Data: alerts.live</a> · Scheduled checks · Personal non-commercial use only</small>
+ <small>Up to 30 days of named mentions across all eight topics are retained locally. Turn off to clear. Public place centres only. News notifications require separate opt-in.</small>
  <label>Authorised public RSS URL<input name="rss_url" type="url" maxlength="512" placeholder="https://example.org/feed/" value="${esc(data.settings.rss_url || "")}"></label>
  <small>Only use approved HTTPS feeds without credentials or queries. Changing the URL or aliases rebuilds the mention index.</small>
  <label>Alternate place names<input name="aliases" maxlength="320" placeholder="Joziburg=Johannesburg" value="${esc(data.settings.aliases || "")}"></label>
- <small>Use public names only. Separate pairs with a semicolon. See the manual for supported places.</small>
+ <small>Map public landmarks, estates or alternate names to a supported suburb. Separate pairs with a semicolon. See the manual for supported places.</small>
  <details><summary>Source health</summary>${sources(data.briefing)}</details>
  <h3>Community Wolf · ${credit}</h3>
  ${wolfNote(data.wolf)}

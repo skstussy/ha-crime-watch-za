@@ -4,7 +4,7 @@
 
 Confirm Core 2026.12 or later and a single directory named `custom_components/crime_watch_za` directly inside the configuration folder. It must contain manifest.json, the Python files and www. Restart HA after installation. Add the integration before adding its card. A custom integration warning at startup is expected.
 
-Refresh the dashboard after setup. If the card picker is stale, clear the Companion App frontend cache or reload the browser without cache. The integration registers `/crime-watch-za-assets/crime-watch-za.js?v=1.16.0` automatically. Avoid duplicate manual resource entries. Check the browser console and Settings → System → Logs for crime_watch_za errors.
+Refresh the dashboard after setup. If the card picker is stale, clear the Companion App frontend cache or reload the browser without cache. The integration registers `/crime-watch-za-assets/crime-watch-za.js?v=1.17.0` automatically. Avoid duplicate manual resource entries. Check the browser console and Settings → System → Logs for crime_watch_za errors.
 
 ## Monitoring area and community reporting
 
@@ -33,7 +33,9 @@ If a phone is missing, check that its Companion App exposes a notify.mobile_app_
 
 Only administrators can edit. Viewing requires an administrator unless shared viewing is enabled. Sharing includes watch coordinates. Remove sensitive names, location details, credentials, screenshots of home maps and incident information before sharing diagnostics. Include the integration version, HA version, browser and redacted error text.
 
-## Version 1.16.0 checks
+## Version 1.17.0 checks
+
+Open **Live Intelligence → Source performance** and expand the relevant publisher. Compare the last successful check, latest published item and latest named classification. The first scan is silent and archive matches never alert. If the timeline is empty, check the watch radius and Show selector. GDELT can time out and backs off independently. For private mail check the selected integration entry, exact folder, approved sender, sender date and IMAP event fields. Do not paste event payloads or personal email content into support requests. See [discovery setup](guide.md#live-intelligence).
 
 If new controls are missing, refresh the card after the Core restart. Open **Settings → Briefings and diagnostics** and run **Test GPS alert** to check matching without using a real phone. For missed notifications, enable temporary alert history, check Home quiet hours and verify the topic switches and destination. An initial feed check stays silent and archive items never alert. If a household choice will not save, check distinct trackers, registered Companion services and travel radii. See [monitoring and alerts](guide.md#monitoring-and-alerts).
 
@@ -47,7 +49,7 @@ Open **Filters** beside the period to change category, severity or an available 
 
 On a narrow dashboard, choose **Map** for Crime Map or **List** for Incidents. For stronger contrast, open the dashboard card editor and choose **Colour theme → High contrast**.
 
-For **Near me**, check that the Companion App tracker is enabled and visible to your HA user. It needs GPS coordinates and a recent update. Refresh location from the phone if the tracker update is stale. A router tracker or zone-only state cannot supply a position. [Near me](guide.md#near-me) only filters existing reports. If several phones have the same name, use the unique entity suffix at the start of the label. If the map remains blank after upgrading, confirm the integration page shows version 1.16.0, then refresh the cached card and verify the resource URL above.
+For **Near me**, check that the Companion App tracker is enabled and visible to your HA user. It needs GPS coordinates and a recent update. Refresh location from the phone if the tracker update is stale. A router tracker or zone-only state cannot supply a position. [Near me](guide.md#near-me) only filters existing reports. If several phones have the same name, use the unique entity suffix at the start of the label. If the map remains blank after upgrading, confirm the integration page shows version 1.17.0, then refresh the cached card and verify the resource URL above.
 
 If the district panel is empty, check `districts.json` and `history.json` in www. Online history requires browser access to raw.githubusercontent.com. A failed check leaves offline totals usable. The card never invents a newer quarter. The local suburb layer needs matching reports and a nearby place.
 

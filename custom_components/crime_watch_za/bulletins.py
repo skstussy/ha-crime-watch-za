@@ -16,6 +16,9 @@ BLUE = "Blue Security"
 MAX_PAGES = 18
 LIMIT = 500
 BURGLARY = (
+    r"(?:intruders?|thieves|burglars?|suspects?) (?:gained (?:access|entry)|entered (?:a |the )?(?:house|home)) through (?:a |the )?(?:window|door)|"
+    r"(?:suspects?|intruders?) forced open (?:a |the )?security gate and entered (?:a |the )?(?:house|home|residence)|"
+    r"inbrekers het toegang tot (?:die |n )?(?:woning|huis) verkry|"
     r"(?:forced (?:their |his |her )?(?:way|entry) into|gained (?:forced |forcible )entry (?:to|into)) "
     r"(?:(?:a|an|the|his|her|their) )?(?:residential |private |family )?(?:house|home|flat|apartment|residence)|"
     r"by (?:n |die )?(?:huis|woning|woonhuis) in gebreek|"
@@ -128,7 +131,9 @@ def update_window(previous, incoming, now):
     for item in [*previous, *incoming]:
         if not now - 30 * DAY <= item["published"] <= now + 120:
             continue
-        rows[item["key"], item["published"], item["source"]] = item
+        rows[item["key"], item["published"], item["source"], item["place"], item.get("topic")] = (
+            item
+        )
     return sorted(rows.values(), key=lambda i: -i["published"])[:LIMIT]
 
 
@@ -136,7 +141,7 @@ def display(rows, *, robbery=False):
     """Merge syndication copies without sending hashes or reader locations to the card."""
     grouped = {}
     results = []
-    for item in rows:
+    for item in sorted(rows, key=lambda r: -r["published"]):
         k = (item.get("story", item["key"]), item["place"], item["area"], item.get("topic"))
         if k in grouped and grouped[k]["published"] - item["published"] < DAY:
             row = grouped[k]
@@ -144,6 +149,9 @@ def display(rows, *, robbery=False):
                 row["sources"].append(item["source"])
             continue
         row = {key: item[key] for key in ("published", "area", "place")}
+        for key in ("found", "archive", "reported_day"):
+            if item.get(key):
+                row[key] = item[key]
         if item.get("follow_up"):
             row["follow_up"] = True
         if robbery:

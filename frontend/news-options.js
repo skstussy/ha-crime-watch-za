@@ -15,7 +15,7 @@ export function newsOptions(data, compact = false) {
   const p = data.news_options || {},
     sources = data.publishers || [];
   return `<section class="reader"><h3>Local news alerts</h3>
- <small>Opt in to unverified publications up to six hours old. Reports may describe older events. First checks and archive pages stay silent. These notices never create incidents.</small>
+ <small>Opt in to unverified publications within your publication window. Reports may describe older events. First checks and archive pages stay silent. These notices never create incidents.</small>
  ${toggle("newsBreakins", "Break-in mentions", p.breakins)}
  ${toggle("newsRobberies", "Robbery mentions", p.robberies)}
  ${toggle("newsGps", "Also match the background phone radius", p.gps)}
@@ -24,7 +24,7 @@ export function newsOptions(data, compact = false) {
  ${select("newsScopeMode", "Monitoring area news coverage", scope, p.scope || "radius")}
  <small>Uses approximate public place centres and offline district boundaries. Extending coverage can include places beyond your radius. GPS matching always uses its own radius.</small>
  ${select("newsPace", "Archive pace", pace, p.pace || "gentle")}
- <small>Latest feeds refresh hourly. Catch up checks at most one older page per host per minute. Pause keeps saved mentions until expiry.</small>
+ <small>Latest feeds use an hourly schedule by default. Catch up checks at most one older page per host per minute. Pause keeps saved mentions until expiry.</small>
  ${
    compact || !sources.length
      ? ""

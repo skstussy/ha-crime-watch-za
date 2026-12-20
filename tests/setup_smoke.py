@@ -423,7 +423,62 @@ async def run(path):
         and "mobile_app_second" not in str(shared)
     )
     assert "123456" not in str(shared)
+    # A fresh primary fix inside an opted-in destination uses its own radius.
+    hass.states.async_set(
+        phone,
+        "home",
+        dict(
+            latitude=hass.config.latitude,
+            longitude=hass.config.longitude,
+            gps_accuracy=4,
+            source_type="gps",
+        ),
+    )
+    await coordinator.change(
+        "settings", {"policy": {"destination": "home", "destination_radius": 2}}
+    )
+    assert coordinator.insights()["profiles"] == [dict(profile="Destination", radius=2)]
+    from datetime import UTC, datetime
+    from types import SimpleNamespace
+
+    original_entries = hass.config_entries.async_entries
+
+    def entries(domain=None, *args, **kwargs):
+        if domain == "imap":
+            return [SimpleNamespace(entry_id="fake_inbox")]
+        return original_entries(domain, *args, **kwargs)
+
+    with patch.object(type(hass.config_entries), "async_entries", side_effect=entries):
+        await coordinator.change(
+            "settings",
+            {
+                "policy": {
+                    "mail_entry": "fake_inbox",
+                    "mail_folder": "Bulletins",
+                    "mail_sender": "demo@example.org",
+                }
+            },
+        )
+        hass.bus.async_fire(
+            "imap_content",
+            dict(
+                entry_id="fake_inbox",
+                initial=True,
+                folder="Bulletins",
+                sender="demo@example.org",
+                date=datetime.now(UTC),
+                subject="Shooting in Bellville",
+                text="PRIVATE_BODY",
+            ),
+        )
+        await hass.async_block_till_done()
+        assert coordinator.insights()["discovery"]["mail"]["rows"][0]["topic"] == "Shooting"
+        assert "PRIVATE_BODY" not in str(coordinator.state)
+        await dashboard.__wrapped__(hass, connection, {"id": 22, "op": "get", "payload": {}})
+        assert "demo@example.org" not in str(connection.send_result.call_args.args[1])
+        assert len(pushes) == 4
     await coordinator.change("settings", {"policy": {}})
+    assert "discovery" not in coordinator.state
     assert not coordinator.insights()["decisions"] and alt not in str(coordinator.state)
     assert await hass.config_entries.async_unload(entry.entry_id)
     await hass.async_stop(force=True)

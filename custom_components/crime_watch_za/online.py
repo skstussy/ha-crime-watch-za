@@ -73,7 +73,7 @@ async def download(url, etag, *, types=JSON_TYPES, params=None, sia=None):
     headers = {
         "Accept": ", ".join(types),
         "Accept-Encoding": "identity",
-        "User-Agent": "CrimeWatchZA/1.14 (+https://github.com/skstussy/ha-crime-watch-za)",
+        "User-Agent": "CrimeWatchZA/1.17 (+https://github.com/skstussy/ha-crime-watch-za)",
     }
     if etag:
         headers["If-None-Match"] = etag
@@ -105,6 +105,24 @@ async def download(url, etag, *, types=JSON_TYPES, params=None, sia=None):
                 if response.status == 429
                 else "Check key and plan access"
             )
+        if response.status in (429, 503) and (wait := response.headers.get("Retry-After", "")):
+            import email.utils
+            import time
+
+            exc = ProviderAccessError("Publisher requested a pause")
+            try:
+                exc.delay = (
+                    int(wait)
+                    if wait.isdigit()
+                    else max(
+                        0, int(email.utils.parsedate_to_datetime(wait).timestamp() - time.time())
+                    )
+                )
+            except ValueError, OverflowError, TypeError:
+                exc.delay = DAY
+            raise exc
+        if response.status == 429:
+            raise ProviderAccessError("Rate limited")
         if response.status == 304 and etag:
             return None, etag
         check(response.status == 200 and response.content_type in types)
@@ -255,7 +273,7 @@ def local_snapshot(path):
     return body, ""
 
 
-async def refresh(source, url, cache, now, local_path=None):
+async def refresh(source, url, cache, now, local_path=None, adaptive=False):
     # A previously cached 304 response cannot supply the newly accepted dated rows.
     token = hashlib.sha256((url + "#dates-v1" if source == FORGE else url).encode()).hexdigest()
     if cache.get("token") != token:
@@ -281,6 +299,8 @@ async def refresh(source, url, cache, now, local_path=None):
                 old = previous.get(r["id"])
                 if old and old == {**r, "received": old["received"]}:
                     r["received"] = old["received"]
+        if source == FORGE and adaptive and etag and any(0 <= now - r["time"] < DAY for r in rows):
+            interval = 3600
         return dict(
             meta=meta,
             token=token,
@@ -291,14 +311,14 @@ async def refresh(source, url, cache, now, local_path=None):
             attempt=now,
             next=now + interval,
         )
-    except (*INVALID, aiohttp.ClientError, OSError, TimeoutError):
+    except (*INVALID, aiohttp.ClientError, OSError, TimeoutError) as error:
         failures = min(cache.get("failures", 0) + 1, 5)
         return {
             **cache,
             "token": token,
             "attempt": now,
             "failures": failures,
-            "next": now + min(interval * 2 ** (failures - 1), DAY),
+            "next": now + max(getattr(error, "delay", 0), min(interval * 2 ** (failures - 1), DAY)),
         }
 
 
@@ -313,7 +333,17 @@ async def update_online(state, settings, now, local_path=None):
         enabled[NETWORK] = settings["network_url"]
     old = state.get("online", {})
     caches = await asyncio.gather(
-        *(refresh(k, url, old.get(k, {}), now, local_path) for k, url in enabled.items())
+        *(
+            refresh(
+                k,
+                url,
+                old.get(k, {}),
+                now,
+                local_path,
+                state.get("policy", {}).get("adaptive", False),
+            )
+            for k, url in enabled.items()
+        )
     )
     state["online"] = {}
     for name, cache in zip(enabled, caches, strict=True):
