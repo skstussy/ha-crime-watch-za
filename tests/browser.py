@@ -49,6 +49,9 @@ with sync_playwright() as pw:
  const levels=['Low','Moderate','High','Critical']
  const reports=[[0,1,-25.74,28.18],[6,0,-25.78,28.23],[2,2,-25.76,28.26],[7,1,-25.73,28.23],[3,3,-25.80,28.21],[9,0,-25.77,28.16],[5,1,-25.74,28.18]].map(([i,j,lat,lon],k)=>({id:String(k),time:t-k*10800-600,received:t,category:Object.keys(categories)[i],severity:levels[j],lat,lon,source:'Local'}))
  window.testData={categories,levels,settings:{feed_entity:'none',dashboard_path:'/crime-watch-za/0',summary_hour:8,companion:'',alerts:true},targets:{'':'Home Assistant'},metrics:{availability:'Local only',updated:t},areas,reports,admin:true,feed:{}}
+ testData.overview_health={status:"Off",total:0,active:0,stale:0,recent:0}
+ testData.insights={gps:true,profiles:[{profile:"Away",radius:5}],decisions:[{kind:"murder",time:t,reason:"Duplicate story",count:2}]}
+ testData.summary=[1,7].map(days=>({days,total:7,previous:3,overnight:2,priority:2,leading:"Housebreaking"}))
  // HA's ha-card projects its children after the initial map setup.
  customElements.define('ha-card', class extends HTMLElement {
    connectedCallback() {
@@ -60,6 +63,7 @@ with sync_playwright() as pw:
  card.setConfig({home:true})
  document.body.appendChild(card)
  card.hass={connection:{},callWS:async msg=>{window.last=msg;
+ if(msg.op==="simulate")return {matched:true,outside:true,duplicate:true};
  if(msg.op==="test_notification")return {delivery:"companion"};
  if(msg.op==="monitoring"){
     if(msg.payload.clear) delete testData.monitoring;
@@ -96,6 +100,9 @@ with sync_playwright() as pw:
     def click(a):
         page.locator('[data-a="' + a + '"]').first.click(timeout=3000)
 
+    assert page.locator(".signal-panel").count() == 1
+    assert "Home briefing" in page.locator(".home-brief").inner_text()
+    assert page.locator(".radar-spot").count() == 1
     snap("overview")
     assert page.locator(".skyline svg").count() == 1
     page.locator(".recent .report").first.hover()
@@ -247,6 +254,11 @@ with sync_playwright() as pw:
     radius.select_option("1")
     check_map()
     assert page.locator(".phone").count() == 1
+    assert page.locator(".gps-precision").count() == 1
+    page.locator("[name=accuracyRing]").uncheck()
+    assert not page.locator(".gps-precision").count()
+    page.locator("[name=accuracyRing]").check()
+    assert page.locator("[name=follow]").is_checked()
     assert page.locator(".report").count() == 2
 
     def check_phone_centre():
@@ -395,6 +407,7 @@ with sync_playwright() as pw:
     page.evaluate("""()=> {
         const t=Math.floor(Date.now()/1000)
         const meta={checked:t,status:"Available",next:t+3600}
+        testData.overview_health={status:"Limited",total:1,active:1,stale:0,recent:1}
         testData.briefing={feeds:{TimesLIVE:meta,"alerts.live":meta},regions:["Limpopo","Gauteng"],groups:[
           {topic:"Housebreaking",area:"Gauteng",place:"Sandton",residential:true,count:2,latest:t,sources:["TimesLIVE"]},
           {topic:"Shooting",area:"Limpopo",count:1,latest:t,sources:["alerts.live"]}]}
@@ -547,6 +560,9 @@ with sync_playwright() as pw:
             "es=>es.every(e=>e.scrollWidth<=e.clientWidth && e.offsetHeight>=44)"
         )
     snap("serious-crime")
+    page.evaluate("location.hash='cwza-brief-murder'")
+    page.locator("dialog[open]").filter(has_text="Nationwide").wait_for(timeout=4000)
+    click("close")
     page.set_viewport_size({"width": 390, "height": 850})
     for topic in ("murder", "homeRobbery", "kidnapping", "shooting", "hijacking", "armedRobbery"):
         click("seriousMap:" + topic)
@@ -705,6 +721,9 @@ with sync_playwright() as pw:
     page.set_viewport_size({"width": 1200, "height": 970})
     click("tab:1")
     page.locator("[name=heat]").check()
+    page.locator("[name=heatSize]").select_option("48")
+    page.locator(".map-key summary").click()
+    assert page.locator(".map-key .legend").is_visible()
     snap("map")
     click("play")
     assert page.locator("[name=frame]").input_value() != "24"
@@ -805,6 +824,8 @@ with sync_playwright() as pw:
     )
     page.locator("dialog[open]").wait_for(timeout=3000)
     click("close")
+    page.evaluate("location.hash='cwza-map-'+'a'.repeat(24)")
+    page.locator("#map").wait_for(timeout=4000)
     click("tab:3")
     page.set_viewport_size({"width": 768, "height": 880})
     assert page.locator(".burglary .bar").count() == 9
@@ -906,14 +927,19 @@ with sync_playwright() as pw:
     }""")
     assert not card.locator("#map").count()
     click("tab:5")
+    click("simulate")
+    assert "passed" in card.locator("#simResult").inner_text()
     click("testDelivery")
     assert "accepted" in card.locator("#testResult").inner_text()
+    card.locator("summary").filter(has_text="Additional fixed area topics").click()
+    card.locator("[name=cw_fixed][value=murder]").check()
+    card.locator("[name=cw_history]").check()
     card.locator("[name=newsBreakins]").check()
     card.locator("[name=newsPace]").select_option("paused")
     card.locator("[name=newsScopeMode]").select_option("precinct")
     card.locator("#settings button.primary").click()
     assert page.evaluate(
-        "last.payload.news_options.breakins && last.payload.news_options.pace==='paused' && last.payload.news_options.disabled[0]==='The Post'"
+        "last.payload.policy.fixed.includes('murder') && last.payload.policy.history && last.payload.news_options.breakins && last.payload.news_options.pace==='paused' && last.payload.news_options.disabled[0]==='The Post'"
     )
     click("tab:4")
     click("startGuide")
@@ -928,5 +954,26 @@ with sync_playwright() as pw:
     assert page.evaluate(
         "last.op==='setup' && last.payload.options.news_options.robberies && last.payload.area.place==='Sandton, Gauteng'"
     )
+    assert not errors, errors
+    editor = page.locator("crime-watch-za-editor")
+    editor.locator("[data-widget=status] [data-step='1']").click()
+    assert page.evaluate("saved.widgets[1]==='status'")
+    editor.locator("[name=animation]").select_option("off")
+    editor.locator("[name=wall]").check()
+    assert page.evaluate("saved.wall && saved.animation==='off'")
+    card.evaluate("""el=>{el.setConfig({...saved,glass:true,large:true,compact:false,start:"Overview"})
+        for(const name of ["gps","alerts","coverage"]){
+            const widget=document.createElement("crime-watch-za-"+name)
+            widget.setConfig({});document.body.appendChild(widget);widget.hass=el.h
+        }}""")
+    for name in ["gps", "alerts", "coverage"]:
+        page.locator("crime-watch-za-" + name + " main").filter(
+            has_text="GPS"
+            if name == "gps"
+            else "Notifications"
+            if name == "alerts"
+            else "Monitoring status"
+        ).wait_for(timeout=4000)
+    assert card.locator("ha-card.wall.still.large.glass").count() == 1
     assert not errors, errors
     browser.close()

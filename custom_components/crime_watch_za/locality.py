@@ -104,7 +104,7 @@ def expand(text, substitutions):
 
 
 NON_PLACE = re.compile(
-    r" (?:hospital|college|school|estate|road|avenue|drive|main road|street|boulevard|lane|highway|crescent|straat|weg|saps|police station|police precinct)\b"
+    r" (?:hospital|college|school|estate|road|avenue|drive|main road|street|boulevard|lane|highway|crescent|straat|weg|laan|skool|laerskool|hoerskool|kliniek|polisiestasie|saps|police station|police precinct)\b"
 )
 
 
@@ -145,7 +145,20 @@ def indexed(text, regions):
                     if len(matches) == 1:
                         yield matches[0]
                     break
-        if t in {"in", "near", "outside", "at", "around", "by", "naby", "buite", "omgewing"}:
+        if t in {
+            "in",
+            "near",
+            "outside",
+            "at",
+            "around",
+            "by",
+            "naby",
+            "buite",
+            "omgewing",
+            "binne",
+            "rondom",
+            "langs",
+        }:
             for size in range(min(4, len(tokens) - i - 1), 0, -1):
                 found = index.get(" ".join(tokens[i + 1 : i + 1 + size]))
                 if found:

@@ -68,4 +68,13 @@ def notification_data(events, path, token):
                 "title": "Acknowledge first" if len(ids) > 1 else "Acknowledge",
             }
         )
+    if ids:
+        actions[0]["title"] = "View details"
+        actions.append({"action": "URI", "title": "View map", "uri": path + "#cwza-map-" + ids[0]})
+    elif topic := next((f.get("topic") for kind, _, f in events if kind == "news"), None):
+        link = path + "#cwza-news-" + topic
+        actions = [
+            {"action": "URI", "title": "View map", "uri": link},
+            {"action": "URI", "title": "View details", "uri": path + "#cwza-brief-" + topic},
+        ]
     return {"url": link, "clickAction": link, "actions": actions}

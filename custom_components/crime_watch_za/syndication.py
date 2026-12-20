@@ -95,7 +95,7 @@ def passage(item, title, summary, stamp, source, substitutions, normalise):
 
 
 ROBBERY = {
-    "Home robbery": r"(?:house|home) robber(?:y|ies)|home invasions?|huisroof|huisrooftog(?:te)?|woningroof",
+    "Home robbery": r"(?:house|home) robber(?:y|ies)|home invasions?|huisroof|huisrooftog(?:te)?|woningroof|huisrowers|huisrooftogte|woningrooftog(?:te)?",
     "Armed robbery": r"armed (?:business )?robber(?:y|ies)|robbed (?:at|with) (?:gunpoint|knifepoint)|gewapende (?:roof|rooftog(?:te)?)",
     "Robbery": r"robbery|robberies|robbed|rooftog(?:te)?|beroof|(?:robbers|rowers) (?:target|strike|slaan toe)",
 }

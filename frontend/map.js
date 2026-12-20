@@ -4,6 +4,7 @@ import { geography, dot, icon, esc } from "./ui.js";
 import { districts, suburbs } from "./history.js";
 const point = (a) => [a.lat, a.lon];
 export function draw(card, el, rows, area, overview) {
+  const fresh = card.newReports;
   const mode = overview ? "reports" : card.mode;
   const home = card.data.areas[0],
     cfg = card.layers,
@@ -13,8 +14,9 @@ export function draw(card, el, rows, area, overview) {
     maxZoom: 18,
     zoomControl: false,
     zoomSnap: 0.25,
-    zoomAnimation: !window.matchMedia("(prefers-reduced-motion: reduce)")
-      .matches,
+    zoomAnimation:
+      card.config.animation !== "off" &&
+      !window.matchMedia("(prefers-reduced-motion: reduce)").matches,
     scrollWheelZoom: false,
     preferCanvas: true,
     attributionControl: false,
@@ -42,6 +44,21 @@ export function draw(card, el, rows, area, overview) {
   });
   if (area && cfg.radius && mode !== "district" && mode !== "wolf")
     ring.addTo(map);
+  if (
+    card.nearby &&
+    card.accuracyRing &&
+    center.accuracy > 0 &&
+    mode !== "district"
+  )
+    L.circle(point(center), {
+      renderer: ring.options.renderer,
+      className: "gps-precision",
+      radius: center.accuracy,
+      color: "#389eff",
+      fillOpacity: 0.24,
+      weight: 2,
+      interactive: false,
+    }).addTo(map);
   if (card.view) map.setView(card.view.center, card.view.zoom);
   else if (!area) map.setView([-28.7, 24.5], 5);
   else
@@ -49,6 +66,57 @@ export function draw(card, el, rows, area, overview) {
       padding: [10, 10],
       maxZoom: 14,
     });
+  if (
+    map.hasLayer(ring) &&
+    card.scanRing &&
+    card.root.querySelector(".enter") &&
+    card.config.animation !== "off" &&
+    !window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  ) {
+    const beam = L.divIcon({
+      className: "radar-spot",
+      html: "<i></i>",
+      iconSize: [0, 0],
+    });
+    const marker = L.marker(point(center), {
+      icon: beam,
+      pane: "overlayPane",
+      interactive: false,
+      keyboard: false,
+    }).addTo(map);
+    const resizeBeam = () => {
+      const bounds = ring.getBounds();
+      const radius =
+        map.latLngToLayerPoint(bounds.getNorthEast()).x -
+        map.latLngToLayerPoint(point(center)).x;
+      marker
+        .getElement()
+        ?.style.setProperty("--beam", Math.min(1800, Math.abs(radius)) + "px");
+    };
+    resizeBeam();
+    map.on("zoomend", resizeBeam);
+  }
+  const from = card.fromWatch;
+  card.fromWatch = null;
+  if (
+    from &&
+    area &&
+    !card.nearby &&
+    !card.view &&
+    mode === "reports" &&
+    !cfg.streets &&
+    map.options.zoomAnimation
+  ) {
+    const target = map.getCenter();
+    const delta = map
+      .latLngToLayerPoint(from)
+      .subtract(map.latLngToLayerPoint(target));
+    const length = Math.hypot(delta.x, delta.y);
+    if (length > 2) {
+      map.panBy(delta.multiplyBy(Math.min(1, 60 / length)), { animate: false });
+      map.panTo(target, { animate: true, duration: 0.38 });
+    }
+  }
   map.on("moveend", () => {
     if (card.map !== map || !map._mapPane) return;
     if (mode === "wolf") return;
@@ -214,7 +282,12 @@ export function draw(card, el, rows, area, overview) {
     if (cfg.heat && rows.length)
       L.heatLayer(
         rows.map((r) => [r.lat, r.lon, 0.7]),
-        { radius: 30, blur: 22, maxZoom: 12, minOpacity: 0.35 },
+        {
+          radius: card.heatSize || 30,
+          blur: 22,
+          maxZoom: 12,
+          minOpacity: 0.35,
+        },
       ).addTo(events);
     if (cfg.markers) {
       const group = L.markerClusterGroup({
@@ -222,7 +295,15 @@ export function draw(card, el, rows, area, overview) {
         maxClusterRadius: 44,
         iconCreateFunction: (g) =>
           L.divIcon({
-            className: "cluster",
+            className:
+              fresh?.size &&
+              g
+                .getAllChildMarkers()
+                .some((m) =>
+                  m.options.icon.options.className.includes("just-in"),
+                )
+                ? "cluster just-in"
+                : "cluster",
             html: String(g.getChildCount()),
             iconSize: [38, 38],
           }),
@@ -231,7 +312,7 @@ export function draw(card, el, rows, area, overview) {
         L.marker(point(r), {
           title: card.data.categories[r.category] + " · " + r.severity,
           icon: L.divIcon({
-            className: "marker",
+            className: fresh?.has(r.id) ? "marker just-in" : "marker",
             html: dot(r, card.data.levels),
             iconSize: [34, 34],
           }),

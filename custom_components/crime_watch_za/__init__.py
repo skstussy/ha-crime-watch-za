@@ -24,7 +24,7 @@ async def async_setup(hass, config):
     await hass.http.async_register_static_paths(
         [StaticPathConfig(PATH, str(Path(__file__).parent / "www"), False)]
     )
-    add_extra_js_url(hass, PATH + "/crime-watch-za.js?v=1.15.0")
+    add_extra_js_url(hass, PATH + "/crime-watch-za.js?v=1.16.0")
     websocket_api.async_register_command(hass, dashboard)
 
     async def record(call):
@@ -99,6 +99,7 @@ async def async_remove_entry(hass, entry):
                 "remove_report",
                 "refresh",
                 "test_notification",
+                "simulate",
                 "setup",
             ]
         ),
@@ -123,6 +124,11 @@ async def dashboard(hass, connection, msg):
         connection.send_result(msg["id"], {"unchanged": True})
         return
     try:
+        if msg["op"] == "simulate":
+            if msg["payload"]:
+                raise ValueError
+            connection.send_result(msg["id"], coordinator.simulate())
+            return
         if msg["op"] == "test_notification":
             if msg["payload"]:
                 raise ValueError
@@ -153,6 +159,7 @@ async def dashboard(hass, connection, msg):
         {
             **{k: v for k, v in data.items() if k != "automation"},
             "admin": admin,
+            "insights": coordinator.insights() if admin else {},
             "news_options": {**OPTIONS, **coordinator.state.get("news_options", {})}
             if admin
             else {},

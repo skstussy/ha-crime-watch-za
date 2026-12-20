@@ -8,7 +8,7 @@ from .sensor import DEVICE
 
 
 async def async_setup_entry(hass, entry, async_add_entities):
-    async_add_entities([LocationReady(entry.runtime_data)])
+    async_add_entities([LocationReady(entry.runtime_data), Critical(entry.runtime_data)])
 
 
 class LocationReady(CoordinatorEntity, BinarySensorEntity):
@@ -21,3 +21,15 @@ class LocationReady(CoordinatorEntity, BinarySensorEntity):
     @property
     def is_on(self):
         return self.coordinator.data["automation"]["gps"]
+
+
+class Critical(LocationReady):
+    """Fifteen minutes since a qualifying critical report or opted-in news alert."""
+
+    _attr_name = "Critical alert"
+    _attr_unique_id = DOMAIN + "_critical"
+    _attr_icon = "mdi:alert"
+
+    @property
+    def is_on(self):
+        return self.coordinator.data["automation"]["critical"]

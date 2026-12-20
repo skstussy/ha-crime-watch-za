@@ -188,7 +188,7 @@ export function latestNews(card) {
        g,
        time,
      }) => `<button type="button" class="news-story topic-${topic}" data-a="${action}">
- ${illustration(topic)}<span><strong>${title}</strong> · ${esc(g.place)}<small>${esc(g.sources.join(" + "))}</small><small>${stamp(time)}${now() - time > day ? " · <em>Delayed</em>" : ""}</small></span>${icon("ChevronRight", 16)}</button>`,
+ ${illustration(topic)}<span><strong>${title}</strong> · ${esc(g.place)}<small>${esc(g.sources.join(" + "))}${g.sources.length > 1 ? " · Multiple outlets" : ""}${g.follow_up ? " · Possible follow-up" : ""}</small><small>${stamp(time)}${now() - time > day ? " · <em>Delayed</em>" : ""}</small></span>${icon("ChevronRight", 16)}</button>`,
    )
    .join("")}</div>`;
 }

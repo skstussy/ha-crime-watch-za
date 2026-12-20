@@ -359,8 +359,72 @@ async def run(path):
         article = article.replace("residential break-in", "housebreaking reported")
         await entry.runtime_data.async_refresh()
         await hass.async_block_till_done()
-        assert len(pushes) == 4 and len(pushes[-1]["actions"]) == 1
+        assert len(pushes) == 4 and [a["title"] for a in pushes[-1]["actions"]] == [
+            "View map",
+            "View details",
+        ]
         assert entry.runtime_data.data["reports"] == result["reports"]
+    coordinator = entry.runtime_data
+    await coordinator.change("settings", {"news": False})
+    assert actions[2]["uri"].endswith("#cwza-map-" + report["id"])
+    simulate = {"id": 20, "op": "simulate", "payload": {}}
+    saved = json.dumps(coordinator.state, sort_keys=True)
+    connection.user.is_admin = False
+    await dashboard.__wrapped__(hass, connection, simulate)
+    assert connection.send_error.call_args.args[1] == "unauthorized"
+    connection.user.is_admin = True
+    await dashboard.__wrapped__(hass, connection, simulate)
+    assert connection.send_result.call_args.args[1] == {
+        "matched": True,
+        "outside": True,
+        "duplicate": True,
+    }
+    assert json.dumps(coordinator.state, sort_keys=True) == saved
+    second = []
+
+    async def other(call):
+        second.append(call.data)
+
+    hass.services.async_register("notify", "mobile_app_second", other)
+    alt = "device_tracker.second"
+    hass.states.async_set(
+        alt,
+        "not_home",
+        {"latitude": -28.123456, "longitude": 26.123456, "gps_accuracy": 12, "source_type": "gps"},
+    )
+    row = dict(
+        tracker=alt,
+        target="mobile_app_second",
+        radius=5,
+        travel=10,
+        stale=False,
+        arrival=False,
+        reports=True,
+        topics=[],
+    )
+    await coordinator.change(
+        "settings", {"gps_alerts": True, "policy": {"phones": [row], "history": True}}
+    )
+    await coordinator.change(
+        "report", dict(msg["payload"], time=int(time.time()) - 1, lat=-28.12, lon=26.12)
+    )
+    await hass.async_block_till_done()
+    assert len(second) == 1 and len(pushes) == 4
+    assert "123456" not in str(coordinator.state) and alt not in str(second)
+    assert "Companion service accepted" in str(coordinator.insights()["decisions"])
+    assert not coordinator.data["automation"]["gps"]
+    await coordinator.change("settings", {"shared": True})
+    connection.user.is_admin = False
+    await dashboard.__wrapped__(hass, connection, {"id": 21, "op": "get", "payload": {}})
+    shared = connection.send_result.call_args.args[1]
+    assert (
+        shared["insights"] == {}
+        and alt not in str(shared)
+        and "mobile_app_second" not in str(shared)
+    )
+    assert "123456" not in str(shared)
+    await coordinator.change("settings", {"policy": {}})
+    assert not coordinator.insights()["decisions"] and alt not in str(coordinator.state)
     assert await hass.config_entries.async_unload(entry.entry_id)
     await hass.async_stop(force=True)
     print("Setup, sensors, device triggers, settings and unload passed")

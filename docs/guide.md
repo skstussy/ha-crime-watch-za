@@ -8,16 +8,50 @@ Confirm your Home Assistant location in **Settings → System → General**. The
 
 Seeing **Local only** and **No matching reports** is normal after installation. The historical SAPS panel works immediately. A blank map cannot establish safety. This tool has no connection to emergency dispatch.
 
+## Monitoring and alerts
+
+After updating, restart Home Assistant Core and refresh the dashboard. Existing subscriptions carry over. Additional topics, quiet-hour exceptions, household destinations, history and travel options start off. Administrators control these settings.
+
+### Choose the alerts
+
+In **Settings → Topic notifications**, select murder, home invasion or robbery, kidnapping, shooting, hijacking and armed robbery. The original break-in and robbery switches remain under **Local news alerts**. Robbery includes home and armed robbery. An explicitly selected subtype takes priority over the broader switch. Primary phone topics follow the fixed selection unless you enable a separate selection and background news matching.
+
+Critical and High are labels in Crime Watch ZA. They leave phone Focus settings intact. The six additional topics default to Critical when selected. A quiet-hours exception applies to that news topic on all configured phones. Leave exceptions empty for normal Home quiet hours. Changes to topics or recipients can start a fresh silent baseline.
+
+**View details** and **View map** open the first report in a batch or the national news view for the topic. Set the correct dashboard path and use the full card. News actions use a topic key so links contain no phone position or watch name. They can include other publications on the same topic. Repeated headlines, ambiguous places and apparent follow-ups can be filtered out. The English and Afrikaans rules can miss reports or merge separate stories. Multiple sources can repeat a single account.
+
+### Read coverage and briefings
+
+Expand **Monitoring status** for the selected watch, Near me or national view. It counts groups of publications over seven and 30 days, lists up to 12 matching publishers and shows the most recent matching times. A connected feed with an undated latest item or one older than seven days counts as stale. A feed with no local match can still work. Enable decline warnings for at most one message per day when the combined count of stale and unavailable RSS feeds increases.
+
+**Home briefing** uses rolling 24-hour and seven-day windows. It shows high and critical reports, leading category and the latest overnight period from 18:00 to 06:00 SAST, including a night still in progress. Percentage changes require at least ten reports in each window. The news line covers the saved monitoring radius or Home if unset. Select daily and Monday summaries in Notifications, then set minutes and the Monday hour in **Briefings and diagnostics**. Scheduled messages cover active watches and add the Home breakdown when Home alerts are active.
+
+### Set up phones and maps
+
+Near me can follow a valid fix and show its accuracy circle. Turn following off to pan. In **Travel and household**, the normal background radius applies at Home and Away. With automatic travel enabled, movement beyond GPS uncertainty can activate a larger radius for five minutes away from Home. Use a travel radius at least as large as the normal radius. The previous fix used for movement is held in memory only. Arrival briefings require crossing into an enabled watch after a valid fix. GPS warnings follow a transition from usable to unusable. Both options have a one-hour cooldown.
+
+For up to three additional consenting phones, pair each GPS tracker with a different Companion App destination. Check these pairings carefully. Enable background proximity alerts, notifications and Home alerts. Each additional phone has its own radii, timed report switch and topics. Failed additional deliveries stay separate and never redirect to another recipient. Saved tracker and destination IDs remain in HA configuration. Consider access to HA backups, events, sensors, Recorder and notification history.
+
+Use the layer icons, adjustable heat radius, radar sweep, timeline and collapsible legend on the report map. New markers and clusters briefly pulse with full motion enabled. The street layer remains optional for fixed watches. Near me and the monitoring area use offline geography. See the [OpenStreetMap tile policy](https://operations.osmfoundation.org/policies/tiles/) for online usage. No additional external map service is enabled.
+
+In the visual card editor, drag Overview widgets or use the ordering buttons. Choose animation, glass, larger controls and wall display options. The card picker also offers `custom:crime-watch-za-gps`, `custom:crime-watch-za-coverage` and `custom:crime-watch-za-alerts`. Private status and history require an administrator.
+
+### Check decisions and automations
+
+**Test GPS alert** checks near, repeated and distant synthetic reports in isolation. It sends nothing. **Send test notification** contacts the selected service. Optional alert history stores up to 100 decision entries for seven days with time, kind, count and reason. It excludes coordinates, message text and device IDs. Turn it off to clear it. Service acceptance cannot confirm device receipt.
+
+Find **Critical alert** (15 minutes), **Local coverage**, **Active feeds** and **Stale feeds** on the integration device. GPS accuracy, last alert and nearby shooting and hijacking mention sensors start disabled to limit recording. Enable them individually if needed. The GPS sensors describe the primary tracker. The coverage sensor uses the saved monitoring radius or Home. A critical match can trigger automation even when push delivery is unavailable.
+
 ## Local news alerts
 
 1. In **My Watch Areas → Guided setup**, choose a public suburb or town and radius. The second step offers national news, alert topics, coverage, pace and delivery. Review the choices before applying them. Delivery settings also apply to regular incident notifications.
-2. Turn on **National news and regional alerts** and **Send notifications**. Enable **Break-in mentions**, **Robbery mentions** or both. Home alerts must also be enabled. Home quiet hours apply. News has no reliable severity rating and uses its own topic switches. Both topics default to off.
+2. Turn on **National news and regional alerts** and **Send notifications**. Enable **Break-in mentions**, **Robbery mentions** or both. Home alerts must also be enabled. Home quiet hours apply unless explicitly overridden for the topic. News has no reliable severity rating and uses its own topic switches. Both topics default to off.
 3. Optionally extend the radius with the police precinct containing the selected public centre or with that precinct and others sharing a boundary segment. **Additional precinct mentions** lists matches beyond the radius separately. This uses simplified historical boundaries and public place centres. No district match means radius only. No new data comes from police stations.
 4. For phone matching, configure a consenting GPS tracker, background proximity alerts and **Also match the background phone radius**. A fresh fix with known accuracy is required. GPS matching adds to the fixed area and never includes bordering precincts. A stale phone pauses the phone check only. Viewing Near me by itself changes no background settings.
 5. In **Settings → Choose RSS feeds**, untick unwanted publishers and save. This stops their checks and drops their retained mentions. The optional authorised RSS slot needs a URL. The separate alerts.live country check follows the national news switch. Turning news off clears retained mentions and the notification ledger.
 6. Save settings and select **Send test notification**. This admin-only control checks the saved destination once per minute at most. The message is labelled TEST ONLY. It does not create an incident or simulate a GPS event. A service acknowledgement cannot establish phone receipt. Home Assistant receives a persistent notification if mobile delivery fails.
 
-**What qualifies.** The first successful snapshot of each feed establishes a silent baseline. Later checks consider only new front-page mentions published within six hours. A recognised bulletin date before yesterday in South Africa is excluded. Unknown occurrence dates remain possible. A publication is never a verified incident. Archive checks, phone movement and quiet-hour catch-up do not send alerts. A title or bulletin digest suppresses repeat notices for a day. Another mention of the same topic in the same public place within an hour is suppressed, which can merge separate events. Push messages omit the place, coordinates and article text. News events carry a topic only and never increase incident counts.
+**What qualifies.** The first successful snapshot of each feed establishes a silent baseline. Later checks consider only new front-page mentions published within six hours. A recognised bulletin date before yesterday in South Africa is excluded. Unknown occurrence dates remain possible. A publication is never a verified incident. Archive checks, phone movement and quiet-hour catch-up do not send alerts. A title or bulletin digest suppresses repeat notices for a day. Another mention of the same topic in the same public place within an hour is suppressed, which can merge separate events. Push messages omit the place, coordinates and article text. News events carry a topic and priority and never increase incident counts.
 
 **Coverage and timeline.** Local coverage describes the selected place and places whose centres are within the radius. It shows news mentions from seven days and distinct feed names over 30 days. Feeds can repeat one story. This is not a safety rating. Open **Incidents → Reports and news timeline** to compare report times with publication times. Private signals have no coordinates and appear only in the administrator’s All reports timeline. Use the dashboard card editor for layout, compact mobile spacing and overview widget visibility.
 

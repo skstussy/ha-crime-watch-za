@@ -8,6 +8,7 @@ from pathlib import Path
 
 from .briefing import CUSTOM, RSS
 from .bulletins import centres
+from .intelligence import DEFAULT_POLICY, KEYS, TOPICS, record
 from .model import DAY, SAST, check, distance, quiet
 from .monitor import fix
 
@@ -132,7 +133,10 @@ def local_news(data, state, cache_rows, tracker, now):
                 row["district"] = label
     settings = data["settings"]
     home = data["areas"][0]
-    enabled = settings["alerts"] and (opts["breakins"] or opts["robberies"])
+    policy = {**DEFAULT_POLICY, **state.get("policy", {})}
+    fixed = set(policy["fixed"]) | {k for k in ("breakins", "robberies") if opts[k]}
+    mobile = set(policy["phone"]) if policy["independent"] else fixed
+    enabled = settings["alerts"] and (fixed or (opts["gps"] and mobile))
     if not enabled:
         state.pop("news_delivery", None)
         return []
@@ -147,7 +151,7 @@ def local_news(data, state, cache_rows, tracker, now):
         if opts["gps"] and settings["gps_alerts"] and settings["gps_tracker"] != "none"
         else None
     )
-    muted = not home["alerts"] or quiet(home, datetime.fromtimestamp(now, SAST))
+    muted = quiet(home, datetime.fromtimestamp(now, SAST))
     events = []
     for source, snapshot in cache_rows.items():
         if source not in RSS and source != CUSTOM:
@@ -156,38 +160,67 @@ def local_news(data, state, cache_rows, tracker, now):
             continue
         if snapshot["checked"] != now and source in ready:
             continue
-        for key, kind in (("hits", "breakins"), ("robberies", "robberies")):
+        for key, kind in (("hits", "breakins"), ("robberies", "robberies"), ("serious", None)):
             for h in snapshot.get(key, []):
-                if not 0 <= now - h["published"] <= 6 * 3600:
+                specific = KEYS.get(h.get("topic"), kind)
+                if not specific:
                     continue
-                fingerprint = h["key"]
+
+                def skip(reason, topic=specific):
+                    record(state, now, topic, reason)
+
+                if not 0 <= now - h["published"] <= 21600:
+                    if source in ready and 21600 < now - h["published"] <= 25200:
+                        skip("Outside publication window")
+                    continue
+                fingerprint = h.get("story", h["key"])
                 if fingerprint in seen:
+                    skip("Duplicate story")
                     continue
                 seen[fingerprint] = now
-                if source not in ready or muted or not opts[kind]:
+                if source not in ready:
+                    skip("Silent first check")
                     continue
-                if (
+                if h.get("follow_up") or (
                     h.get("reported_day")
                     and h["reported_day"]
                     < datetime.fromtimestamp(now - DAY, SAST).date().isoformat()
                 ):
+                    skip("Older event or follow-up")
                     continue
                 loc = centres().get((h["place"], h["area"]))
                 centre = dict(lat=loc[0], lon=loc[1]) if loc else None
-                scope = local_match(area, {**h, "centre": centre}, regions)
-                if not scope and not (point and centre and distance(point, centre) <= radius):
+                eligible = set()
+                if local_match(area, {**h, "centre": centre}, regions):
+                    eligible |= fixed
+                if point and centre and distance(point, centre) <= radius:
+                    eligible |= mobile
+                if not eligible:
+                    skip(
+                        "GPS paused and no fixed match"
+                        if opts["gps"] and settings["gps_alerts"] and not point
+                        else "Outside scope"
+                    )
                     continue
-                bucket = hashlib.sha256(f"{kind}/{h['place']}/{h['area']}".encode()).hexdigest()
+                chosen = specific if specific in eligible else kind
+                if chosen not in eligible:
+                    skip("Topic disabled")
+                    continue
+                if not home["alerts"] or (muted and chosen not in policy["during_quiet"]):
+                    skip("Quiet hours or Home alerts off")
+                    continue
+                bucket = hashlib.sha256(f"{chosen}/{h['place']}/{h['area']}".encode()).hexdigest()
                 if bucket in cooldown:
+                    skip("Same topic and place within an hour")
                     continue
                 cooldown[bucket] = now
-                topic = "Break-in" if kind == "breakins" else "Robbery"
                 stamp = datetime.fromtimestamp(h["published"], SAST).strftime("%d %b %H:%M")
+                priority = "Critical" if chosen in policy["critical"] else "High"
                 events.append(
                     (
                         "news",
-                        f"Unverified news · {topic} mention · Published {stamp} SAST. Occurrence may be older.",
-                        {"topic": kind},
+                        f"Unverified news · {TOPICS[chosen]} mention · Published {stamp} SAST. Occurrence may be older.",
+                        {"topic": chosen, "priority": priority},
                     )
                 )
         ready.add(source)

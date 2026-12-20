@@ -141,7 +141,7 @@ export function briefing(card) {
     );
     return `<div><h3>${alerts ? "Regional alerts · Last seen" : "News topics · Published"}</h3>
  <small>Up to 30 days · SAST</small>
- <div class="scroll">${items.map((g) => `<div class="digest"><b>${esc(g.topic)} × ${Number(g.count)}${g.residential ? " · Possible residential" : ""}</b><span>${g.place ? esc(g.place) + " · " : ""}${esc(g.area)}</span><small>${esc(g.sources.join(" + "))} · ${stamp(g.latest)}${now() - g.latest > day ? " · delayed" : ""}</small></div>`).join("") || "<p>No matching items in this snapshot</p>"}</div></div>`;
+ <div class="scroll">${items.map((g) => `<div class="digest"><b>${esc(g.topic)} × ${Number(g.count)}${g.residential ? " · Possible residential" : ""}</b><span>${g.place ? esc(g.place) + " · " : ""}${esc(g.area)}</span><small>${esc(g.sources.join(" + "))}${g.sources.length > 1 ? (g.count > 1 ? " · Distinct headlines across outlets" : " · Shared coverage") : ""}${g.follow_up ? " · Possible follow-up" : ""} · ${stamp(g.latest)}${now() - g.latest > day ? " · delayed" : ""}</small></div>`).join("") || "<p>No matching items in this snapshot</p>"}</div></div>`;
   };
   return `<section class="online briefing"><div><h3>Regional monitoring</h3><small>Unverified topic matches · Independent of watch and incident filters</small></div>
  <div class="split">${select("newsTopic", "News topic", { all: "All topics", ...pairs(topics) }, topic)}${select("newsArea", "Province mentioned", { all: "All regions", ...pairs([...b.regions, "Unspecified"]) }, area)}</div>

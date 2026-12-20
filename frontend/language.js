@@ -1,6 +1,34 @@
 // Only translate rendered labels. Option values, identifiers and submitted codes stay stable.
 const af = Object.fromEntries(
   `Overview|Oorsig
+Monitoring status|Moniteringstatus
+Background GPS|Agtergrond-GPS
+RSS connected|RSS verbind
+Notifications|Kennisgewings
+Selected watch|Gekose waggebied
+Multiple sources|Verskeie bronne
+Older only|Slegs ouer berigte
+Limited|Beperk
+Home briefing|Tuisoorsig
+Last 24 hours|Laaste 24 uur
+Last 7 days|Laaste 7 dae
+Previous period|Vorige tydperk
+Overnight|Oornag
+Most reported|Meeste aangemeld
+Travel and household|Reis en huishouding
+Follow phone|Volg foon
+Accuracy circle|Akkuraatheidsirkel
+Legend|Sleutel
+Radar sweep|Radarsveeg
+Test GPS alert|Toets GPS-waarskuwing
+Topic notifications|Onderwerpkennisgewings
+Briefings and diagnostics|Oorsigte en diagnostiek
+Primary phone topics|Primêre foononderwerpe
+Additional fixed area topics|Bykomende vastegebiedonderwerpe
+Critical priority|Kritieke prioriteit
+Travel radius|Reisradius
+Automatic travel radius|Outomatiese reisradius
+Alert history|Waarskuwingsgeskiedenis
 High contrast|Hoë kontras
 Dashboard views|Paneelaansigte
 Jump to setting|Spring na instelling

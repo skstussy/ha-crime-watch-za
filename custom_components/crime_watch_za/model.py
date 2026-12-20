@@ -282,10 +282,14 @@ def evaluate(state, data, added, now):
                 f"Unusual activity · {today} reports in 24 h vs {baseline / 28:.1f} daily over the preceding 28 days. Unverified.",
                 area_id=area["id"],
             )
-    if local.hour >= settings["summary_hour"] and active:
+    policy = state.get("policy", {})
+    if active:
         for kind, days in [("daily", 1), ("weekly", 7)]:
+            hour = policy.get("weekly_hour", -1) if days == 7 else -1
+            hour = settings["summary_hour"] if hour < 0 else hour
             if (
-                settings[kind]
+                local.hour * 60 + local.minute >= hour * 60 + policy.get(kind + "_minute", 0)
+                and settings[kind]
                 and (days == 1 or local.weekday() == 0)
                 and f"{kind}/{local.date()}" not in sent
             ):

@@ -145,8 +145,8 @@ export const select = (name, label, obj, value) =>
   `<label><span>${label}</span><select name="${name}">${opts(obj, value)}</select></label>`;
 export const input = (name, label, type, value, extra = "") =>
   `<label>${label}<input name="${name}" type="${type}" value="${esc(value)}" required ${extra}></label>`;
-export const toggle = (name, label, checked, value = "1") =>
-  `<label class="switch"><input type="checkbox" name="${name}" value="${esc(value)}" ${checked ? "checked" : ""}>${esc(label)}</label>`;
+export const toggle = (name, label, checked, value = "1", glyph) =>
+  `<label class="switch"><input type="checkbox" name="${name}" value="${esc(value)}" ${checked ? "checked" : ""}>${glyph ? icon(glyph, 15) : ""}${esc(label)}</label>`;
 export const day = 86400,
   now = () => Math.floor(Date.now() / 1000),
   sast = (t) => new Date((t + 7200) * 1000);

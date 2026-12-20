@@ -137,13 +137,15 @@ def display(rows, *, robbery=False):
     grouped = {}
     results = []
     for item in rows:
-        k = (item["key"], item["place"], item["area"])
+        k = (item.get("story", item["key"]), item["place"], item["area"], item.get("topic"))
         if k in grouped and grouped[k]["published"] - item["published"] < DAY:
             row = grouped[k]
             if item["source"] not in row["sources"]:
                 row["sources"].append(item["source"])
             continue
         row = {key: item[key] for key in ("published", "area", "place")}
+        if item.get("follow_up"):
+            row["follow_up"] = True
         if robbery:
             row["topic"] = item["topic"]
         else:

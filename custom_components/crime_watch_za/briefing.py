@@ -23,6 +23,7 @@ from .bulletins import (
     is_break,
     update_window,
 )
+from .intelligence import KEYS
 from .locality import aliases, expand, locate, residential
 from .model import DAY, check, number
 from .online import INVALID, PROVINCES, ProviderAccessError, download
@@ -140,7 +141,7 @@ PROVINCE_ARCHIVES = {
         "Smile FM",
     ),
 }
-PARSER_VERSION = 5
+PARSER_VERSION = 6
 HISTORY_BATCH = 4
 PAGE_LIMITS = {
     "NovaNews Crime": 24,
@@ -153,15 +154,15 @@ QUERY = {KNIGHT: {"format": "feed", "type": "rss"}}
 ALERTS = "alerts.live"
 SIA = "Community Wolf"
 TOPICS = {
-    "Hijacking": "hijack(?:ed|ing|ings|ers?)?|kapings?|gekaap",
+    "Hijacking": "hijack(?:ed|ing|ings|ers?)?|(?:motor|voertuig)?kapings?|gekaap|carjack(?:ed|ing|ings)",
     "Vehicle theft": "stolen (?:car|vehicle)s?|vehicle theft|motordiefstal|voertuigdiefstal",
     **ROBBERY,
     "Theft from vehicles": "theft from (?:a |motor )?vehicles?|car breakins?|diefstal uit (?:n )?(?:motor|voertuig)",
     "Assault": "assault(?:ed|s)?|aanranding|aangerand",
     "Fraud and scams": "fraud|scams?|bedrog|swendelary",
-    "Shooting": "shootings?|shot dead|skietery|doodgeskiet|gewond in skietaanval|shot and wounded",
-    "Murder": "murders?|murdered|moord|moorde|vermoor",
-    "Kidnapping": "kidnapp(?:ed|ings?)|ontvoering|ontvoer",
+    "Shooting": "shootings?|shot dead|skietery|doodgeskiet|gewond in skietaanval|shot and wounded|opened fire|gunfire|skietvoorval|skietaanval|losgebrand",
+    "Murder": "murders?|murdered|moord|moorde|vermoor|doodgesteek|stabbed to death",
+    "Kidnapping": "kidnapp(?:ed|ings?)|ontvoerings?|ontvoer|abduct(?:ed|ion|ions)",
     "Vandalism": "vandalism|vandalisme",
 }
 ALERT_TYPES = {
@@ -207,8 +208,64 @@ def latest_publication(items, now):
     return latest
 
 
+FOLLOW_UP = re.compile(
+    r"\b(?:sentenc(?:e|ed|ing)|convicted|bail|court appearance|trial|appears? in court|years? ago|last (?:month|year)|verlede (?:jaar|maand)|hofverskyning|gevonnis|borgtog|skuldig bevind|anniversary|cold case|acquitted|last week|verlede week|the day before yesterday|eergister|(?:[2-9]|\d{2,}|two|three|four|five|six|seven|several|a few) days ago|(?:[2-9]|\d{2,}|twee|drie|vier|vyf|ses|sewe) dae gelede|(?:weeks?|months?) ago|(?:weke|maande) gelede)\b"
+)
+NEGATED = re.compile(
+    r"\b(?:no|false|fake|geen|vals|hoax|denies|ontken|simulated|mock|drill|attempted|poging tot)\b.{0,24}\b(?:murder|moord|kidnapping|ontvoering|shooting|skietery|hijacking|kaping|robbery)\b"
+)
+
+
+def classify(title, summary, stamp):
+    # Do not store the headline, outlet URL or names in the local archive.
+    text = title + " " + summary
+    old = bool(FOLLOW_UP.search(text))
+    dated = re.search(r"\b(?:on|op) (\d{1,2}) ([a-z]+) (20\d{2})\b", text)
+    if dated:
+        from .bulletins import MONTHS
+        from .model import SAST
+
+        try:
+            af = "januarie februarie maart april mei junie julie augustus september oktober november desember".split()
+            months = af if dated[2] in af else MONTHS
+            day = datetime(int(dated[3]), months.index(dated[2]) + 1, int(dated[1]), tzinfo=SAST)
+            old |= (datetime.fromtimestamp(stamp, SAST).date() - day.date()).days > 1
+        except ValueError:
+            pass
+    words = sorted(
+        set(title.split())
+        - {
+            "breaking",
+            "update",
+            "watch",
+            "video",
+            "latest",
+            "photos",
+            "the",
+            "a",
+            "an",
+            "in",
+            "on",
+            "of",
+            "and",
+            "die",
+            "en",
+        }
+    )
+    key = hashlib.sha256(" ".join(words).encode()).hexdigest()
+    return {"follow_up": old, "story": key}
+
+
 def news(
-    body, now, source="", meta=None, matches=None, substitutions=None, monitored="", robberies=None
+    body,
+    now,
+    source="",
+    meta=None,
+    matches=None,
+    substitutions=None,
+    monitored="",
+    robberies=None,
+    serious=None,
 ):
     """Keep topic, coarse region, publication time and transient hashed matching tokens."""
     check(len(body) <= 1024 * 1024)
@@ -284,6 +341,9 @@ def news(
                     ),
                     None,
                 )
+            info = classify(title, summary, int(dt.timestamp()))
+            if topic in KEYS and NEGATED.search(title + " " + summary):
+                continue
             hit = None
             if is_break(title + " " + summary):
                 topic = "Housebreaking"
@@ -295,6 +355,7 @@ def news(
             if hit:
                 topic = "Housebreaking"
                 if matches is not None:
+                    hit.update(info)
                     matches.append(hit)
             robbery = None
             if not hit and topic != "Housebreaking":
@@ -308,6 +369,7 @@ def news(
                                 area=region_name,
                                 place=town,
                                 topic=kind,
+                                **info,
                                 source=source,
                                 published=int(dt.timestamp()),
                             )
@@ -326,8 +388,29 @@ def news(
                 home = topic == "Housebreaking" and residential(title + " " + summary)
                 if hit:
                     home = hit["residential"]
+                if serious is not None and topic in KEYS and topic not in ROBBERY and place:
+                    # Require the named place and topic together, not unrelated paragraphs.
+                    if any(
+                        locate(field, source) == (area, place)
+                        and re.search(rf"\b(?:{TOPICS[topic]})\b", field)
+                        for field in (title, summary)
+                    ):
+                        serious.append(
+                            dict(
+                                topic=topic,
+                                place=place,
+                                area=area,
+                                published=int(dt.timestamp()),
+                                source=source,
+                                key=hashlib.sha256(title.encode()).hexdigest(),
+                                **info,
+                            )
+                        )
                 tokens = frozenset(
-                    hashlib.sha256(t.encode()).digest() for t in title.split() if len(t) > 2
+                    hashlib.sha256(t.encode()).digest()
+                    for t in title.split()
+                    if len(t) > 2
+                    and t not in {"breaking", "watch", "latest", "update", "video", "photos"}
                 )
                 rows.append((area, topic, int(dt.timestamp()), tokens, place, home))
         except (*INVALID, IndexError):
@@ -383,6 +466,7 @@ async def fetch(name, now, cache, wolf, url="", substitutions=None, monitored=""
     interval = DAY if name == SIA else 3600
     try:
         hits = []
+        serious = []
         robberies = []
         etag = cache.get("etag")
         meta = dict(cache.get("meta", {}))
@@ -410,14 +494,16 @@ async def fetch(name, now, cache, wolf, url="", substitutions=None, monitored=""
             if body is None:
                 rows, hits = cache["rows"], cache.get("hits", [])
                 robberies = cache.get("robberies", [])
+                serious = cache.get("serious", [])
             else:
                 meta = {}
                 rows = await asyncio.to_thread(
-                    news, body, now, name, meta, hits, substitutions, monitored, robberies
+                    news, body, now, name, meta, hits, substitutions, monitored, robberies, serious
                 )
         return dict(
             rows=rows,
             hits=hits,
+            serious=serious,
             robberies=robberies,
             etag=tag,
             checked=now,
@@ -459,6 +545,11 @@ def summarise(cache, now):
             "latest": max((row[2] for row in visible), default=None),
             "matches": len(visible),
         }
+        followups = {
+            (h["topic"], h["area"], h["place"], h["published"])
+            for h in source.get("serious", [])
+            if h.get("follow_up")
+        }
         for row in visible:
             area, topic, stamp, words = row[:4]
             place, home = row[4:] if words is not None else (None, False)
@@ -478,6 +569,8 @@ def summarise(cache, now):
             )
             if name not in group["sources"]:
                 group["sources"].append(name)
+            if (topic, area, place, stamp) in followups:
+                group["follow_up"] = True
             group["latest"] = max(group["latest"], stamp)
             if words:
                 if any(
@@ -651,6 +744,7 @@ class Briefing:
                 previous = {}
             # Reclassifying already published stories must not generate alerts.
             if previous.get("parser") != PARSER_VERSION:
+                state.pop("household", None)
                 state.pop("news_delivery", None)
             # Drop disabled feeds immediately, including retained mentions.
             scans = (

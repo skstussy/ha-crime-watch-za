@@ -27,6 +27,18 @@ import {
   newsSummary,
   latestNews,
 } from "./overview.js";
+import {
+  preferences,
+  policy,
+  simulate,
+  health,
+  brief,
+  ordering,
+  newsDetail,
+  editorOptions,
+  dragEditor,
+} from "./insights.js";
+import extras from "./insights.css";
 import css from "./style.css";
 import layout from "./layout.css";
 import motion from "./motion.css";
@@ -107,6 +119,37 @@ class CrimeCard extends HTMLElement {
       series: "21",
       frame: 24,
       followLink: () => {
+        if (this.smallKind) return;
+        const link = location.hash.match(
+          /^#cwza-(map|brief|news)-([a-zA-Z0-9]+)$/,
+        );
+        if (link && this.data && !this.config?.compact) {
+          if (this.opened === link[0]) return;
+          this.opened = link[0];
+          const [, kind, topic] = link;
+          if (kind === "map") {
+            if (this.data.reports.some((r) => r.id === topic))
+              this.action("show:" + topic);
+          } else if (
+            this.data.briefing &&
+            ["breakins", "robberies", ...Object.keys(seriousTopics)].includes(
+              topic,
+            )
+          ) {
+            if (kind === "brief") newsDetail(this, topic);
+            else {
+              this.switchArea("all");
+              this.action(
+                topic === "breakins"
+                  ? "bulletinMap"
+                  : topic === "robberies"
+                    ? "robberyMap"
+                    : "seriousMap:" + topic,
+              );
+            }
+          }
+          return;
+        }
         const id = location.hash.match(/^#cwza-([a-f0-9]{24})$/)?.[1];
         if (!id) {
           this.opened = null;
@@ -162,6 +205,12 @@ class CrimeCard extends HTMLElement {
         this[name] = checked;
         if (!this.rememberPhone) this.autoNear = false;
         persist(this);
+        this.render();
+        return;
+      }
+      if (["follow", "accuracyRing", "scanRing", "heatSize"].includes(name)) {
+        this[name] = name === "heatSize" ? +value : checked;
+        if (name === "follow" && checked) this.view = null;
         this.render();
         return;
       }
@@ -255,6 +304,9 @@ class CrimeCard extends HTMLElement {
   setConfig(c) {
     if (this.nearby) this.switchArea("home");
     this.config = { ...CrimeCard.getStubConfig(), ...c };
+    this.follow = c.follow !== false;
+    this.accuracyRing = true;
+    this.scanRing = c.scan !== false;
     this.expanded = false;
     this.tab = Math.max(0, tabs.indexOf(this.config.start));
     this.layers.home = !!this.config.home;
@@ -272,6 +324,7 @@ class CrimeCard extends HTMLElement {
     if (changed) {
       if (this.nearby) this.switchArea("home");
       this.restored = false;
+      this.fromWatch = null;
       this.area = "home";
       this.keepFilters = this.rememberPhone = this.autoNear = false;
       this.fold = true;
@@ -287,7 +340,7 @@ class CrimeCard extends HTMLElement {
     this.h = h;
     if (changed || !this.loaded) this.refresh();
     else if (moved && this.data && this.isConnected) {
-      this.view = null;
+      if (this.follow) this.view = null;
       this.render();
     } else if (theme && this.config.theme === "auto") {
       this.root
@@ -350,6 +403,19 @@ class CrimeCard extends HTMLElement {
           this.dirty
         )
           return;
+        if (this.data && this.data !== data) {
+          const known = new Set(this.data.reports.map((r) => r.id));
+          this.newReports = new Set(
+            data.reports
+              .filter(
+                (r) =>
+                  !known.has(r.id) &&
+                  now() - r.time < 900 &&
+                  now() - r.time >= 0,
+              )
+              .map((r) => r.id),
+          );
+        }
         this.data = data;
         if (!this.restored) {
           restore(this);
@@ -412,6 +478,16 @@ class CrimeCard extends HTMLElement {
     return this.area === "nearby";
   }
   switchArea(id) {
+    this.fromWatch =
+      this.data &&
+      this.active &&
+      !this.nearby &&
+      id !== this.area &&
+      id !== "nearby" &&
+      !this.layers.streets &&
+      this.map?._loaded
+        ? this.map.getCenter()
+        : null;
     if (id === "nearby" && !this.nearby) this.previousWatch = this.area;
     this.area = id;
     this.seriousOpen = undefined;
@@ -487,7 +563,7 @@ class CrimeCard extends HTMLElement {
             ? wolfControls(this.data.wolf)
             : this.mode === "suburb"
               ? '<small>Unverified reports grouped by nearest indexed place within 2 km · <b id="suburbCount"></b></small><div id="suburbCompare"></div>'
-              : `${timeline(this, this.rows)}<div class="tools">${Object.entries(
+              : `${timeline(this, this.rows)}<div class="tools layer-controls">${icon("Layers")}${Object.entries(
                   {
                     markers: "Reports",
                     heat: "Heatmap",
@@ -500,18 +576,45 @@ class CrimeCard extends HTMLElement {
                       : { home: "Home pin", streets: "Online streets" }),
                   },
                 )
-                  .map(([k, v]) => toggle(k, v, l[k]))
+                  .map(([k, v]) =>
+                    toggle(
+                      k,
+                      v,
+                      l[k],
+                      "1",
+                      {
+                        markers: "MapPin",
+                        heat: "Activity",
+                        labels: "Eye",
+                        urban: "LayoutDashboard",
+                        roads: "Navigation",
+                        radius: "Target",
+                        home: "House",
+                        streets: "Map",
+                      }[k],
+                    ),
+                  )
                   .join("")}</div>
   ${this.nearby || this.area === "monitoring" ? "" : `<small>Online streets share the viewed region with OpenStreetMap. ${this.data.admin ? "Tap the map to report or add a watch." : ""}</small>`}`
   }`
       : ""
   }
-  <div class="canvas"><div id="map" role="region" aria-label="Crime map"></div>${btn("full", this.full ? "Exit fullscreen" : "Fullscreen", this.full ? "Shrink" : "Expand", "only float")}<div class="mapnote"></div></div>
-  ${full && this.mode !== "reports" ? "" : `<div class="legend">${this.data.levels.map((level, i) => `<span><i class="l${i}"></i>${level}</span>`).join("")}${this.data.online?.["FORGE Map"] ? '<span><i class="l-1"></i>Unrated</span>' : ""}<span>Approximate</span></div>`}</section>`;
+  ${full && this.mode === "reports" ? `<div class="tools map-tune">${l.heat ? select("heatSize", "Heat radius · px", { 18: "18", 30: "30", 48: "48", 72: "72" }, this.heatSize || 30) : ""}${this.active ? toggle("scanRing", "Radar sweep", this.scanRing) : ""}</div>` : ""}
+  <div class="canvas"><div id="map" role="region" aria-label="Crime map"></div>${btn("full", this.full ? "Exit fullscreen" : "Fullscreen", this.full ? "Shrink" : "Expand", "only float")}<div class="mapnote"></div>
+  ${full && this.mode !== "reports" ? "" : `<details class="map-key"><summary>${icon("Layers", 16)} Legend</summary><div class="legend">${this.data.levels.map((level, i) => `<span><i class="l${i}"></i>${level}</span>`).join("")}${this.data.online?.["FORGE Map"] ? '<span><i class="l-1"></i>Unrated</span>' : ""}<span>Approximate</span></div></details>`}</div></section>`;
   }
   overview(rows) {
-    return `${metrics(this, rows)}${newsSummary(this)}
-  <div class="main ${this.config.layout === "stack" ? "stack" : this.config.layout === "list" ? "list-first" : ""} ${this.config.hide_map ? "no-map" : ""}">${this.config.hide_map ? "" : this.mapPanel(false)}<section class="recent">${title("Recent incidents", btn("tab:2", "View all", "ChevronRight", "link"))}<small>Unverified · ${this.area === "monitoring" ? "distance from centre" : this.nearby ? "distance from phone" : "distance from home"}</small>${this.list(rows, this.config.dense ? 3 : 5)}${!rows.length ? latestNews(this) : ""}</section></div>`;
+    const widgets = {
+      numbers: metrics(this, rows),
+      topics: newsSummary(this),
+      status: health(this),
+      brief: brief(this.data),
+      local: `
+  <div class="main ${this.config.layout === "stack" ? "stack" : this.config.layout === "list" ? "list-first" : ""} ${this.config.hide_map ? "no-map" : ""}">${this.config.hide_map ? "" : this.mapPanel(false)}<section class="recent">${title("Recent incidents", btn("tab:2", "View all", "ChevronRight", "link"))}<small>Unverified · ${this.area === "monitoring" ? "distance from centre" : this.nearby ? "distance from phone" : "distance from home"}</small>${this.list(rows, this.config.dense ? 3 : 5)}${!rows.length ? latestNews(this) : ""}</section></div>`,
+    };
+    return ordering(this.config)
+      .map((k) => (this.config["hide_" + k] ? "" : widgets[k]))
+      .join("");
   }
   watches() {
     const { admin, areas } = this.data;
@@ -545,7 +648,7 @@ class CrimeCard extends HTMLElement {
     return `<div class="settings-tools">
   <label>${icon("Settings")}<select id="jump" aria-label="Jump to setting"><option value="">Jump to setting</option></select></label>
   <output role="status" id="changes"></output>
-  </div><form id="settings">${newsOptions(this.data)}${onlineSettings(this.data)}${monitoring(this)}${contextSettings(this.data)}<div class="split"><section><h3>Notifications</h3>
+  </div><form id="settings">${newsOptions(this.data)}${onlineSettings(this.data)}${monitoring(this)}${preferences(this)}${contextSettings(this.data)}<div class="split"><section><h3>Notifications</h3>
   ${toggle("alerts", "Send notifications", s.alerts)}
   ${select("companion", "Delivery target", Object.hasOwn(targets, s.companion) ? targets : { ...targets, [s.companion]: "Unavailable device" }, s.companion)}
   ${btn("testDelivery", "Send test notification", "ShieldCheck", "link")}<output id="testResult" role="status"></output><small>Uses the saved destination. No coordinates or incident will be sent. One test per minute.</small>
@@ -716,7 +819,11 @@ class CrimeCard extends HTMLElement {
    }
    ${this.tab === 0 && !this.location?.paused ? breakins(this) + (this.config.hide_news ? "" : briefing(this)) : ""}
    <dialog></dialog>`;
-      if (this.config.compact && !this.expanded)
+      if (this.smallKind)
+        content =
+          health(this, this.smallKind) ||
+          "<small>Update Crime Watch ZA</small>";
+      else if (this.config.compact && !this.expanded)
         content = `<header>${skyline()}<div class="brand">${logo}<h3>Crime Watch ZA</h3></div>${btn("expand", "Open", "Expand", "only")}</header>${quick}<output role="status"></output>${activity(this)}<small>${esc(status)} · Unverified · ${this.days} d</small>${this.list(rows, 2)}<dialog></dialog>`;
       else if (this.config.compact)
         content = btn("expand", "Collapse", "Shrink") + content;
@@ -736,7 +843,7 @@ class CrimeCard extends HTMLElement {
       : "";
     const entering = scene && scene !== this.visualScene;
     this.visualScene = scene;
-    this.root.innerHTML = `<style>${LEAF_CSS}${css}${layout}${motion}</style><ha-card class="${entering ? "enter" : ""} ${this.config.dense ? "dense" : ""} ${this.config.compact && !this.expanded ? "compact" : ""} ${light ? "light" : ""} ${Object.hasOwn(themes, this.config.theme) ? this.config.theme : "auto"} ${this.full ? "full" : ""}" style="${palette(this.config)}"><main>${content}</main></ha-card>`;
+    this.root.innerHTML = `<style>${LEAF_CSS}${css}${layout}${motion}${extras}</style><ha-card class="${this.config.glass ? "glass" : ""} ${this.config.wall ? "wall" : ""} ${this.config.large ? "large" : ""} ${this.config.animation === "off" ? "still" : this.config.animation === "subtle" ? "subtle-motion" : ""} ${entering ? "enter" : ""} ${this.config.dense ? "dense" : ""} ${this.config.compact && !this.expanded ? "compact" : ""} ${light ? "light" : ""} ${Object.hasOwn(themes, this.config.theme) ? this.config.theme : "auto"} ${this.full ? "full" : ""}" style="${palette(this.config)}"><main>${content}</main></ha-card>`;
     localise(this.root, this.af);
     for (const summary of this.root.querySelectorAll("details > summary")) {
       if (openDetails.has(summary.textContent))
@@ -769,6 +876,7 @@ class CrimeCard extends HTMLElement {
         this.pendingMap?.disconnect();
         this.pendingMap = null;
         draw(this, el, rows, this.active, this.tab === 0);
+        this.newReports = null;
         if (this.frame !== 24 && this.root.querySelector("#time"))
           this.updateTime();
       };
@@ -787,6 +895,7 @@ class CrimeCard extends HTMLElement {
       if (this.frame === 24)
         time.textContent = stamp(this.end) + " SAST · " + rows.length;
     }
+    if (!el) this.newReports = null;
     this.followLink();
     const settings = this.root.querySelector("#settings");
     if (settings) {
@@ -822,6 +931,7 @@ class CrimeCard extends HTMLElement {
       '<output role="alert"></output>';
     localise(dlg, this.af);
     dlg.setAttribute("aria-label", dlg.querySelector("h3").textContent);
+    dlg.classList.remove("drawer");
     if (!dlg.open) dlg.showModal();
   }
   detail(r) {
@@ -830,6 +940,7 @@ class CrimeCard extends HTMLElement {
       this.data.categories[r.category],
       `${r.ack ? `<p>Acknowledged · ${stamp(r.ack)} SAST</p>` : ""}<p>${r.severity} · ${r.source} · Unverified</p>${recordNote(r)}<p>Occurred ${r.approx_time ? "≈ " : ""}${stamp(r.time)} SAST<br>Received ${stamp(r.received)} SAST ${r.received - r.time > 3600 ? "· delayed" : ""}</p><p>Approx. ${km.toFixed(1)} km ${dir} ${this.area === "monitoring" ? "from centre" : this.nearby && !this.location?.paused ? "from phone" : "from home"}<br>${r.lat.toFixed(2)}, ${r.lon.toFixed(2)}</p>${btn("show:" + r.id, "Show on map", "MapPin")} ${this.data.admin && r.source === "Local" ? btn("remove_report:" + r.id, "Remove", "Trash2") : ""}`,
     );
+    this.root.querySelector("dialog").classList.add("drawer");
   }
   pin(p) {
     this.point = { lat: p.lat, lon: p.lng };
@@ -952,6 +1063,7 @@ class CrimeCard extends HTMLElement {
       return guide(this, p);
     if (form.id === "guide") return reviewSetup(this, form);
     if (form.id === "settings") {
+      p.policy = policy(form, p);
       p.news_options = options(form, this.data);
       for (const n of [
         "newsBreakins",
@@ -1012,6 +1124,9 @@ class CrimeCard extends HTMLElement {
       case "setupApply":
         if (this.data.admin && this.setupDraft)
           return this.commit("setup", this.setupDraft);
+        return;
+      case "simulate":
+        if (this.data.admin) return simulate(this);
         return;
       case "testDelivery":
         if (this.data.admin) return sendTest(this);
@@ -1247,24 +1362,17 @@ class Editor extends HTMLElement {
   constructor() {
     super();
     this.attachShadow({ mode: "open" });
+    dragEditor(this);
     this.shadowRoot.addEventListener("change", (e) => {
       const { name, value, checked } = e.target;
       this.config = {
         ...this.config,
-        [name]: [
-          "home",
-          "compact",
-          "one_tap",
-          "hide_activity",
-          "hide_map",
-          "hide_news",
-          "hide_health",
-          "dense",
-        ].includes(name)
-          ? checked
-          : name === "days"
-            ? Number(value)
-            : value,
+        [name]:
+          e.target.type === "checkbox"
+            ? checked
+            : name === "days"
+              ? Number(value)
+              : value,
       };
       if (name === "theme") this.setConfig(this.config);
       this.dispatchEvent(
@@ -1278,8 +1386,8 @@ class Editor extends HTMLElement {
   }
   setConfig(c) {
     this.config = { ...CrimeCard.getStubConfig(), ...c };
-    this.shadowRoot.innerHTML = `<style>${css}${layout}</style><ha-card class="auto"><main>${select("theme", "Colour theme", themes, this.config.theme)}${palette(this.config, true)}${select("start", "Opening tab", pairs(tabs), this.config.start)}${select("days", "Report period", range, this.config.days)}${toggle("home", "Show home marker", this.config.home)}${toggle("one_tap", "One tap to report suspicious activity at the watch centre (sends alerts)", this.config.one_tap)}${toggle("compact", "Compact overview", this.config.compact)}
- <h3>Overview widgets</h3>${select("layout", "Layout", { map: "Map first", list: "Recent incidents first", stack: "Single column" }, this.config.layout || "map")}
+    this.shadowRoot.innerHTML = `<style>${css}${layout}${extras}</style><ha-card class="auto"><main>${select("theme", "Colour theme", themes, this.config.theme)}${palette(this.config, true)}${select("start", "Opening tab", pairs(tabs), this.config.start)}${select("days", "Report period", range, this.config.days)}${toggle("home", "Show home marker", this.config.home)}${toggle("one_tap", "One tap to report suspicious activity at the watch centre (sends alerts)", this.config.one_tap)}${toggle("compact", "Compact overview", this.config.compact)}
+ ${editorOptions(this.config)}${select("layout", "Layout", { map: "Map first", list: "Recent incidents first", stack: "Single column" }, this.config.layout || "map")}
  ${toggle("dense", "Compact mobile spacing", this.config.dense)}
  ${toggle("hide_health", "Hide feed health", this.config.hide_health)}
  ${toggle("hide_activity", "Hide activity chart", this.config.hide_activity)}
@@ -1309,6 +1417,33 @@ if (!customElements.get("crime-watch-za")) {
   });
   customElements.define("crime-watch-za-editor", Editor);
   customElements.define("crime-watch-za", CrimeCard);
+  for (const [kind, title] of Object.entries({
+    gps: "GPS status",
+    coverage: "Local coverage",
+    alerts: "Alert history",
+  })) {
+    const type = "crime-watch-za-" + kind;
+    customElements.define(
+      type,
+      class extends CrimeCard {
+        get smallKind() {
+          return kind;
+        }
+        getCardSize() {
+          return 2;
+        }
+        setConfig(c) {
+          super.setConfig({ ...c, compact: true, start: "Overview" });
+        }
+      },
+    );
+    window.customCards.push({
+      type,
+      name: "Crime Watch ZA · " + title,
+      description: title + " for the saved monitor",
+      preview: true,
+    });
+  }
   (window.customCards ??= []).push({
     type: "crime-watch-za",
     name: "Crime Watch ZA",
