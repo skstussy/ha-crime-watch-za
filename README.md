@@ -37,7 +37,7 @@ Public feeds can miss local incidents. [How to check coverage](docs/guide.md#che
 * **Two distinct map layers** — **News by place** groups mentions at public place centres. **FORGE Map · Date only** shows qualifying reports with a recorded date and unknown time, separately from timed reports and notifications.
 * **Coverage and history** — Inspect source age and availability, seasonal district comparisons and provincial hotspots by recorded counts. Community Wolf shows score age and key or quota errors when configured.
 
-[Date-only reports](docs/dated.png) · [Historical hotspots](docs/hotspots.png) · [Source limitations](docs/sources.md)
+[Historical hotspots](docs/hotspots.png) · [Source limitations](docs/sources.md)
 
 ## Features introduced in 1.4.0
 
@@ -46,7 +46,7 @@ Public feeds can miss local incidents. [How to check coverage](docs/guide.md#che
 * **Historical district statistics** — Start from Home, a watch or Near me. Review eight quarters of recorded crime, changes from prior periods and provincial and national totals with reporting coverage.
 * **Private security events** — Receive structured signals from HA automations and iPhone Shortcuts without publishing them or creating crime alerts.
 
-[Setup and limitations](docs/guide.md#national-monitoring) · [Regional monitoring example](docs/briefing.png) · [Synthetic SIA example](docs/sia.png) · [District trends](docs/districts.png)
+[Setup and limitations](docs/guide.md#national-monitoring) · [District trends](docs/districts.png)
 
 Fresh installations start with online sources disabled. Upgrades retain existing choices, including the expanded list of publishers when national news is enabled. There is no live SAPS incident API connected. Missing news or reports cannot establish safety. Use regional monitoring for personal non-commercial purposes only.
 
