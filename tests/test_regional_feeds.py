@@ -86,7 +86,7 @@ def test_radius_review():
 
 
 def test_fixed_feed_requests(monkeypatch):
-    assert len(set(b.RSS.values())) == 60
+    assert len(set(b.RSS.values())) == 70
     assert set(b.ARCHIVES) <= set(b.RSS)
     assert all(urlsplit(u).scheme == "https" and not urlsplit(u).query for u in b.RSS.values())
 
@@ -104,7 +104,7 @@ def test_fixed_feed_requests(monkeypatch):
             http.await_args_list
         )
         assert len(data["briefing"]["breakins"]) == 1
-        assert len(data["briefing"]["breakins"][0]["sources"]) == 60
+        assert len(data["briefing"]["breakins"][0]["sources"]) == 70
         assert "reports" not in data
 
     asyncio.run(check())

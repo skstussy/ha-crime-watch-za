@@ -19,12 +19,14 @@ BURGLARY = (
     r"(?:forced (?:their |his |her )?(?:way|entry) into|gained (?:forced |forcible )entry (?:to|into)) "
     r"(?:(?:a|an|the|his|her|their) )?(?:residential |private |family )?(?:house|home|flat|apartment|residence)|"
     r"by (?:n |die )?(?:huis|woning|woonhuis) in gebreek|"
+    r"(?:broke|breaking|broken|breaks?) (?:in to|into) (?:a |an |the |their |his |her )?(?:family |residential |private )?(?:house|home|flat|apartment|residence|dwelling|townhouse)|"
+    r"(?:intruders?|thieves|burglars?) (?:broke in|forced (?:open |entry through )(?:a |the )?(?:window|door) (?:of |at |to )(?:a |the )?(?:house|home|flat|residence))|"
+    r"(?:house|home|flat|apartment|residence|dwelling|townhouse) (?:had been|were|was being) broken into|"
+    r"(?:by|in) (?:n |die )?(?:huis|woning|woonhuis) ingebreek|"
     r"housebreak(?:ings?|ers?)|house breaking|breakins?|break ins|"
     r"break in (?:at|near|overnight|outside|in|reported|suspect|attempt|spree|wave|incident|response)|"
     r"break in (?:[a-z]+ ){1,3}(?:home|house|apartment)|"
     r"(?:residential|home|house) break in|"
-    r"(?:broke|broken|breaking|breaks?) into (?:a |the |their |his |her )?"
-    r"(?:(?:residential|private|family) )?(?:house|home|flat|apartment|residence)|"
     r"(?:house|home|flat|apartment|residence) (?:was |has been )?broken into|"
     r"burglar(?:y|ies|s)?(?! bars?\b)|burgled|burglarised|burglarized|"
     r"huisbrake|huisbraak|inbrake|inbraak|ingebreek|inbrekers?|woninginbrake|woninginbraak|"
@@ -32,7 +34,7 @@ BURGLARY = (
 )
 BREAK = re.compile(rf"\b(?:{BURGLARY})\b")
 VEHICLE = re.compile(
-    r"\b(?:(?:vehicles?|cars?|motors?|motorvoertuig|voertuig|auto) (?:break ins?|breakins?|burglar(?:y|ies)|inbraak|inbrake)|"
+    r"\b(?:(?:vehicles?|cars?|motors?|motorvoertuig|voertuig|auto) (?:window|door|break ins?|breakins?|burglar(?:y|ies)|inbraak|inbrake)|"
     r"(?:breakins?|break ins?|breaking into|broke into|inbraak) (?:from |at |in |by |into )?(?:a |the |[ns] )?(?:vehicles?|cars?|motors?|voertuig))\b"
 )
 EXCLUDE = re.compile(
@@ -43,7 +45,7 @@ EXCLUDE = re.compile(
     r"preventing (?:home |house |residential )?(?:breakins?|housebreakings?|burglaries|burglary)|"
     r"no (?:forced entry|reported (?:house|home|residential) breakins?)|"
     r"no (?:signs?|evidence) of (?:a )?break in|"
-    r"crime stats|crime trends report|home protection tips|safety tips|prevention tips|burglary rates?|"
+    r"no intruders|no one broke in|no one broke into|no (?:house|home) was broken into|crime stats|crime trends report|home protection tips|safety tips|prevention tips|burglary rates?|"
     r"no (?:evidence|signs?) of (?:a )?(?:breakin|burglary|forced entry)|"
     r"crime statistics|burglary statistics|breakin prevention|geen (?:huisbrake|inbrake|huisbraak|inbraak)|wenke teen inbrake|inbraakvoorkoming|burglar alarms?|how to stop breakins|burglary prevention)\b"
 )

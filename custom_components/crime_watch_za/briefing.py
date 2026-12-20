@@ -26,7 +26,7 @@ from .bulletins import (
 from .locality import aliases, expand, locate, residential
 from .model import DAY, check, number
 from .online import INVALID, PROVINCES, ProviderAccessError, download
-from .syndication import ENCODED, OMIT, digest_entries, passage, plain
+from .syndication import ENCODED, OMIT, ROBBERY, digest_entries, passage, plain, robbery_mention
 
 XML = ("application/rss+xml", "application/xml", "text/xml")
 PROVINCIAL = {
@@ -37,6 +37,16 @@ RSS = {
     CRIME: "https://www.accidents.co.za/category/crime/feed/",
     "Cape Town News": "https://ctnews.co.za/category/crime-safety/feed/",
     **PROVINCIAL,
+    "NovaNews Crime": "https://novanews.co.za/tag/crime/feed/",
+    "PE Express Crime": "https://novanews.co.za/peexpress/tag/crime/feed/",
+    "Cape Towner": "https://capetowner.co.za/rss/",
+    "Smile FM": "https://smilefm.co.za/feed/",
+    "DFA": "https://dfa.co.za/rss/",
+    "Rising Sun": "https://risingsunnewspapers.co.za/feed/",
+    "Southern Courier": "https://www.citizen.co.za/southern-courier/feed/",
+    "Ridge Times": "https://www.citizen.co.za/ridge-times/feed/",
+    "Middelburg Observer": "https://www.citizen.co.za/middelburg-observer/feed/",
+    "Potchefstroom Herald": "https://www.citizen.co.za/potchefstroom-herald/feed/",
     "Sedibeng Ster": "https://www.citizen.co.za/sedibeng-ster/feed/",
     "Highway Mail": "https://www.citizen.co.za/highway-mail/feed/",
     "Daily News": "https://dailynews.co.za/rss/",
@@ -105,19 +115,48 @@ ARCHIVES = (
     "The Witness",
     "Sedibeng Ster",
     "St Francis Today",
+    "NovaNews Crime",
+    "Smile FM",
+    "PE Express Crime",
 )
+# Used only to order history requests. No province is appended to a publisher URL.
+PROVINCE_ARCHIVES = {
+    "Eastern Cape": ("St Francis Today", "PE Express Crime"),
+    "Free State": ("Bloemfontein Courant",),
+    "Gauteng": ("Rekord", "Sedibeng Ster"),
+    "KwaZulu-Natal": (
+        BLUE,
+        "Marshall Security",
+        "Northglen News",
+        "Zululand Observer",
+        "The Witness",
+    ),
+    "Limpopo": ("Limpopo Chronicle",),
+    "North West": ("Taung Daily News",),
+    "Western Cape": (
+        "TygerBurger",
+        "Cape Town News",
+        "Cape Town ETC News",
+        "Smile FM",
+    ),
+}
+PARSER_VERSION = 5
 HISTORY_BATCH = 4
-PAGE_LIMITS = {"Cape Town ETC News": 45, "Rekord": 20, "TygerBurger": 65, "The Witness": 55}
+PAGE_LIMITS = {
+    "NovaNews Crime": 24,
+    "Cape Town ETC News": 45,
+    "Rekord": 20,
+    "TygerBurger": 65,
+    "The Witness": 55,
+}
 QUERY = {KNIGHT: {"format": "feed", "type": "rss"}}
 ALERTS = "alerts.live"
 SIA = "Community Wolf"
 TOPICS = {
     "Hijacking": "hijack(?:ed|ing|ings|ers?)?|kapings?|gekaap",
     "Vehicle theft": "stolen (?:car|vehicle)s?|vehicle theft|motordiefstal|voertuigdiefstal",
-    "Armed robbery": "armed robber(?:y|ies)|gewapende roof|gewapende rooftog",
-    "Home robbery": "house robber(?:y|ies)|home invasions?|home robber(?:y|ies)|huisroof|huisrooftog(?:te)?|woningroof",
+    **ROBBERY,
     "Theft from vehicles": "theft from (?:a |motor )?vehicles?|car breakins?|diefstal uit (?:n )?(?:motor|voertuig)",
-    "Robbery": "robbery|robberies|robbed|rooftog(?:te)?|gewapende roof|beroof",
     "Assault": "assault(?:ed|s)?|aanranding|aangerand",
     "Fraud and scams": "fraud|scams?|bedrog|swendelary",
     "Shooting": "shootings?|shot dead|skietery|doodgeskiet|gewond in skietaanval|shot and wounded",
@@ -257,37 +296,33 @@ def news(
                 topic = "Housebreaking"
                 if matches is not None:
                     matches.append(hit)
+            robbery = None
+            if not hit and topic != "Housebreaking":
+                robbery = robbery_mention(item, title, summary, source, substitutions, headline)
+                if robbery:
+                    kind, region_name, town = robbery
+                    if robberies is not None:
+                        robberies.append(
+                            dict(
+                                key=hashlib.sha256(title.encode()).hexdigest(),
+                                area=region_name,
+                                place=town,
+                                topic=kind,
+                                source=source,
+                                published=int(dt.timestamp()),
+                            )
+                        )
+                    if not topic or topic in ROBBERY:
+                        topic = kind
             if topic:
-                # Use the lead to resolve the place, never as coordinates or an occurrence time.
                 area, place = locate(title + " " + summary, source)
                 if hit:
                     area, place = hit["area"], hit["place"]
-                # Keep robbery evidence separate, even when the report refers to a home.
-                # Require place and topic in the same headline or lead.
-                if (
-                    robberies is not None
-                    and place
-                    and topic in {"Robbery", "Home robbery", "Armed robbery"}
-                    and not re.search(
-                        r"\b(?:no (?:reported )?robberies|crime statistics|safety tips|robbery prevention)\b",
-                        title + " " + summary,
-                    )
-                    and any(
-                        re.search(rf"\b(?:{TOPICS[topic]})\b", part)
-                        and locate(part, source) == (area, place)
-                        for part in (title, summary)
-                    )
-                ):
-                    robberies.append(
-                        dict(
-                            key=hashlib.sha256(title.encode()).hexdigest(),
-                            area=area,
-                            place=place,
-                            topic=topic,
-                            source=source,
-                            published=int(dt.timestamp()),
-                        )
-                    )
+                elif topic in ROBBERY:
+                    if robbery:
+                        area, place = robbery[1:]
+                    else:
+                        place = None
                 home = topic == "Housebreaking" and residential(title + " " + summary)
                 if hit:
                     home = hit["residential"]
@@ -590,7 +625,7 @@ class Briefing:
             host = urlsplit(address).hostname or name
             limit = limits.setdefault(host, asyncio.Semaphore(2))
             try:
-                async with asyncio.timeout(18), limit:
+                async with asyncio.timeout(24), limit:
                     return await fetch(
                         name,
                         now,
@@ -614,10 +649,14 @@ class Briefing:
             )
             if previous.get("config", "") != fingerprint:
                 previous = {}
+            # Reclassifying already published stories must not generate alerts.
+            if previous.get("parser") != PARSER_VERSION:
+                state.pop("news_delivery", None)
             # Drop disabled feeds immediately, including retained mentions.
             scans = (
                 {k: v for k, v in previous.get("scans", {}).items() if k in ARCHIVES and k in names}
-                if previous.get("parser") == 4 and previous.get("area_name") == monitored
+                if previous.get("parser") == PARSER_VERSION
+                and previous.get("area_name") == monitored
                 else {}
             )
             incoming = []
@@ -630,7 +669,15 @@ class Briefing:
             paged = previous.get("paged", now)
             due = []
             hosts = set()
-            for name in sorted(ARCHIVES, key=lambda n: scans.get(n, {}).get("next", 0)):
+            # Alternate a regional turn and a nationwide turn. Oldest due first in
+            # each pool, so no provider starves and there is no extra polling.
+            regional = PROVINCE_ARCHIVES.get(state.get("monitoring", {}).get("province"), ())
+            prefer = previous.get("regional_turn", True)
+            queue = sorted(
+                ARCHIVES,
+                key=lambda n: (prefer and n not in regional, scans.get(n, {}).get("next", 0)),
+            )
+            for name in queue:
                 if name not in names:
                     continue
                 old = scans.get(name, {})
@@ -662,6 +709,7 @@ class Briefing:
 
             if due:
                 paged = now
+                prefer = not prefer
                 for name, scan, hits, extra in await asyncio.gather(*(older(name) for name in due)):
                     scans[name] = scan
                     incoming.extend(hits)
@@ -682,7 +730,8 @@ class Briefing:
                 "rows": rows,
                 "robberies": robbery_rows,
                 "scans": scans,
-                "parser": 4,
+                "parser": PARSER_VERSION,
+                "regional_turn": prefer,
                 "area_name": monitored,
                 "config": fingerprint,
                 "paged": paged,

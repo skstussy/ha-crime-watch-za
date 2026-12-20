@@ -186,3 +186,36 @@ Ten additional public RSS endpoints responded without accounts or paid keys. The
 Use the reader for personal, non-commercial monitoring under each publisher’s conditions, including [Caxton](https://www.citizen.co.za/terms-and-conditions/) and [Independent Media](https://capetimes.co.za/ct-terms-and-conditions/). There is no permission here to redistribute articles. [SAPS statements](https://www.saps.gov.za/newsroom/newsroom.php) are selected announcements. No verified free national police case export was found. No private chat or dispatch record is accessed.
 
 Version 1.11.0 adds opt-in publication alerts. Earlier release notes about silent news describe the previous behaviour. Alerts use generic classifications and publication time, without the source text or monitored location. See [local news alerts](guide.md#local-news-alerts) for eligibility, duplicate handling and limitations.
+
+## National feed check in 1.12.0
+
+This version adds ten publisher RSS feeds for optional personal, non-commercial reading. Each endpoint returned dated entries without an account or paid key. The first three also support numbered archive pages.
+
+* [NovaNews Crime](https://novanews.co.za/tag/crime/feed/)
+* [PE Express Crime](https://novanews.co.za/peexpress/tag/crime/feed/)
+* [Smile FM](https://smilefm.co.za/feed/)
+* [Cape Towner](https://capetowner.co.za/rss/)
+* [DFA](https://dfa.co.za/rss/)
+* [Rising Sun](https://risingsunnewspapers.co.za/feed/)
+* [Southern Courier](https://www.citizen.co.za/southern-courier/feed/)
+* [Ridge Times](https://www.citizen.co.za/ridge-times/feed/)
+* [Middelburg Observer](https://www.citizen.co.za/middelburg-observer/feed/)
+* [Potchefstroom Herald](https://www.citizen.co.za/potchefstroom-herald/feed/)
+
+RSS requests contain no search term, position or notification target. Publisher terms apply. An accessible feed confers no general redistribution licence. The reader does not retrieve linked articles. It keeps coarse classifications locally and provides attribution. A story can appear under multiple titles, on both a general and a crime feed or in multiple publications. Feed counts do not establish independent corroboration.
+
+The [SAPS newsroom](https://www.saps.gov.za/newsroom/newsroom.php) publishes selected statements. The [SAPS methodology](https://www.saps.gov.za/services/downloads/2026/2026-2027_-_2nd_Quarter_WEB.pdf#page=3) distinguishes operational information from statistical releases. [SafeSuburb](https://safesuburb.co.za/data/) describes licensed aggregates and precinct mapping. Neither supplied an open national stream of individual cases for this check. We excluded a candidate whose [terms restrict automated access](https://www.thesouthafrican.com/terms-and-conditions/). No private group or dispatch data is used.
+
+### Reader comparison
+
+On 20 December 2026, all 70 current RSS feeds responded. The reader screened 3,698 qualifying entries before deduplication. Fifteen of 19 archives reached the 30-day cutoff. Rekord returned an unusable page. Northglen News, Zululand Observer and Sedibeng Ster timed out on older pages. Home Assistant schedules retries separately from hourly current-feed checks.
+
+| Version and input | Entries screened | Named break-in mentions | With an explicit bulletin date | Named robbery mentions |
+|---|---:|---:|---:|---:|
+| 1.11.0 reader, original 60 feeds | 3,193 | 16 | 6 | 38 |
+| 1.12.0 reader, same responses | 3,193 | 19 | 6 | 36 |
+| 1.12.0 reader, all 70 feeds | 3,698 | 19 | 6 | 42 |
+
+The two readers processed the same responses in memory for the shared sources. The new language and place rules recovered some mentions and rejected others. The additional feeds contributed six robbery mentions and no extra break-in mentions in this snapshot. These results do not measure accuracy or the share of incidents reported. Different fetch times and incomplete archives make earlier, separately collected totals unsuitable for direct comparisons.
+
+Public news can refer to a court appearance, an investigation or an earlier event. Only a supported, explicit bulletin date counts towards the dated filter. Mentions without a unique public centre are visible in the national lists and excluded from GPS matching. A date or matching place does not verify a report.

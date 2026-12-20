@@ -3,6 +3,16 @@ import { cellToBoundary, isValidCell, cellToLatLng } from "h3-js";
 import { esc, pairs, select, stamp, toggle, now, day } from "./ui.js";
 
 const links = {
+  "NovaNews Crime": "https://novanews.co.za/tag/crime/",
+  "PE Express Crime": "https://novanews.co.za/peexpress/tag/crime/",
+  "Cape Towner": "https://capetowner.co.za/",
+  "Smile FM": "https://smilefm.co.za/",
+  DFA: "https://dfa.co.za/",
+  "Rising Sun": "https://risingsunnewspapers.co.za/",
+  "Southern Courier": "https://www.citizen.co.za/southern-courier/",
+  "Ridge Times": "https://www.citizen.co.za/ridge-times/",
+  "Middelburg Observer": "https://www.citizen.co.za/middelburg-observer/",
+  "Potchefstroom Herald": "https://www.citizen.co.za/potchefstroom-herald/",
   "Sedibeng Ster": "https://www.citizen.co.za/sedibeng-ster/",
   "Highway Mail": "https://www.citizen.co.za/highway-mail/",
   "Daily News": "https://dailynews.co.za/",
@@ -93,7 +103,7 @@ export function contextSettings(data) {
   return `<section class="online">
  <h3>Regional monitoring</h3>
  ${toggle("news", "National news and regional alerts", data.settings.news)}
- <small>60 RSS feeds · All nine provinces · National and local news, police coverage and security bulletins · <a href="https://alerts.live/" target="_blank" rel="noopener noreferrer">Data: alerts.live</a> · Hourly · Personal non-commercial use only</small>
+ <small>70 RSS feeds · All nine provinces · National and local news, police coverage and security bulletins · <a href="https://alerts.live/" target="_blank" rel="noopener noreferrer">Data: alerts.live</a> · Hourly · Personal non-commercial use only</small>
  <small>Up to 30 days of named break-in and robbery mentions are retained locally. Turn off to clear. Public place centres only. News notifications require separate opt-in.</small>
  <label>Authorised public RSS URL<input name="rss_url" type="url" maxlength="512" placeholder="https://example.org/feed/" value="${esc(data.settings.rss_url || "")}"></label>
  <small>Only use approved HTTPS feeds without credentials or queries. Changing the URL or aliases rebuilds the mention index.</small>

@@ -6,7 +6,7 @@ import re
 from datetime import datetime
 
 from .bulletins import EXCLUDE, KNIGHT, checked_date, extract, is_break
-from .locality import expand, locate
+from .locality import NAMES, expand, locate
 from .model import SAST
 
 ENCODED = "{http://purl.org/rss/1.0/modules/content/}encoded"
@@ -18,7 +18,7 @@ AREA = re.compile(
     r"^[^()]{1,135}\((Howick|Hilton|Merrivale|Cedara)(?:\s+[–—-]\s+([^()]{1,50}))?\)", re.I
 )
 STORY = re.compile(
-    r"\b(?:forced|forcible|in gebreek|break[-‑– ]?ins?|house[- ]?break\w*|burgl\w+|huisbra\w+|inbra\w+|ingebreek|broken into|broke into)\b",
+    r"\b(?:forced|forcible|broke in|breaking in|broken in|in gebreek|break[-‑– ]?ins?|house[- ]?break\w*|burgl\w+|huisbra\w+|inbra\w+|ingebreek|broken into|broke into)\b",
     re.I,
 )
 OMIT = re.compile(
@@ -92,3 +92,65 @@ def passage(item, title, summary, stamp, source, substitutions, normalise):
                 continue
             results[named] = hit
     return next(iter(results.values())) if len(results) == 1 else None
+
+
+ROBBERY = {
+    "Home robbery": r"(?:house|home) robber(?:y|ies)|home invasions?|huisroof|huisrooftog(?:te)?|woningroof",
+    "Armed robbery": r"armed (?:business )?robber(?:y|ies)|robbed (?:at|with) (?:gunpoint|knifepoint)|gewapende (?:roof|rooftog(?:te)?)",
+    "Robbery": r"robbery|robberies|robbed|rooftog(?:te)?|beroof|(?:robbers|rowers) (?:target|strike|slaan toe)",
+}
+ROB_PATTERNS = {k: re.compile(rf"\b(?:{v})\b") for k, v in ROBBERY.items()}
+ROB_HINT = re.compile(
+    r"\b(?:robb\w+|huisroof\w*|woningroof|gewapende|rooftog\w*|beroof|rowers|home invasion\w*)\b",
+    re.I,
+)
+ROB_SKIP = re.compile(
+    r"\b(?:no (?:signs? of |evidence of |reports? of )?(?:a |an )?(?:reported )?(?:house |home |armed |business )?(?:robber(?:y|ies)|home invasions?)|"
+    r"not robbed|no (?:one|residents?|people) (?:was |were )?robbed|robberies (?:fell|down|declined|decreased)|geen (?:gewapende )?(?:rooftog(?:te)?|huisroof|roof)|"
+    r"(?:prevent(?:ing)?|avoid) (?:a |an )?(?:armed |house |home )?robber(?:y|ies)|"
+    r"robbery (?:statistics|rates?|prevention)|crime stats|safety tips|robbed of (?:a |the )?(?:win|victory|title|medal|goal|chance))\b"
+)
+
+
+def robbery_mention(item, title, summary, source, substitutions, normalise):
+    """A single consistent public place and robbery in the same headline or sentence."""
+    lead = title + " " + summary
+    if source == KNIGHT or ROB_SKIP.search(lead) or EXCLUDE.search(lead):
+        return None
+    found = {}
+
+    # Avoid assigning a reporting station's suburb to an incident elsewhere.
+    def location(text):
+        return locate(
+            NAMES.sub(
+                lambda m: "" if re.match(r" (?:saps|police|precinct)\b", text[m.end() :]) else m[0],
+                text,
+            ),
+            source,
+        )
+
+    def consider(sentence):
+        if ROB_SKIP.search(sentence) or EXCLUDE.search(sentence):
+            return
+        kind = next((k for k, rx in ROB_PATTERNS.items() if rx.search(sentence)), None)
+        if not kind:
+            return
+        area, place = location(sentence)
+        if place and location(lead + " " + sentence) == (area, place):
+            previous = found.get((area, place))
+            if previous is None or list(ROBBERY).index(kind) < list(ROBBERY).index(previous):
+                found[area, place] = kind
+
+    consider(title)
+    for tag in ("description", ENCODED):
+        text = OMIT.split(plain(item.findtext(tag)), maxsplit=1)[0]
+        if not ROB_HINT.search(text):
+            continue
+        for part in re.split(r"[\n.!?]+", text)[:120]:
+            part = " ".join(part.split())
+            if 8 <= len(part) <= 560 and ROB_HINT.search(part):
+                consider(expand(normalise(part), substitutions))
+    if len(found) == 1:
+        (area, place), kind = next(iter(found.items()))
+        return kind, area, place
+    return None

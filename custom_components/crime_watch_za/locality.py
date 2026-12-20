@@ -55,6 +55,10 @@ def gazetteer():
                 "south africa",
                 "virginia",
                 "central",
+                "progress",
+                "outside",
+                "redhill",
+                "middelburg",
                 "justice",
                 "the police",
                 "the court",
@@ -99,13 +103,48 @@ def expand(text, substitutions):
     return re.sub(r"\b(?:" + pattern + r")\b", lambda m: substitutions[m[0]], text)
 
 
-NON_PLACE = re.compile(r" (?:hospital|college|school|estate|road|avenue|drive|main road|street)\b")
+NON_PLACE = re.compile(
+    r" (?:hospital|college|school|estate|road|avenue|drive|main road|street|boulevard|lane|highway|crescent|straat|weg|saps|police station|police precinct)\b"
+)
 
 
 def indexed(text, regions):
+    # "in the ... area" is a location cue only with a closing area word.
+    text = re.sub(
+        r"\b(in|near|outside) the ((?:[a-z]+ ){1,4})(?:area|suburb|township)\b", r"\1 \2area", text
+    )
     tokens = text.split()
     index = gazetteer()
+    # A place can directly qualify the offence in a headline without "in".
+    # Use the same uniqueness and province checks as a prepositional phrase.
     for i, t in enumerate(tokens):
+        if t in {
+            "robbery",
+            "robberies",
+            "burglary",
+            "burglaries",
+            "housebreaking",
+            "breakin",
+            "breakins",
+            "huisbraak",
+            "inbraak",
+            "rooftog",
+            "huisroof",
+        }:
+            end = (
+                i - 1
+                if i
+                and tokens[i - 1]
+                in {"home", "house", "armed", "residential", "business", "gewapende"}
+                else i
+            )
+            for size in range(min(4, end), 0, -1):
+                found = index.get(" ".join(tokens[end - size : end]))
+                if found:
+                    matches = found if not regions else [p for p in found if p[0] in regions]
+                    if len(matches) == 1:
+                        yield matches[0]
+                    break
         if t in {"in", "near", "outside", "at", "around", "by", "naby", "buite", "omgewing"}:
             for size in range(min(4, len(tokens) - i - 1), 0, -1):
                 found = index.get(" ".join(tokens[i + 1 : i + 1 + size]))
@@ -132,7 +171,13 @@ def locate(text, source=""):
             names.add(("Free State", "Virginia"))
         else:
             return "Unspecified", None
-    if source and (not names or names == {("Western Cape", "Cape Town")}):
+    if source:
+        # Some named townships have no unambiguous public centre. Keep them
+        # text-only rather than assigning the reporting station's location.
+        if re.search(r"\bgrangetown (?:kzn|kwazulu natal)\b", text):
+            names.add(("KwaZulu-Natal", "Grangetown"))
+        if re.search(r"\bmeqheleng township\b", text):
+            names.add(("Free State", "Meqheleng"))
         names.update(indexed(text, regions))
     regions.update(p for p, _ in names)
     if len(regions) != 1:
@@ -182,11 +227,23 @@ def locate(text, source=""):
     if area == "KwaZulu-Natal" and places & {
         "Kloof",
         "Durban North",
+        "Durban Central",
+        "La Lucia",
+        "Greenwood Park",
+        "Newlands East",
+        "Umgeni Park",
+        "Mount Edgecombe",
         "Virginia",
         "Montclair",
         "Umhlanga",
     }:
         places.discard("Durban")
+    if (
+        area == "North West"
+        and "Jouberton" in places
+        and re.search(r"\bjouberton (?:township )?(?:near|in|outside) klerksdorp\b", text)
+    ):
+        places.discard("Klerksdorp")
     if area == "Gauteng" and "Doornpoort" in places:
         places.discard("Pretoria")
     if area == "Western Cape" and "Monte Vista" in places:
@@ -198,7 +255,7 @@ def residential(text):
     """A possible residential reference requires explicit wording."""
     return bool(
         re.search(
-            r"\b(?:housebreakings?|house breaking|huisbraak|huisbrake|huisinbrake|huisinbraak|huisbrekers?|woninginbrake|woninginbraak|residential|woning|huis|wonings|houses?|homes?|residence|woonhuis|flat|apartment)\b",
+            r"\b(?:housebreakings?|house breaking|huisbraak|huisbrake|huisinbrake|huisinbraak|huisbrekers?|woninginbrake|woninginbraak|residential|woning|huis|wonings|houses?|homes?|residence|dwelling|townhouse|woonhuis|flat|apartment)\b",
             text,
         )
     ) and not re.search(

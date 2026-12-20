@@ -91,12 +91,21 @@ function evidence(rows) {
 function mentions(rows) {
   return `<div class="scroll">${rows.map((h) => `<div class="digest"><b>${esc(h.place)} · ${esc(h.area)}</b><span>${h.residential ? "Possible residential" : "Property type unclear or non-residential"}</span><small>${esc(h.sources.join(" + "))} · Published ${stamp(h.published)} SAST · ${h.reported_day ? "Reported date " + esc(h.reported_day) : "Occurrence date unknown"}</small></div>`).join("")}</div>`;
 }
+function robberyList(rows, available, label, context) {
+  return `<details class="local-robberies"><summary>${label} · ${rows.length || (available ? "0" : "—")}</summary>
+  <small>Robbery, armed robbery and home robbery · Published within 30 days · Unverified · Occurrence date unknown. Excluded from break-in counts.</small>
+  ${rows.length ? button("robberyMap", "Map robbery mentions", "Map", "link") : "<small>Public feeds may miss local robberies.</small>"}
+  <div class="scroll">${rows.map((h) => `<div class="digest"><b>${esc(h.place)} · ${esc(h.topic)}</b><small>${esc(context(h))} · ${esc(h.sources.join(" + "))} · Published ${stamp(h.published)} SAST</small></div>`).join("")}</div></details>`;
+}
 export function breakins(card) {
   const b = card.data.briefing;
   if (!b?.breakins || card.area === "monitoring") return "";
   const area = card.active;
   if (area?.paused) return "";
   const hits = b.breakins.filter(
+    (h) => !area || (h.centre && distance(area, h.centre)[0] <= area.radius),
+  );
+  const robberies = (b.robberies || []).filter(
     (h) => !area || (h.centre && distance(area, h.centre)[0] <= area.radius),
   );
   const title = area
@@ -114,7 +123,8 @@ export function breakins(card) {
   ${scanNote(b)}
   ${evidence(hits)}
   ${hits.length ? mentions(hits) : "<small>Local reports may be missing. No conclusion about safety is possible.</small>"}
-  </details></section>`;
+  </details>
+  ${b.robberies ? robberyList(robberies, available, area ? "Robbery mentions · Place centres within " + Number(area.radius) + " km of " + (card.nearby ? "phone" : "watch") : "National robbery mentions", (h) => (area ? distance(area, h.centre)[0].toFixed(1) + " km to public centre" : h.area)) : ""}</section>`;
 }
 function localDates(hits, nearby, available) {
   const local = [...hits, ...nearby];
@@ -131,6 +141,17 @@ function localDates(hits, nearby, available) {
 }
 function coverageNote(b, rows, available) {
   const names = new Set(rows.flatMap((h) => h.sources));
+  const contributions = [...names]
+    .map((name) => {
+      const matching = rows.filter((h) => h.sources.includes(name));
+      return {
+        name,
+        latest: Math.max(...matching.map((h) => h.published)),
+        breakins: matching.filter((h) => !h.topic).length,
+        robberies: matching.filter((h) => h.topic).length,
+      };
+    })
+    .sort((a, b) => b.latest - a.latest);
   const recent = rows.filter((h) => h.published >= now() - 7 * day).length;
   const status = !available
     ? "Sources unavailable"
@@ -146,6 +167,7 @@ function coverageNote(b, rows, available) {
     .sort((a, b) => b.published - a.published);
   return `<div class="local-watch"><b>${status}</b>
  <small>Break-in and robbery mentions in this place or radius · ${recent} published in 7 days · ${names.size} feeds in 30 days. Overlap and missing reports are possible. This does not measure safety.</small>
+ ${contributions.length ? `<details class="contributors"><summary>Feeds with local mentions · ${names.size}</summary><small>One story can appear in multiple feeds. These figures count publications.</small><div class="scroll">${contributions.map((c) => `<div class="digest"><b>${esc(c.name)}</b><span>Break-ins · ${c.breakins} · Robberies · ${c.robberies}</span><small>Last published ${stamp(c.latest)} SAST</small></div>`).join("")}</div></details>` : ""}
  <small>Archive pace · ${{ fast: "Catch up", paused: "Paused", gentle: "Gentle" }[b.pace] || "Gentle"}</small>
  ${
    b.scope && b.scope !== "radius"
@@ -196,9 +218,9 @@ export function areaCoverage(data) {
   <details><summary>Other places within ${Number(area.radius)} km · ${count(nearby)} ${count(nearby) === 1 ? "mention" : "mentions"}</summary><small>Separate from exact matches · Distance to public place centres</small>${mentions(nearby)}</details>
   ${
     b.robberies
-      ? `<details class="local-robberies"><summary>Separate robbery mentions · ${count(robberies)}</summary>
-  <small>Robbery, armed robbery and home robbery · Published in the last 30 days · Unverified · Occurrence date unknown. Excluded from break-in counts. News alerts are optional. Stories may overlap the current news list.</small>
-  <div class="scroll">${robberies.map((h) => `<div class="digest"><b>${esc(h.place)} · ${esc(h.topic)}</b><small>${exact(h) ? "Selected place" : "Nearby centre"} · ${esc(h.sources.join(" + "))} · Published ${stamp(h.published)} SAST</small></div>`).join("")}</div></details>`
+      ? robberyList(robberies, available, "Separate robbery mentions", (h) =>
+          exact(h) ? "Selected place" : "Nearby centre",
+        )
       : ""
   }
   ${local.length ? `<details><summary>Area news · All topics</summary><div class="scroll">${local.map((g) => `<p>${esc(g.place)} · ${esc(g.topic)} × ${Number(g.count)}<small>${esc(g.sources.join(" + "))} · ${stamp(g.latest)} SAST</small></p>`).join("")}</div></details>` : ""}</div>`;
@@ -243,8 +265,8 @@ export const contextButtons = (card) => {
 };
 export function newsControls(card) {
   return `<strong>News by place</strong>
- <small>RSS mentions · Published within 30 days · Public place centres only. Shading represents mentions, never incident locations. All regions, independent of report filters.</small>
- ${select("newsScope", "News map filter", { all: "All news topics", breakins: "Break-in mentions", dated: "Break-ins with a reported date", residential: "Possible residential break-ins" }, card.newsScope || "all")}
+ <small>RSS mentions · Published within 30 days · Public place centres only. Shading represents mentions, never incident locations. Uses the selected radius. Choose All reports for national coverage. Incident filters do not apply.</small>
+ ${select("newsScope", "News map filter", { all: "All news topics", breakins: "Break-in mentions", robberies: "Robbery mentions", homeRobbery: "Home robbery mentions", armedRobbery: "Armed robbery mentions", dated: "Break-ins with a reported date", residential: "Possible residential break-ins" }, card.newsScope || "all")}
  ${card.newsScope === "dated" ? "<small>Reported date in the past 30 SAST calendar days. Publication time is separate.</small>" : ""}
  <small id="mappedNews">Matching places…</small>`;
 }
@@ -258,7 +280,24 @@ export async function drawNews(card, map) {
           (g) => g.place && !g.sources.includes("alerts.live"),
         ) || [];
   // The rolling index includes matches that have rotated out of the current snapshots.
-  if (card.data.briefing?.breakins) {
+  const b = card.data.briefing;
+  const robberyFilter = {
+    robberies: "all",
+    homeRobbery: "Home robbery",
+    armedRobbery: "Armed robbery",
+  }[card.newsScope];
+  const all = !card.newsScope || card.newsScope === "all";
+  if (b?.robberies && (all || robberyFilter)) {
+    for (let i = groups.length - 1; i >= 0; i--)
+      if (
+        ["Robbery", "Armed robbery", "Home robbery"].includes(groups[i].topic)
+      )
+        groups.splice(i, 1);
+    for (const h of b.robberies)
+      if (all || robberyFilter === "all" || h.topic === robberyFilter)
+        groups.push({ ...h, latest: h.published, count: 1 });
+  }
+  if (b?.breakins && !robberyFilter) {
     const retained = card.data.briefing.breakins.filter((h) =>
       card.newsScope === "dated"
         ? recentDay(h)
@@ -281,7 +320,19 @@ export async function drawNews(card, map) {
       });
   }
   const buckets = new Map();
+  const area = card.active;
   for (const g of groups) {
+    if (
+      area &&
+      (area.paused ||
+        (!(g.centre && distance(area, g.centre)[0] <= area.radius) &&
+          !(
+            card.area === "monitoring" &&
+            g.area === area.province &&
+            g.place === area.name
+          )))
+    )
+      continue;
     const k = g.place + "|" + g.area;
     if (!buckets.has(k)) buckets.set(k, []);
     buckets.get(k).push(g);
@@ -328,7 +379,7 @@ export async function drawNews(card, map) {
   }
   const out = card.root.querySelector("#mappedNews");
   if (out)
-    out.textContent = `Places mapped nationwide · ${indexed.size} / ${buckets.size} · Choose All reports for the national view. Unresolved places remain in Overview.`;
+    out.textContent = `Places mapped ${area ? "in selected area" : "nationwide"} · ${indexed.size} / ${buckets.size} · Choose All reports for the national view. Unresolved places remain in Overview.`;
 }
 
 export function feedHealth(card) {

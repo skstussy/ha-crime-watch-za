@@ -57,9 +57,11 @@ def test_proximity():
     data["briefing"] = dict(
         feeds={"A": dict(status="Available", items=1, published=NOW - 700000)},
         breakins=[dict(centre=r, residential=True)],
+        robberies=[dict(centre=r), dict(centre=None), dict(centre=dict(lat=-27, lon=25))],
     )
     assert not monitor(data, state, [r], tracker(1800), NOW)
     assert data["automation"]["near_count"] is None
+    assert data["automation"]["robbery_mentions"] is None
     assert not monitor(data, state, [dict(r, time=NOW - 901)], tracker(), NOW)
     data["areas"][0].update(start="00:00", end="23:59")
     assert not monitor(data, state, [r], tracker(), NOW)
@@ -72,6 +74,7 @@ def test_proximity():
     assert not monitor(data, state, [r], tracker(), NOW)
     metrics = data["automation"]
     assert metrics["near_count"] == metrics["delayed_feeds"] == metrics["residential"] == 1
+    assert metrics["robbery_mentions"] == 1
     assert metrics["near_age"] == 0 and 0 < metrics["near_distance"] < 1
 
 

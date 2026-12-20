@@ -9,6 +9,7 @@ EXTRA = {
     "near_distance": "Nearby nearest distance",
     "near_age": "Nearby latest age",
     "residential": "Nearby residential break-in mentions 30d",
+    "robbery_mentions": "Nearby robbery mentions 30d",
     "available_feeds": "Available news feeds",
     "delayed_feeds": "Delayed RSS feeds",
     "coverage": "Local break-in news coverage",
@@ -72,6 +73,13 @@ def monitor(data, state, added, tracker, now):
             if r.get("centre") and distance(area, r["centre"]) <= area["radius"]
         ]
         metrics.update(
+            robbery_mentions=sum(
+                1
+                for r in data["briefing"].get("robberies", [])
+                if r.get("centre") and distance(area, r["centre"]) <= area["radius"]
+            )
+            if any("items" in f for f in healthy) or data["briefing"].get("robberies")
+            else None,
             residential=sum(bool(r["residential"]) for r in mentions),
             coverage="Named mentions"
             if mentions

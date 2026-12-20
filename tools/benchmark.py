@@ -59,7 +59,10 @@ async def benchmark(now, centre=None, radius=5):
     )
     # Advance only the page schedule while keeping the publication cutoff fixed.
     hosts = {}
-    for name in context["briefing"]["scans"]:
+    for name, current in context["briefing"]["scans"].items():
+        if not current:
+            current["status"] = "Unavailable"
+            continue
         hosts.setdefault(urlsplit(RSS[name]).hostname, []).append(name)
 
     async def archive(sources):
@@ -124,6 +127,14 @@ async def benchmark(now, centre=None, radius=5):
         named_robbery_mentions=len(robbery_rows),
         area_robbery_mentions=sum(
             f"{h['place']}, {h['area']}" == centre["place"] for h in robbery_rows
+        )
+        if centre
+        else None,
+        other_nearby_robbery_mentions=sum(
+            f"{h['place']}, {h['area']}" != centre["place"]
+            and h.get("centre") is not None
+            and distance(centre, h["centre"]) <= radius
+            for h in robbery_rows
         )
         if centre
         else None,

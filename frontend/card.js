@@ -976,8 +976,9 @@ class CrimeCard extends HTMLElement {
         this.frame = 24;
         this.limit = 40;
         break;
+      case "robberyMap":
       case "bulletinMap":
-        this.newsScope = "breakins";
+        this.newsScope = a === "robberyMap" ? "robberies" : "breakins";
         this.mode = "news";
         this.tab = 1;
         this.view = null;

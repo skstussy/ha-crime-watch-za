@@ -156,7 +156,7 @@ def test_legacy_scan_restarts_without_dropping_mentions(monkeypatch):
         result = (await provider.refresh(True, None, NOW, state))["briefing"]
         assert result["breakins"][0]["place"] == "Bellville"
         assert result["scans"][b.CRIME]["page"] == 1
-        assert len(result["scans"]) == len(b.ARCHIVES) == 16
+        assert len(result["scans"]) == len(b.ARCHIVES) == 19
         count = http.await_count
         from urllib.parse import urlsplit
 

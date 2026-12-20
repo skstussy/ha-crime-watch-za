@@ -73,7 +73,7 @@ async def download(url, etag, *, types=JSON_TYPES, params=None, sia=None):
     headers = {
         "Accept": ", ".join(types),
         "Accept-Encoding": "identity",
-        "User-Agent": "CrimeWatchZA/1.11 (+https://github.com/skstussy/ha-crime-watch-za)",
+        "User-Agent": "CrimeWatchZA/1.12 (+https://github.com/skstussy/ha-crime-watch-za)",
     }
     if etag:
         headers["If-None-Match"] = etag
@@ -85,7 +85,8 @@ async def download(url, etag, *, types=JSON_TYPES, params=None, sia=None):
     async with (
         aiohttp.ClientSession(
             connector=aiohttp.TCPConnector(socket_factory=public_socket),
-            timeout=aiohttp.ClientTimeout(total=12),
+            # Slow numbered RSS archives get additional time, never extra retries.
+            timeout=aiohttp.ClientTimeout(total=24 if params and "paged" in params else 12),
             cookie_jar=aiohttp.DummyCookieJar(),
             auto_decompress=False,
             trust_env=False,
